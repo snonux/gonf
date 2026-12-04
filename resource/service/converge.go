@@ -3,7 +3,7 @@ package service
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // applyWith converges s through backend b. This is the one copy of the

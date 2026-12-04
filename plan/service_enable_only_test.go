@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 func TestServiceEnableOnlyPreflight(t *testing.T) {

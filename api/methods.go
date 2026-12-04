@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/inventory"
 )
 
 // RegisterOption configures RegisterMethods: WithPrefix, OnCluster,

@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Task 5b2: `gonf plan -o dir` seals a sensitive plan by default when an

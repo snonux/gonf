@@ -1,8 +1,8 @@
 package api
 
 import (
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // ResetForTest is the single canonical test seam for api package ambient

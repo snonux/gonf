@@ -4,9 +4,9 @@ package main
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
-	"github.com/snonux/gonf/docs/tutorial/examples/ch16-web-fleet/frontend"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
+	"git.buetow.org/gonf/docs/tutorial/examples/ch16-web-fleet/frontend"
 )
 
 func main() {

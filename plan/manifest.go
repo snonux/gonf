@@ -2,7 +2,7 @@ package plan
 
 import (
 	"archive/tar"
-	"github.com/snonux/gonf/internal/sourceexclude"
+	"git.buetow.org/gonf/internal/sourceexclude"
 	"io/fs"
 	"os"
 	"path/filepath"

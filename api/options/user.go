@@ -1,6 +1,6 @@
 package options
 
-import resourceoptions "github.com/snonux/gonf/resource/options"
+import resourceoptions "git.buetow.org/gonf/resource/options"
 
 // HomeManageable is implemented by resources accepting WithManageHome.
 type HomeManageable = resourceoptions.HomeManageable

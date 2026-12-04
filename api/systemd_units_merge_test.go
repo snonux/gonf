@@ -6,8 +6,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
 )
 
 // twoUnitSources writes a.service and b.service sources into a temp dir and

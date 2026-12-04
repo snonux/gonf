@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal/atomicfile"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/atomicfile"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestShellSyntaxCatchesOrphanedContinuation proves requireShellSyntax has

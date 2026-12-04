@@ -5,8 +5,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // fixtureKind is the plan kind of a Register fixture. It is not a declared

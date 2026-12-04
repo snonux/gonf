@@ -16,7 +16,7 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/snonux/gonf/internal/hostfacts"
+	"git.buetow.org/gonf/internal/hostfacts"
 )
 
 // shouldRenderTemplate reports whether content should be rendered through

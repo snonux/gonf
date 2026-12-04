@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 func shellProbe(p homePlatform, shell string) scriptedCall {

@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/api"
+	"git.buetow.org/gonf/api"
 )
 
 func TestCLIProfileActivates(t *testing.T) {

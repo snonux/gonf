@@ -14,7 +14,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // noopType is the Noop resource's type label: its ID is Noop[name].

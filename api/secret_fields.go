@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // fieldClass says how the sensitivity scan treats one string-bearing field

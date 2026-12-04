@@ -31,7 +31,7 @@ package runners
 import (
 	"context"
 
-	"github.com/snonux/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/exec"
 )
 
 // Set groups the runner overrides for every resource kind that runs a host

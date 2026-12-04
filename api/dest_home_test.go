@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestDestHomeShape pins DestHome's output: the ${HOME} token plus the

@@ -3,7 +3,7 @@ package api
 import (
 	"time"
 
-	"github.com/snonux/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/exec"
 )
 
 // SetCommandTimeout overrides the process-wide default timeout applied to

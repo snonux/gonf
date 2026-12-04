@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
 )
 
 // stagedBlobOfEachKind is a staging directory holding one blob of each kind a

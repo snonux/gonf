@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/snonux/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/declerr"
 )
 
 func TestControllerSourceChecksRefuseFIFO(t *testing.T) {

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // recordEncoded records body as the one task of a fresh plan and returns

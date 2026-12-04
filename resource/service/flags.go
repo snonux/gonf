@@ -10,7 +10,7 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // flagger is the backend capability behind WithFlags. The BSD backends

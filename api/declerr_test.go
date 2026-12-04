@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // These tests pin the declaration-error contract (docs/design/plan.md, "Error

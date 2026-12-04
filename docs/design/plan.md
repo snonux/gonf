@@ -1463,7 +1463,7 @@ it (`RequireRemoteGonf`, see below) and never changes it. A push
 (`EnsureRemoteGonf`) probes `gonf -plan-version` on the target; if the remote
 binary is missing or reports a plan schema older than this controller's
 `CurrentVersion`, gonf cross-compiles
-`github.com/snonux/gonf/cmd/gonf` for the host (via `WithGOOS` / `WithGOARCH`,
+`git.buetow.org/gonf/cmd/gonf` for the host (via `WithGOOS` / `WithGOARCH`,
 or `uname -s` / `uname -m` when unset; when `-m` names a port rather than a
 CPU, as NetBSD's `evbarm` on a Raspberry Pi does, `uname -p` decides, e.g.
 `aarch64`), `scp`s it, and installs to `/usr/local/bin/gonf`

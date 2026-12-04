@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/clihost"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/clihost"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/plan"
 )
 
 // refuseElevation installs a fake elevated runner that fails the test when

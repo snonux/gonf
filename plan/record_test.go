@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 func TestRecordingDefaultsOff(t *testing.T) {

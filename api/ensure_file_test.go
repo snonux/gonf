@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
 )
 
 func TestEnsureFileRecordsPlanAndMatchesDirectApply(t *testing.T) {

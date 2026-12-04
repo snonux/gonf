@@ -3,7 +3,7 @@ package api
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/declerr"
 )
 
 // ParseKV interprets a flat key/value list (as from List) into pairs.

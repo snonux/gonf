@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
-	"github.com/snonux/gonf/resource/systemd"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
+	"git.buetow.org/gonf/resource/systemd"
 )
 
 // unitFile registers a do-nothing File resource standing in for an

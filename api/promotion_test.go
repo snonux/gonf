@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/declerr"
 )
 
 // Task hb: promoted methods reached through nil embedded fields, and the

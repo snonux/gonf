@@ -6,10 +6,10 @@ import (
 	"os"
 	"slices"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/embed"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/embed"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 type kind int

@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/snonux/gonf/internal/dirperm"
+	"git.buetow.org/gonf/internal/dirperm"
 )
 
 // These tests reach the build-DIRECTORY identity checks (verifyBuildDir,

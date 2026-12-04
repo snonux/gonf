@@ -8,9 +8,9 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/snonux/gonf/internal/sealeddir"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/internal/sealeddir"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Sealed sticky-dir refs, destination side (w82 phase 4 step 3, task 0g2;

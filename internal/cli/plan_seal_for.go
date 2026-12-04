@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // This file is task 4b2 (w82 phase 2, docs/design/plan-encryption.md "Phased

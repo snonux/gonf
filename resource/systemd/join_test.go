@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	opt "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/resource"
+	opt "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/resource"
 )
 
 // noop registers a do-nothing resource of kind/name and returns it.

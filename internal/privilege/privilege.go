@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/snonux/gonf/internal/shellwords"
+	"git.buetow.org/gonf/internal/shellwords"
 )
 
 // Mode selects how privileged gonf apply invocations are wrapped.

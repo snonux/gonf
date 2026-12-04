@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/internal/needsfixture.v1"
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/internal/needsfixture.v1"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/plan"
 )
 
 // recordWire records task name alone and returns its encoded plan with the

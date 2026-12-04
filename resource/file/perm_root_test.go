@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	opt "github.com/snonux/gonf/resource/options"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // TestRootOwnerResolvesToUIDAndGIDZero pins the apply-side half of Root for

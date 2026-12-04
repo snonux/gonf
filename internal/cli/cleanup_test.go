@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/remote"
 )
 
 // TestCLICleansUpRemoteBuilds: CLI must remove the private gonf cross-build

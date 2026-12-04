@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestSyncDirHandlerToOpMarksGlobFlavor pins the record side of the sb2 fix:

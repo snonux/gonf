@@ -9,7 +9,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // writeTouchPlan writes a plan that touches target into dir/name and returns

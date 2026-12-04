@@ -1,6 +1,6 @@
 package options
 
-import resourceoptions "github.com/snonux/gonf/resource/options"
+import resourceoptions "git.buetow.org/gonf/resource/options"
 
 // ConfigSetOption configures api.ConfigSet. See resource/options for the
 // full contract and docs/design/config-set.md for the publication guarantees.

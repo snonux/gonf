@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Only a sticky "-apply-dir" chunk accepts a keyed GONF-PUSH/2 frame (task

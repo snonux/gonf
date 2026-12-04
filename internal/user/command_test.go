@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // fixedRunner answers every command with the same result.

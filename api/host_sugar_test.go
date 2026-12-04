@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/snonux/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/inventory"
 )
 
 func TestWithSSHDomainAndPlatform(t *testing.T) {

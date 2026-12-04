@@ -3,8 +3,8 @@ package api
 import (
 	"context"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/secret"
 )
 
 // MustSecret resolves the non-empty secret at path through the configured

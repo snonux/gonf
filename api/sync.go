@@ -1,7 +1,7 @@
 package api
 
 import (
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // SyncDir installs files matching srcGlob into dst as a Dir resource.

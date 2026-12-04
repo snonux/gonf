@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // perfRuns is how many interleaved (small, large) sample pairs

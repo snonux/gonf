@@ -6,8 +6,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/internal/validator"
-	"github.com/snonux/gonf/resource/file"
+	"git.buetow.org/gonf/internal/validator"
+	"git.buetow.org/gonf/resource/file"
 )
 
 // system holds the operating-system operations and limits an apply uses

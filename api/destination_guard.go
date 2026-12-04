@@ -4,7 +4,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // Destination guards (task 8h2).

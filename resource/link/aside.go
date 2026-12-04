@@ -6,7 +6,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // asideSuffix is appended to a link's path while the real entry sitting there

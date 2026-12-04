@@ -3,11 +3,11 @@ package api
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/internal/shellwords"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/cmd"
-	"github.com/snonux/gonf/resource/noop"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/shellwords"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/cmd"
+	"git.buetow.org/gonf/resource/noop"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // Sh registers a Command from one command line split into shell words,

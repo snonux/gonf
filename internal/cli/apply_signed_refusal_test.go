@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Refusal tests for task 8g2: every way a signed plan can fail is refused

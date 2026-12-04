@@ -4,8 +4,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/systemd"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/systemd"
 )
 
 // The lifecycle verbs the convergence policy can ask for (see verb).

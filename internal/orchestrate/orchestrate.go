@@ -18,8 +18,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/remote"
 )
 
 // Group names the registered hosts one Deliver call reaches, and how.

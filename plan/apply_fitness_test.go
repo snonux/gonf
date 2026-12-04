@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestApplyActiveKnowsEveryResourceKind pins the applyActive dispatch to the

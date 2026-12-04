@@ -3,7 +3,7 @@ package user
 import (
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestBackendsReportUnderTheCallersID pins task 272: every backend reports

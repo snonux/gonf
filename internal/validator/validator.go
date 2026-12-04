@@ -20,7 +20,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	gexec "github.com/snonux/gonf/internal/exec"
+	gexec "git.buetow.org/gonf/internal/exec"
 )
 
 // Run is RunIn in gonf's own working directory.

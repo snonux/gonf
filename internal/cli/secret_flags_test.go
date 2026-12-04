@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
+	"git.buetow.org/gonf/api"
 )
 
 // -redacted is an output of its own: combining it with -stdout,

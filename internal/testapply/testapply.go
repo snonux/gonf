@@ -45,11 +45,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/hostfacts"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/hostfacts"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // planID is the header ID of every plan this package builds.

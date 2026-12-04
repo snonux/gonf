@@ -9,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // mkdirMode creates dir with exactly mode (os.Mkdir is subject to the umask,

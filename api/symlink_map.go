@@ -4,10 +4,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/link"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/link"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // LinkIfExists creates a symlink at path → target when target exists;

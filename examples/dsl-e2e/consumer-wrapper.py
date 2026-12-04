@@ -6,12 +6,12 @@ from pathlib import Path
 
 def wrap(source, output):
     text = source.read_text()
-    cli_import = '"github.com/snonux/gonf/cli"'
+    cli_import = '"git.buetow.org/gonf/cli"'
     if text.count(cli_import) != 1 or text.count("cli.Main()") != 1:
         raise ValueError("expected one gonf CLI import and one cli.Main() call")
-    prefix = "" if '. "github.com/snonux/gonf/api"' in text else "api."
+    prefix = "" if '. "git.buetow.org/gonf/api"' in text else "api."
     imports = [path for path in ("context", "fmt", "os", "time",
-                                "github.com/snonux/gonf/resource")
+                                "git.buetow.org/gonf/resource")
                if f'"{path}"' not in text]
     text = text.replace(cli_import, "\n".join(f'"{path}"' for path in imports))
     text = text.replace("cli.Main()", "liveDelivery()")

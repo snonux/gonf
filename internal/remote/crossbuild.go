@@ -11,8 +11,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/snonux/gonf/internal/dirperm"
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/dirperm"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // Where cross-compiled gonf binaries live before they are scp'd.

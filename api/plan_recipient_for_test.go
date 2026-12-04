@@ -7,7 +7,7 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // This file is task 4b2 (w82 phase 2, docs/design/plan-encryption.md): the api-level

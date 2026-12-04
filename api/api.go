@@ -3,19 +3,19 @@ package api
 import (
 	"slices"
 
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/cmd"
-	"github.com/snonux/gonf/resource/cron"
-	"github.com/snonux/gonf/resource/dir"
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/resource/link"
-	"github.com/snonux/gonf/resource/options"
-	"github.com/snonux/gonf/resource/pkg"
-	svc "github.com/snonux/gonf/resource/service"
-	"github.com/snonux/gonf/resource/systemd"
-	"github.com/snonux/gonf/resource/systemdtimer"
-	"github.com/snonux/gonf/resource/timer"
-	"github.com/snonux/gonf/resource/user"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/cmd"
+	"git.buetow.org/gonf/resource/cron"
+	"git.buetow.org/gonf/resource/dir"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/resource/link"
+	"git.buetow.org/gonf/resource/options"
+	"git.buetow.org/gonf/resource/pkg"
+	svc "git.buetow.org/gonf/resource/service"
+	"git.buetow.org/gonf/resource/systemd"
+	"git.buetow.org/gonf/resource/systemdtimer"
+	"git.buetow.org/gonf/resource/timer"
+	"git.buetow.org/gonf/resource/user"
 )
 
 // Path constraint for resources that can be defined as a single item or a list.

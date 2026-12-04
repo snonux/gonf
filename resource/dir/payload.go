@@ -1,7 +1,7 @@
 package dir
 
 import (
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 	"slices"
 )
 

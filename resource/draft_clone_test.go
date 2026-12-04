@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/resource"
 )
 
 // payloadStub is a resource.DraftPayload used only to exercise PlanDraft's

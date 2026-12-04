@@ -9,10 +9,10 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
 )
 
 // These tests pin RecordPlan's staging contract (api/stage.go): the plan

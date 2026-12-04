@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 // registeredReload returns the daemon-reload already registered under id in

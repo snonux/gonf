@@ -9,11 +9,11 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/internal/dirperm"
-	"github.com/snonux/gonf/internal/safepath"
-	"github.com/snonux/gonf/internal/validator"
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/dirperm"
+	"git.buetow.org/gonf/internal/safepath"
+	"git.buetow.org/gonf/internal/validator"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // ensureValidatedFile validates content from a private, unique candidate

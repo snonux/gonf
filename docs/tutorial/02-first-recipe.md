@@ -26,8 +26,8 @@ package main
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
 )
 
 func main() {
@@ -40,7 +40,7 @@ func main() {
 
 Line by line:
 
-- `. "github.com/snonux/gonf/api"` is a dot import. The whole DSL (`Task`,
+- `. "git.buetow.org/gonf/api"` is a dot import. The whole DSL (`Task`,
   `File`, `WithContent`, ...) is meant to be used unqualified, and this one
   import is all a recipe needs.
 - `Task(name, description, body)` registers a task. Nothing runs yet.
@@ -52,12 +52,12 @@ Line by line:
 
 Fetch gonf and build. This historical capture uses v0.24.2; for the newer
 DSL examples later in this tutorial, use
-`go get github.com/snonux/gonf@v0.25.2` or a later release. To follow newer
+`go get git.buetow.org/gonf@v0.25.2` or a later release. To follow newer
 releases, use `@latest` instead of a fixed version:
 
 ```text
-$ go get github.com/snonux/gonf@v0.24.2
-go: added github.com/snonux/gonf v0.24.2
+$ go get git.buetow.org/gonf@v0.24.2
+go: added git.buetow.org/gonf v0.24.2
 $ go mod tidy
 $ go build -o gonf .
 ```

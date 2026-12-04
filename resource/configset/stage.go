@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource/file"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource/file"
 )
 
 // stagePrefix starts every staging directory name; the set name follows so a

@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gonf/internal/safepath"
+	"git.buetow.org/gonf/internal/safepath"
 	"golang.org/x/sys/unix"
 )
 

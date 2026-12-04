@@ -15,9 +15,9 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/resource"
 )
 
 // RunFunc is the systemctl invocation signature every helper in this

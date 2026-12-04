@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/snonux/gonf/internal/platform"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/platform"
+	"git.buetow.org/gonf/plan"
 )
 
 // goosGuards are the GOOS task guards and the one predicate each lowers to.

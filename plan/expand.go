@@ -3,7 +3,7 @@ package plan
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/internal/pathtoken"
+	"git.buetow.org/gonf/internal/pathtoken"
 )
 
 // ExpandPath expands ${TOKEN} placeholders in plan paths for the destination

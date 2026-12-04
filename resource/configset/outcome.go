@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // outcomeStore carries each set's per-member publication result from the

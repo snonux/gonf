@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
+	"git.buetow.org/gonf/api"
 )
 
 // TestCLIListAliases pins the -list rows for aliases: an alias with its own

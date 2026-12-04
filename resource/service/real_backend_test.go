@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestRealBackendsUserSupport pins each real backend's WithUser capability:

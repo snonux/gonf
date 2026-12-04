@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // fakePEM is a synthetic multi-line secret shaped like a PEM private key.

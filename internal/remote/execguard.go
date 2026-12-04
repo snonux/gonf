@@ -13,7 +13,7 @@ import (
 // test binaries: a project that imports gonf (a client config repo) may have
 // integration tests that push to real hosts on purpose, and cannot reach
 // internal/remote's seams to fake them.
-const gonfModule = "github.com/snonux/gonf"
+const gonfModule = "git.buetow.org/gonf"
 
 // inGonfTestBinary reports whether this process is a `go test` binary of a
 // gonf package; computed once.

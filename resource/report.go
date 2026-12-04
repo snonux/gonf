@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/pathtoken"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/pathtoken"
 )
 
 // Status is the outcome of applying a resource.

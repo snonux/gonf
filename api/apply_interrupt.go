@@ -7,7 +7,7 @@ import (
 	"io"
 	"sync"
 
-	gexec "github.com/snonux/gonf/internal/exec"
+	gexec "git.buetow.org/gonf/internal/exec"
 )
 
 // validatorWaitNotice is the line printed, by the process running it (the

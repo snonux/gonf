@@ -4,11 +4,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 func TestManageShellRefusesRegistration(t *testing.T) {

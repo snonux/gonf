@@ -5,11 +5,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/cmd"
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/cmd"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // Sysctls owns ordered key=value settings in path and reconciles their live

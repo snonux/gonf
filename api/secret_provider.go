@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/secret"
 )
 
 var secretConfig secretProviders

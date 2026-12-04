@@ -1,4 +1,4 @@
-module github.com/snonux/gonf
+module git.buetow.org/gonf
 
 go 1.26.4
 

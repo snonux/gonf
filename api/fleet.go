@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/remote"
 )
 
 // PushFleet records once and fans out to every unique host across the fleet's

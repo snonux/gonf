@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 // ensureSymlink ensures l.path is a symlink pointing at l.target.

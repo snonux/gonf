@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // syncDirSource returns d's sync_dir SourceDir and SourceGlob, or "", "" for

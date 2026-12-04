@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
+	opt "git.buetow.org/gonf/resource/options"
 	"golang.org/x/sys/unix"
 )
 

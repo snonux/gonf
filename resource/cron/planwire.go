@@ -5,10 +5,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // planHandler is the cron kind's plan.Handler: see resource/pkg/planwire.go

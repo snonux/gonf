@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/remote"
 )
 
 // everyForHostsHost lists all hosts of setupForHostsInventory's "all" cluster, the

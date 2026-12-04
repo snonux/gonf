@@ -13,8 +13,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/internal/dirperm"
-	"github.com/snonux/gonf/internal/safepath"
+	"git.buetow.org/gonf/internal/dirperm"
+	"git.buetow.org/gonf/internal/safepath"
 )
 
 // SecureDir makes sure dir exists as a directory that only the calling user

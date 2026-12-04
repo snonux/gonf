@@ -181,7 +181,7 @@ func TestEphemeralFileImportsNoFilesystem(t *testing.T) {
 	forbidden := map[string]bool{
 		"os": true, "io/fs": true, "io/ioutil": true, "path": true, "path/filepath": true,
 		"syscall": true, "golang.org/x/sys/unix": true, "bufio": true,
-		"github.com/snonux/gonf/internal/safepath": true,
+		"git.buetow.org/gonf/internal/safepath": true,
 	}
 	for _, imp := range f.Imports {
 		path, err := strconv.Unquote(imp.Path.Value)

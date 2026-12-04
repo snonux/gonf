@@ -38,12 +38,12 @@ func TestWithSensitiveDoesNotCompileOnPayloadFreeKinds(t *testing.T) {
 	const source = `package invalid
 
 import (
-	"github.com/snonux/gonf/resource/link"
-	"github.com/snonux/gonf/resource/options"
-	"github.com/snonux/gonf/resource/service"
-	"github.com/snonux/gonf/resource/systemd"
-	"github.com/snonux/gonf/resource/timer"
-	"github.com/snonux/gonf/resource/user"
+	"git.buetow.org/gonf/resource/link"
+	"git.buetow.org/gonf/resource/options"
+	"git.buetow.org/gonf/resource/service"
+	"git.buetow.org/gonf/resource/systemd"
+	"git.buetow.org/gonf/resource/timer"
+	"git.buetow.org/gonf/resource/user"
 )
 
 func invalid() {
@@ -82,7 +82,7 @@ func typeErrors(t *testing.T, source string) []packages.Error {
 	}
 	root = filepath.Dir(filepath.Dir(root))
 	tmp := t.TempDir()
-	goMod := "module invalid\n\ngo 1.26.4\n\nrequire github.com/snonux/gonf v0.0.0\n\nreplace github.com/snonux/gonf => " + root + "\n"
+	goMod := "module invalid\n\ngo 1.26.4\n\nrequire git.buetow.org/gonf v0.0.0\n\nreplace git.buetow.org/gonf => " + root + "\n"
 	if err := os.WriteFile(filepath.Join(tmp, "go.mod"), []byte(goMod), 0o600); err != nil {
 		t.Fatalf("write go.mod: %v", err)
 	}

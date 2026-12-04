@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 func TestFreeBSDEnsureCommandMatrix(t *testing.T) {

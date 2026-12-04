@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/applyproto"
+	"git.buetow.org/gonf/internal/applyproto"
 )
 
 // TestParseApplyFlagsAcceptsProducerArgv is task xd2's fitness test: it

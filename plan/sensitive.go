@@ -3,7 +3,7 @@ package plan
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/internal/pathtoken"
+	"git.buetow.org/gonf/internal/pathtoken"
 )
 
 // PreviewKind is the header op of a redacted human preview of a plan (`gonf

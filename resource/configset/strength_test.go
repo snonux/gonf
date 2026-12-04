@@ -9,11 +9,11 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/snonux/gonf/internal/validator"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/validator"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // A failed attribute repair of an unchanged member aborts before any live

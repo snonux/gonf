@@ -4,9 +4,9 @@ import (
 	"reflect"
 	"testing"
 
-	opt "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/runners"
-	svc "github.com/snonux/gonf/resource/service"
+	opt "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/runners"
+	svc "git.buetow.org/gonf/resource/service"
 )
 
 // fakeRcctlFlags fakes OpenBSD rcctl for a running, enabled daemon whose

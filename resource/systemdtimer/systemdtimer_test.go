@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	opt "github.com/snonux/gonf/api/options"
+	opt "git.buetow.org/gonf/api/options"
 )
 
 func TestUnitContent(t *testing.T) {

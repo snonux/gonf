@@ -6,8 +6,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/safepath"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/safepath"
 	"golang.org/x/sys/unix"
 )
 

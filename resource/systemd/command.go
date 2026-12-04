@@ -8,7 +8,7 @@ package systemd
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 var _ resource.Action = Command{}

@@ -3,7 +3,7 @@ package systemdtimer
 import (
 	"slices"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // Payload is the systemd_timer kind's exclusive plan-draft fields (task w62

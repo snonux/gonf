@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/snonux/gonf/internal"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/plan"
 )
 
 // Syncing the gonf binary to a remote host: the Pusher type, its

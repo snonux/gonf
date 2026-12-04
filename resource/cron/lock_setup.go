@@ -32,7 +32,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/internal/dirperm"
+	"git.buetow.org/gonf/internal/dirperm"
 )
 
 // statLockParentEntry inspects (following symlinks) the lock parent entry

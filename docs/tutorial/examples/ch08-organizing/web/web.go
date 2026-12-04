@@ -1,11 +1,11 @@
 // Package web holds the website tasks of the tutorial's chapter 8 recipe.
 package web
 
-//go:generate go run github.com/snonux/gonf/cmd/gonf-desc
+//go:generate go run git.buetow.org/gonf/cmd/gonf-desc
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Web is registered with RegisterMethods: every exported method is a task,

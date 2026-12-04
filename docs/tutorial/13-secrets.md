@@ -37,8 +37,8 @@ package main
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
 )
 
 func main() {

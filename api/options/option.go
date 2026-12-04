@@ -1,5 +1,5 @@
 // Package options re-exports resource/options for compatibility with older
-// gonf recipes. New code may import github.com/snonux/gonf/resource/options.
+// gonf recipes. New code may import git.buetow.org/gonf/resource/options.
 // Resource constructors now require family-specific option types; callers
 // retaining erased []Option slices can use the matching To*Options adapter.
 //
@@ -12,7 +12,7 @@
 // declaration here is not a true `Name = resourceoptions.Name` alias.
 package options
 
-import resourceoptions "github.com/snonux/gonf/resource/options"
+import resourceoptions "git.buetow.org/gonf/resource/options"
 
 // Core option types: the erased Option function and the Guard used by the
 // command guards Unless and OnlyIf.

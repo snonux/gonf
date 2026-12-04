@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // errFanoutBoom is a sentinel the fake SSH runner returns for hosts that do

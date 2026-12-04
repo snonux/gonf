@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // The tests in this file pin the group-write rule of checkDirAttrs: a

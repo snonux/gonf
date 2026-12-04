@@ -3,7 +3,7 @@ package api
 import (
 	"errors"
 
-	"github.com/snonux/gonf/resource/file"
+	"git.buetow.org/gonf/resource/file"
 )
 
 // RenderTemplate reads and renders the template file at path on the

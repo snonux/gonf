@@ -8,12 +8,12 @@ import (
 	"sort"
 	"strings"
 
-	gexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/platform"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/internal/sealeddir"
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
+	gexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/platform"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/internal/sealeddir"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // Facts are live host values used to evaluate when_begin fact predicates.

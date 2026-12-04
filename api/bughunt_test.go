@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/inventory"
 )
 
 // Needs(T.Method) must resolve to the exact task under the dependent's

@@ -5,8 +5,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // Aggregate registers a task that runs every activated task whose name matches

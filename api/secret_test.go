@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
 	"golang.org/x/sys/unix"
 )
 

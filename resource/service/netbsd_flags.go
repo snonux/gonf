@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gonf/internal/atomicfile"
+	"git.buetow.org/gonf/internal/atomicfile"
 )
 
 // Production rc.conf paths of the NetBSD flags support. Tests build a

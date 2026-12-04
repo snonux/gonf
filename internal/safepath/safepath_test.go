@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // openDir opens path as a directory descriptor closed at the end of the test.

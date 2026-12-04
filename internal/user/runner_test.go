@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // scriptedCall is one expected command and the result the scripted runner

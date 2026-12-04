@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"syscall"
 
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // applyAttributesTo sets f's mode and ownership on the regular file at

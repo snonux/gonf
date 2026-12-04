@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
 )
 
 func TestDryRunDoesNotWrite(t *testing.T) {

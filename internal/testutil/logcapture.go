@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/testseam"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/testseam"
 )
 
 // logBuffer is the concurrency-safe sink CaptureLog redirects the logger to,

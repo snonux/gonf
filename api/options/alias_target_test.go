@@ -11,7 +11,7 @@ import (
 )
 
 // resourceOptionsPath is the import path every alias must point into.
-const resourceOptionsPath = "github.com/snonux/gonf/resource/options"
+const resourceOptionsPath = "git.buetow.org/gonf/resource/options"
 
 // minCheckedAliases is a floor well below the ~155 current aliases. It exists
 // only so a syntax or layout change that hides every declaration from the

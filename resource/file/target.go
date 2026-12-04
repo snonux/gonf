@@ -7,8 +7,8 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/snonux/gonf/internal/safepath"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/safepath"
+	opt "git.buetow.org/gonf/resource/options"
 	"golang.org/x/sys/unix"
 )
 

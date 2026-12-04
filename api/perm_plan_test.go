@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
 )
 
 // permSpelling is one way of writing "mode 0o750, owner svc, group staff" (or

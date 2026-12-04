@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // applyRunTTL bounds how long a staging run directory may live before the

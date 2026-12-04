@@ -4,12 +4,12 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/options"
-	svc "github.com/snonux/gonf/resource/service"
-	"github.com/snonux/gonf/resource/systemd"
-	"github.com/snonux/gonf/resource/timer"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/options"
+	svc "git.buetow.org/gonf/resource/service"
+	"git.buetow.org/gonf/resource/systemd"
+	"git.buetow.org/gonf/resource/timer"
 )
 
 // SystemdUnits composes the bookkeeping for installing existing systemd unit

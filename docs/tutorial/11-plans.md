@@ -16,8 +16,8 @@ package main
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
 )
 
 func main() {
@@ -111,7 +111,7 @@ When recording fails, gonf leaves the output directory as it was.
 > 🦫 **Gonfy says:** Any gonf binary can follow the blueprint, even one that never saw the recipe.
 
 `gonf` without `./` is any gonf binary on the `PATH`, such as the
-stand-alone one (`go install github.com/snonux/gonf/cmd/gonf@v0.25.2`) or a
+stand-alone one (`go install git.buetow.org/gonf/cmd/gonf@v0.25.2`) or a
 copy of your own `./gonf`: every gonf binary has the same `apply`
 subcommand, and applying needs no recipe.
 

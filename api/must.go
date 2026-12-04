@@ -3,8 +3,8 @@ package api
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/inventory"
 )
 
 // MustHostValue returns the value stored under key on the named host, typed as

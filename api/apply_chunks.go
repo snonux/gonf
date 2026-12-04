@@ -10,13 +10,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/snonux/gonf/internal/applyproto"
-	"github.com/snonux/gonf/internal/clihost"
-	gexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/applyproto"
+	"git.buetow.org/gonf/internal/clihost"
+	gexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // DefaultChunkTimeout bounds one elevated (sudo/doas re-exec) local apply

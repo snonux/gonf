@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/atomicfile"
+	"git.buetow.org/gonf/internal/atomicfile"
 )
 
 // netbsdEnableBackend is a NetBSD backend whose rc.conf.d override

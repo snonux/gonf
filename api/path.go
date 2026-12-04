@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/pathtoken"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/pathtoken"
+	"git.buetow.org/gonf/plan"
 )
 
 // Expand resolves a leading "~" or "~/" to the CONTROLLER's $HOME, like

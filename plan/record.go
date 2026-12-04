@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"sync"
 
-	opt "github.com/snonux/gonf/resource/options"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 var (

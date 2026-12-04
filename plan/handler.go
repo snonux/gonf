@@ -1,8 +1,8 @@
 package plan
 
 import (
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/resource"
 )
 
 // ApplyContext carries the apply-time inputs a Handler needs beyond the Op

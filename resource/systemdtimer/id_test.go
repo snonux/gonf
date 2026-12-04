@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
-	"github.com/snonux/gonf/resource/systemd"
-	"github.com/snonux/gonf/resource/timer"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
+	"git.buetow.org/gonf/resource/systemd"
+	"git.buetow.org/gonf/resource/timer"
 )
 
 // TestWatchedIDsMatchTheWatchedResources pins task 272's ID agreement: the

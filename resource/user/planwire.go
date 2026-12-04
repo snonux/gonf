@@ -5,11 +5,11 @@ import (
 	"runtime"
 	"slices"
 
-	"github.com/snonux/gonf/internal/runners"
-	internaluser "github.com/snonux/gonf/internal/user"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/runners"
+	internaluser "git.buetow.org/gonf/internal/user"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // planHandler owns the user kind's record-time and apply-time wire form.

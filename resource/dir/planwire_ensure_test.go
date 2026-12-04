@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	. "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // applyEnsureDirOp lowers an EnsureDir draft for path and applies it through

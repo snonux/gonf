@@ -10,7 +10,7 @@ import (
 	"os/user"
 	"strings"
 
-	"github.com/snonux/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/exec"
 )
 
 func crontabArgs(userName string, extra ...string) []string {

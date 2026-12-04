@@ -7,7 +7,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // This file is the verifying half of plan signing (task 8g2, phase

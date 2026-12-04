@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/secret"
 )
 
 // fake is a Provider wired to the fake foostore plus the files it reports

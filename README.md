@@ -28,8 +28,8 @@ day and a `gonfy` user account.
 > 🦫 **Gonfy says:** One `go install` and I'm ready to build.
 
 ```text
-go install github.com/snonux/gonf/cmd/gonf@latest   # the demo binary
-go get github.com/snonux/gonf@latest                # in your recipe module
+go install git.buetow.org/gonf/cmd/gonf@latest   # the demo binary
+go get git.buetow.org/gonf@latest                # in your recipe module
 ```
 
 Build from a checkout with `go build ./...` or `mage build`. Pushing to a
@@ -44,8 +44,8 @@ itself there.
 package main
 
 import (
-    . "github.com/snonux/gonf/api"
-    "github.com/snonux/gonf/cli"
+    . "git.buetow.org/gonf/api"
+    "git.buetow.org/gonf/cli"
 )
 
 func main() {

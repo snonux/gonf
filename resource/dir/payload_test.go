@@ -3,7 +3,7 @@ package dir
 import (
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestSyncPayloadSourceDirGlob pins that SourceDirGlob returns exactly the

@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
 )
 
 // onClusterRecipe is registered with OnCluster: Base is a plain body, Cron a

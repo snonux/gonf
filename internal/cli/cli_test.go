@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/api/options"
-	iexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/api/options"
+	iexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestCLIPlanAndApply plans the "cli_touch" task into an existing directory

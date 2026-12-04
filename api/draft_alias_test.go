@@ -5,12 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/cmd"
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/resource/systemdtimer"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/cmd"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/resource/systemdtimer"
 )
 
 // withAllReferences overlays onto a kind's fitness draft every slice, map

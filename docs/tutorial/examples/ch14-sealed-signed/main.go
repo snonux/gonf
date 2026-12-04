@@ -5,8 +5,8 @@ import (
 	_ "embed"
 
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
 )
 
 // Each host's public age key, saved from the host itself. The private

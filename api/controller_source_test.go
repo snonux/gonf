@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 func TestOptionalControllerDir(t *testing.T) {

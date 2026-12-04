@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 // ensureHardlink ensures l.path is a hard link to l.target.

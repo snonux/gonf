@@ -3,7 +3,7 @@ package plan
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/internal/platform"
+	"git.buetow.org/gonf/internal/platform"
 )
 
 // validateNegatedOSChunks refuses malformed negation before applying or shipping

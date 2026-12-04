@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/plan"
 )
 
 // sigkillProbeOps mirrors the shape of the review's own probe for task lb2

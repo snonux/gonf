@@ -52,7 +52,7 @@ import (
 
 // modulePrefix is the import path prefix of gonf's own packages. Frames in it
 // are skipped when looking for the recipe line that caused a report.
-const modulePrefix = "github.com/snonux/gonf/"
+const modulePrefix = "git.buetow.org/gonf/"
 
 // maxFrames bounds the stack walk of callerLocation; DSL call chains are far
 // shallower than this.

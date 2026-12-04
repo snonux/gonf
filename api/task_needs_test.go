@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
 )
 
 // needsPaths maps task names to the file paths fileTask writes for them.

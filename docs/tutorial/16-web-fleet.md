@@ -29,9 +29,9 @@ package main
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
-	"github.com/snonux/gonf/docs/tutorial/examples/ch16-web-fleet/frontend"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
+	"git.buetow.org/gonf/docs/tutorial/examples/ch16-web-fleet/frontend"
 )
 
 func main() {
@@ -88,11 +88,11 @@ descriptions are the doc comments, turned into `desc_gen.go` by
 // chapter 16 recipe.
 package frontend
 
-//go:generate go run github.com/snonux/gonf/cmd/gonf-desc
+//go:generate go run git.buetow.org/gonf/cmd/gonf-desc
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Frontend's methods become frontend_* tasks. main registers them on the
@@ -191,7 +191,7 @@ package frontend
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // httpdConf is the main httpd configuration. It includes gonfy.conf by

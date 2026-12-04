@@ -8,7 +8,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // This file is task 7g2 (signing phase 2, docs/design/plan-signing.md "Phased

@@ -6,9 +6,9 @@ import (
 	//lint:ignore ST1001 intentional: gonf's task DSL (Command, File, Dir,
 	// ...) is designed to be called unqualified, exactly as client repos
 	// (e.g. conf/gonf, dotfiles/gonf) do in their own main.go.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/examples"
-	"github.com/snonux/gonf/internal/cli"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/examples"
+	"git.buetow.org/gonf/internal/cli"
 )
 
 func main() {

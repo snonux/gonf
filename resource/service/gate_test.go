@@ -1,14 +1,14 @@
 package service
 
 import (
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/internal/testutil"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 // gateCase is one row of TestChangeGateOutcomes: the watched id the armed

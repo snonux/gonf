@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // recorder is a Walk.Check that records every component it sees and refuses

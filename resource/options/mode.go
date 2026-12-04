@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/declerr"
 )
 
 const (

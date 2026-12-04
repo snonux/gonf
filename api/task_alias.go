@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/snonux/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/declerr"
 )
 
 // Alias registers name as a second public name for the task target, e.g. a

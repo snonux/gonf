@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	gonfexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	gonfexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 // Runner executes one command and returns its stdout, stderr, exit code, and

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestPrintApplySummaryListsIDsOnlyWhenQuiet pins that the summary ending an

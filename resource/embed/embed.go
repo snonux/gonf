@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // errNothingToWatch is CheckWatch's error: an armed change gate with an empty

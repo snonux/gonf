@@ -3,8 +3,8 @@ package user
 import (
 	"testing"
 
-	internaluser "github.com/snonux/gonf/internal/user"
-	"github.com/snonux/gonf/resource"
+	internaluser "git.buetow.org/gonf/internal/user"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestApplyPassesTheRegisteredIDToTheBackend pins task 272: the ID the

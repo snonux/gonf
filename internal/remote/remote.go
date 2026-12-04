@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snonux/gonf/internal/applyproto"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/applyproto"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/plan"
 )
 
 // sshConnectTimeout is the ConnectTimeout option appended to every generated

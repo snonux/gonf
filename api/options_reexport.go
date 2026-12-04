@@ -1,7 +1,7 @@
 // Code in this file re-exports the resource options into package api, so a
 // recipe needs a single dot import:
 //
-//	import . "github.com/snonux/gonf/api"
+//	import . "git.buetow.org/gonf/api"
 //
 // Every declaration is an alias of the same-named resource/options
 // identifier, whose doc comment is authoritative. api/options keeps the
@@ -14,8 +14,8 @@ package api
 import (
 	"os"
 
-	"github.com/snonux/gonf/resource"
-	resourceoptions "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource"
+	resourceoptions "git.buetow.org/gonf/resource/options"
 )
 
 // Re-exported from api/options/option.go.

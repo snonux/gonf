@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	gexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/secret"
+	gexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/secret"
 )
 
 // setCmdTimeout makes d the process-wide command timeout for one test.

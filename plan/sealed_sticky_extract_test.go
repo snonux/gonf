@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/sealeddir"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/sealeddir"
+	"git.buetow.org/gonf/resource"
 )
 
 // refArchive is WriteRefArchive(mem, ref) as bytes.

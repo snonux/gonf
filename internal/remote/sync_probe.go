@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/snonux/gonf/internal"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/platform"
-	"github.com/snonux/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/platform"
+	"git.buetow.org/gonf/internal/privilege"
 )
 
 // Read-only probes of a remote host for the gonf binary sync: the installed

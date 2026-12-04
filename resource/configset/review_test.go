@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource/file"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource/file"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // lockWithin runs sys.lockDirs in a goroutine and fails the test if it

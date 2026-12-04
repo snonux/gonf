@@ -4,7 +4,7 @@
 //
 // Package api re-exports every identifier here, so a recipe's single
 //
-//	import . "github.com/snonux/gonf/api"
+//	import . "git.buetow.org/gonf/api"
 //
 // reaches them too. This package exists so the inventory half of the DSL has
 // its own documentation page; do not dot-import it next to api (Go rejects
@@ -16,11 +16,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/internal/declerr"
-	inv "github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/internal/platform"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/internal/declerr"
+	inv "git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/platform"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // HostRef is an opaque inventory handle for one SSH destination.

@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testapply"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/testapply"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/options"
 )
 
 type templateTestServer struct {

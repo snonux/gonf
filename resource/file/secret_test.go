@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	opt "github.com/snonux/gonf/resource/options"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // fakeSecretContent is synthetic secret material.

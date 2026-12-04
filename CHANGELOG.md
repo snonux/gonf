@@ -5,6 +5,14 @@ releases before v0.17.0 the tag message and the git log are the notes.
 
 ## Unreleased
 
+## v0.26.0 (2026-12-04)
+
+- The module path is now `git.buetow.org/gonf` (was `github.com/snonux/gonf`).
+  git.buetow.org serves the go-import page for the GitHub repository, so the
+  import path no longer names the forge. Consumers switch their imports and
+  `require` line to `git.buetow.org/gonf`; older versions stay available
+  under the old path.
+
 ## v0.25.2 (2026-10-12)
 
 - Document the full live convergence repeat across the reachable Conf and
@@ -236,7 +244,7 @@ Tasks ([docs/reference.md](docs/reference.md), "RegisterMethods", "Needs")
 - `Needs(Unattended.Script)` takes method expressions (and method values)
   besides names, resolved to the task `RegisterMethods` registered for the
   method, so an editor can jump to and rename a need.
-- `gonf-desc` (`//go:generate go run github.com/snonux/gonf/cmd/gonf-desc`)
+- `gonf-desc` (`//go:generate go run git.buetow.org/gonf/cmd/gonf-desc`)
   writes the `DescX` companions from the task methods' doc comments.
 - `RegisterMethods` takes a `TaskOption` directly, as `WithGroupWhen` does.
 - `RegisterOnCluster(cluster, structs...)` registers several structs on
@@ -333,7 +341,7 @@ Tasks ([docs/reference.md](docs/reference.md), "RegisterMethods")
 Imports
 - **Breaking for a dot import of both:** `api` now re-exports every
   resource option, the inventory, `Refuse` and `Dependency`, so
-  `import . "github.com/snonux/gonf/api"` is the only import a recipe
+  `import . "git.buetow.org/gonf/api"` is the only import a recipe
   needs. Drop the dot import of `api/options`; Go rejects the duplicate
   names. `api/options` stays for qualified use.
 - New package `inventory` holds `Host`, `Cluster`, `Fleet`, the host options

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	gexec "github.com/snonux/gonf/internal/exec"
+	gexec "git.buetow.org/gonf/internal/exec"
 )
 
 // lockedBuffer is a bytes.Buffer safe for the AfterFunc goroutine writing

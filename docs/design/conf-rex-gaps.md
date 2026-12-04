@@ -31,7 +31,7 @@ compute any content Perl closures could (see
   (the wrapper resolves its own checkout, changes into `gonf/` so the
   `gonf/secrets` root resolves, and passes its arguments through verbatim;
   it works from any directory, conf 63e83a8).
-- **One consumer module per repository**, depending on `github.com/snonux/gonf`
+- **One consumer module per repository**, depending on `git.buetow.org/gonf`
   (conf and dotfiles upgrade to v0.25.2 with this release; each consumer
   upgrade is a deliberate compatibility change). Multi-Rexfile composition
   maps to Go packages + `RegisterMethods` / `RegisterGroup` + `Aggregate` /
@@ -50,7 +50,7 @@ compute any content Perl closures could (see
   tasks — both systems may run against the same hosts in the meantime, but a task
   has exactly one owner once ported.
 - **Library gaps are fixed in `~/git/gonf`**, tagged, then consumed via
-  `go get github.com/snonux/gonf@v…` in both consumers (see conf
+  `go get git.buetow.org/gonf@v…` in both consumers (see conf
   [AGENTS.md](https://codeberg.org/snonux/conf) § "Moving a test from conf →
   gonf"). Tests for new APIs live in the gonf repo, not in consumer trees.
 
@@ -477,7 +477,7 @@ consumer ports 4–6):
   `-n` first) converges the host the way the Rex task did, and the Rex task is
   retired from its Rexfile in the same change.
 - Consumer module bumps: tag the gonf release first, then
-  `go get github.com/snonux/gonf@v…` in both consumers.
+  `go get git.buetow.org/gonf@v…` in both consumers.
 
 ## Related
 

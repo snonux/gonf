@@ -3,7 +3,7 @@ package resource_test
 import (
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 func TestPlanDraftRecorder(t *testing.T) {

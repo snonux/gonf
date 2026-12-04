@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal"
+	"git.buetow.org/gonf/plan"
 )
 
 func TestRequireRemoteGonfRefusesMissingAndStaleRuntimes(t *testing.T) {

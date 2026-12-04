@@ -3,7 +3,7 @@ package user
 import (
 	"slices"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // Payload is the user kind's exclusive plan-draft fields (task w62 Layer 1:

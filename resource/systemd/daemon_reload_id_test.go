@@ -3,8 +3,8 @@ package systemd
 import (
 	"testing"
 
-	"github.com/snonux/gonf/resource"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // TestDaemonReloadIDMatchesItsRegistration pins task 272's ID agreement: the

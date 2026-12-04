@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource/options"
 )
 
 const factsTmpl = "goos={{.Gonf.GOOS}} profile={{.Gonf.Profile}} host={{.Gonf.Hostname}}\n"

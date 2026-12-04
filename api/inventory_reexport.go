@@ -1,8 +1,8 @@
 package api
 
 import (
-	"github.com/snonux/gonf/internal/privilege"
-	pubinv "github.com/snonux/gonf/inventory"
+	"git.buetow.org/gonf/internal/privilege"
+	pubinv "git.buetow.org/gonf/inventory"
 )
 
 // Inventory declarations live in package inventory, which carries their

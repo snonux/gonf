@@ -5,7 +5,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // The DSL registries are deliberately single-goroutine: recipe construction

@@ -41,8 +41,8 @@ the `When*` helpers for anything the destination must decide.
 package main
 
 import (
-    . "github.com/snonux/gonf/api"
-    "github.com/snonux/gonf/cli"
+    . "git.buetow.org/gonf/api"
+    "git.buetow.org/gonf/cli"
 )
 
 func main() {
@@ -205,7 +205,7 @@ Descriptions from doc comments: add one line per recipe package and run
 `go generate ./...`:
 
 ```go
-//go:generate go run github.com/snonux/gonf/cmd/gonf-desc
+//go:generate go run git.buetow.org/gonf/cmd/gonf-desc
 
 // StampDir ensures the /var/lib/unattended-upgrade stamp directory.
 func (Unattended) StampDir() { EnsureDir("/var/lib/unattended-upgrade", RootPrivate) }
@@ -1502,7 +1502,7 @@ latter check, returning a `plan.Refusal` for any service combining
 Before the first apply chunk, every push probes the remote gonf:
 
 - Missing binary, older `-plan-version` or older `-version` than the
-  controller: gonf cross-compiles `github.com/snonux/gonf/cmd/gonf`
+  controller: gonf cross-compiles `git.buetow.org/gonf/cmd/gonf`
   (`go build`, `CGO_ENABLED=0`, so the controller needs Go and the module),
   copies it with `scp`, and installs it at `WithGonfPath` using the host's
   privilege. Later chunks use that path.

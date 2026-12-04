@@ -1,6 +1,6 @@
 package resource
 
-import "github.com/snonux/gonf/internal/declerr"
+import "git.buetow.org/gonf/internal/declerr"
 
 // ResetForTest is the single canonical test seam for resource package state: it
 // swaps in an empty repository, clears the apply report, turns dry-run off, and

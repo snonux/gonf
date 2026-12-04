@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/snonux/gonf/api/options"
-	gexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api/options"
+	gexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/resource"
 )
 
 // An apply interrupted while a validator runs must not publish the

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestWhenPathExistsDirectCollisionNamesConditions reproduces the exact

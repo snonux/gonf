@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestConsumerMailDNSNSDPlan records the real frontend NSD consumer against
@@ -38,7 +38,7 @@ func TestConsumerMailDNSNSDPlan(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open copied go.mod: %v", err)
 	}
-	if _, err := fmt.Fprintf(mod, "\nreplace github.com/snonux/gonf => %s\n", gonfRoot); err != nil {
+	if _, err := fmt.Fprintf(mod, "\nreplace git.buetow.org/gonf => %s\n", gonfRoot); err != nil {
 		_ = mod.Close()
 		t.Fatalf("point consumer at this checkout: %v", err)
 	}
@@ -136,7 +136,7 @@ func TestConsumerDNSFailoverPlanUsesSolePublisher(t *testing.T) {
 	if err != nil {
 		t.Fatalf("open copied go.mod: %v", err)
 	}
-	if _, err := fmt.Fprintf(mod, "\nreplace github.com/snonux/gonf => %s\n", gonfRoot); err != nil {
+	if _, err := fmt.Fprintf(mod, "\nreplace git.buetow.org/gonf => %s\n", gonfRoot); err != nil {
 		_ = mod.Close()
 		t.Fatalf("point consumer at this checkout: %v", err)
 	}

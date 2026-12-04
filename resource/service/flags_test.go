@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/systemd"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/systemd"
 )
 
 // fakeFlagBackend is fakeBackend plus the flagger capability: its stored

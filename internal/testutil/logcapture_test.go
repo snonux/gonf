@@ -3,7 +3,7 @@ package testutil
 import (
 	"testing"
 
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // TestCaptureLog pins the capture: lines are recorded without timestamps at

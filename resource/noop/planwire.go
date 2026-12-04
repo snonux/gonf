@@ -4,8 +4,8 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // planHandler is the noop kind's plan.Handler: see resource/pkg/planwire.go

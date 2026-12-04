@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/secret"
 )
 
 // fakeRedactor replaces one synthetic secret; FlushPoint keeps back the

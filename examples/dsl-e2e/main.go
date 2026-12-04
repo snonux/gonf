@@ -10,9 +10,9 @@ import (
 	"time"
 
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
+	"git.buetow.org/gonf/resource"
 )
 
 type lodge struct{}

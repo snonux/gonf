@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	opt "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	opt "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // draftWatchCase is one TestDaemonReloadDraftWatch case: the options of a

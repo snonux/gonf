@@ -3,7 +3,7 @@ package api
 import (
 	"slices"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // watchPair is a change-gated op (gated) watching an op of its own privilege

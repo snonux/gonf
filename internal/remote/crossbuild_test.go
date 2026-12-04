@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // buildAndVerifyOwn builds with a fresh Pusher whose private build dir is

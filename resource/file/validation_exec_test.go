@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/snonux/gonf/api/options"
-	gexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/testutil"
-	ivalidator "github.com/snonux/gonf/internal/validator"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api/options"
+	gexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/testutil"
+	ivalidator "git.buetow.org/gonf/internal/validator"
+	"git.buetow.org/gonf/resource"
 )
 
 // These tests pin how the validator process is executed (tasks l62, b82): it

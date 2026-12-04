@@ -10,8 +10,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/plan"
 )
 
 // fakeBlobReader is a minimal plan.BlobReader implementation that is

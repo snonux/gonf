@@ -3,7 +3,7 @@ package api
 import (
 	"testing"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestRecordOnlyOpIDsKeepTheirWireSpelling pins task 272's IDs for the two

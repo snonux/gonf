@@ -7,9 +7,9 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // defaultMemberMode matches the File resource's default mode, so a member

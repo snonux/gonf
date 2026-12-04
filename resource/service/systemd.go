@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/resource/systemd"
+	"git.buetow.org/gonf/resource/systemd"
 )
 
 // systemdBackend converges services via systemctl, through client, the

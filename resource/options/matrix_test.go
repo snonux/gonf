@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // family is one resource-family option interface, probed at run time: as

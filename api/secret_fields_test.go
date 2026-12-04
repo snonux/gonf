@@ -9,10 +9,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
 )
 
 // fillValue sets every string, slice, map and pointer reachable from v to a

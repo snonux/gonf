@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/embed"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/embed"
 )
 
 func TestApplyDNF(t *testing.T) {

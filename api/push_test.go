@@ -11,10 +11,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // sshCall captures one fake remote.SSHRunner invocation.

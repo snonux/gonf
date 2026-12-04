@@ -3,7 +3,7 @@ package configset
 import (
 	"testing"
 
-	opt "github.com/snonux/gonf/resource/options"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // WithSensitive marks the whole set, whether it is given to the set or to

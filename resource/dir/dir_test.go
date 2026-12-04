@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"testing"
 
-	. "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/testapply"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/testapply"
+	"git.buetow.org/gonf/resource"
 )
 
 // dirUIDGid returns the directory's owning uid/gid via syscall.Stat_t. Skips

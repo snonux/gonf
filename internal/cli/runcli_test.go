@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/internal"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/internal"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestCLIVersionInfoFlags pins the informational-flag phase of runCLI: each

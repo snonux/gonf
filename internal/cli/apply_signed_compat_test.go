@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/internal"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Compatibility, flag and unit tests for task 8g2: without the new flags

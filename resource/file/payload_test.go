@@ -3,7 +3,7 @@ package file
 import (
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestPayloadSourceFilePath pins that SourceFilePath returns exactly

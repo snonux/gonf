@@ -2,7 +2,7 @@ package frontend
 
 import (
 	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // httpdConf is the main httpd configuration. It includes gonfy.conf by

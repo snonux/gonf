@@ -3,7 +3,7 @@ package options
 import (
 	"os"
 
-	resourceoptions "github.com/snonux/gonf/resource/options"
+	resourceoptions "git.buetow.org/gonf/resource/options"
 )
 
 // ModeToFlags converts raw octal special bits into Go FileMode flags.

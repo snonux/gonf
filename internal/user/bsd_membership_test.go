@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // fakeBSDGroupDB is a stateful stand-in for the OpenBSD/NetBSD account tools.

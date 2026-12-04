@@ -44,7 +44,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/secret"
 )
 
 // DefaultBinary is the foostore executable looked up in PATH when

@@ -3,7 +3,7 @@ package options
 import (
 	"testing"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // These helpers intentionally accept the concrete family interfaces. The
@@ -259,8 +259,8 @@ func TestInvalidOptionResourcePairDoesNotCompile(t *testing.T) {
 	const source = `package invalid
 
 import (
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/resource/options"
 )
 
 func invalid() {

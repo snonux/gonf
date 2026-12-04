@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/declerr"
-	internalexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	resourceoptions "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/declerr"
+	internalexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	resourceoptions "git.buetow.org/gonf/resource/options"
 )
 
 func TestSysctlsLiveDriftAndRoundTrip(t *testing.T) {

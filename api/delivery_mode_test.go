@@ -12,10 +12,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
 )
 
 // modeRecorder fakes SSH and every remote gonf probe, and observes the

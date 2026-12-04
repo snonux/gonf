@@ -1,7 +1,7 @@
 package configset
 
 import (
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // SetPayload is the "config_set" kind's exclusive plan-draft fields (task

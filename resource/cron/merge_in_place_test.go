@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	opt "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/runners"
+	opt "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/runners"
 )
 
 // jobBlock renders the block of job "job" running /bin/true at minute past

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestApplyWithContextInjectsPerRunRunnersNotGlobal is task qb2's

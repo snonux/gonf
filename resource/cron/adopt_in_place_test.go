@@ -3,8 +3,8 @@ package cron
 import (
 	"testing"
 
-	opt "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/runners"
+	opt "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/runners"
 )
 
 // TestEnsureAdoptsIdenticalLineBeforeAnotherJobsEnv reproduces the crontab

@@ -1,6 +1,6 @@
 package service
 
-import "github.com/snonux/gonf/internal/exec"
+import "git.buetow.org/gonf/internal/exec"
 
 // runCmd is the real runner the BSD backends (rcctl and service(8)) use
 // when a Service was built without an injected runners.ServiceRunners

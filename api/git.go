@@ -3,7 +3,7 @@ package api
 import (
 	"strings"
 
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // GitGlobal sets each key/value via `git config --global`, skipping when the

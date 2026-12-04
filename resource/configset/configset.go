@@ -15,10 +15,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/embed"
-	"github.com/snonux/gonf/resource/file"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/embed"
+	"git.buetow.org/gonf/resource/file"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // ConfigSet collects a set's options at record time. It embeds

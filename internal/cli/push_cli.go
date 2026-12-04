@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/internal/privilege"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/internal/privilege"
 )
 
 func cliPush(ctx context.Context, args []string) int {

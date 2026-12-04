@@ -9,11 +9,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/embed"
-	opt "github.com/snonux/gonf/resource/options"
-	"github.com/snonux/gonf/resource/systemd"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/embed"
+	opt "git.buetow.org/gonf/resource/options"
+	"git.buetow.org/gonf/resource/systemd"
 )
 
 var (

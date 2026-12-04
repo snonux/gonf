@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestAliasOfClusterTaskKeepsClusterAndSelection pins that an alias of a

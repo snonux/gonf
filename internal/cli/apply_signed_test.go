@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal/testseam"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/internal/testseam"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Tests for task 8g2 (signing phase 3): `gonf apply -trusted-signers

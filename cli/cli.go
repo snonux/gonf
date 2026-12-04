@@ -7,7 +7,7 @@ package cli
 import (
 	"os"
 
-	internalcli "github.com/snonux/gonf/internal/cli"
+	internalcli "git.buetow.org/gonf/internal/cli"
 )
 
 // CLI parses os.Args, dispatches the gonf subcommands and returns the

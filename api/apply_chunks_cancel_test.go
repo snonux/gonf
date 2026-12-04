@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/privilege"
 )
 
 // writeFakeElevatedChild writes a script standing in for the elevated

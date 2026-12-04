@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/secret"
 )
 
 // The exit codes of foostore's machine read contract (version 1).

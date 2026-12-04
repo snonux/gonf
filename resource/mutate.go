@@ -1,6 +1,6 @@
 package resource
 
-import "github.com/snonux/gonf/internal/logger"
+import "git.buetow.org/gonf/internal/logger"
 
 // dryRunPrefix starts the dry-run log lines of both Mutate and Converge; the
 // mutation's description follows it. Sharing it keeps the two helpers'

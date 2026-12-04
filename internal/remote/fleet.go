@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/snonux/gonf/internal/multierr"
+	"git.buetow.org/gonf/internal/multierr"
 )
 
 // DefaultHostTimeout bounds one host's whole push (all chunks: blob upload,

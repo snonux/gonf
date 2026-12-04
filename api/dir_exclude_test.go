@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 func TestDirectoryExclusionsPackageOnlyIncludedBytes(t *testing.T) {

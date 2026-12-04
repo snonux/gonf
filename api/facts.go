@@ -4,7 +4,7 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/snonux/gonf/internal/hostfacts"
+	"git.buetow.org/gonf/internal/hostfacts"
 )
 
 // Facts describes the host used to evaluate task When predicates.

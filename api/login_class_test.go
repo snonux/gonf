@@ -11,12 +11,12 @@ import (
 	"strings"
 	"testing"
 
-	internalexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/options"
+	internalexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/options"
 )
 
 const (

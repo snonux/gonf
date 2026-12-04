@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // depGraph is the in-plan dependency graph of an Apply body, by body index.

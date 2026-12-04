@@ -5,9 +5,9 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/internal/testapply"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/internal/testapply"
+	"git.buetow.org/gonf/resource"
 )
 
 func TestDetectPackageManager(t *testing.T) {

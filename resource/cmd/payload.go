@@ -3,7 +3,7 @@ package cmd
 import (
 	"slices"
 
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/resource"
 )
 
 // Payload is the command kind's exclusive plan-draft fields (task w62

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/runners"
+	"git.buetow.org/gonf/internal/runners"
 )
 
 // TestRunCmdDefault pins that a Client with no injected runner reaches the

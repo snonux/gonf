@@ -6,8 +6,8 @@ import (
 	"sync"
 	"testing"
 
-	inv "github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/internal/platform"
+	inv "git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/platform"
 )
 
 // sshHostOf returns the registered SSHHost of name via the public listing.

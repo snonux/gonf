@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"runtime"
 
-	internaluser "github.com/snonux/gonf/internal/user"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/embed"
-	opt "github.com/snonux/gonf/resource/options"
+	internaluser "git.buetow.org/gonf/internal/user"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/embed"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // resourceType is the User resource's type label: the one input, with the

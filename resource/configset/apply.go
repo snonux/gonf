@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
 )
 
 // apply converges the set. The phases run in a fixed order and every phase

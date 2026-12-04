@@ -3,7 +3,7 @@ package systemd
 import (
 	"testing"
 
-	"github.com/snonux/gonf/internal/runners"
+	"git.buetow.org/gonf/internal/runners"
 )
 
 // TestSelfReviewTwoContextsDifferentSystemdRunnersNoSharedState is task

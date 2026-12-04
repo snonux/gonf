@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/internal/remote"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/internal/remote"
 )
 
 func cliHosts() int {

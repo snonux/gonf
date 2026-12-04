@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/plan"
 )
 
 // taskClusterStack holds the cluster name associated with the currently running

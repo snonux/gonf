@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // The remote staging directory the gonf binary is copied into before it is

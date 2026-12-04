@@ -14,8 +14,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 func (f *File) lineEdit() bool {

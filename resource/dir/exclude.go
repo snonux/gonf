@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/sourceexclude"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/sourceexclude"
+	"git.buetow.org/gonf/resource"
 )
 
 func (d *Dir) excluded(rel string) bool {

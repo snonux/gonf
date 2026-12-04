@@ -6,9 +6,9 @@ import (
 	"strconv"
 	"testing"
 
-	. "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/atomicfile"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/atomicfile"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestEnsureSetIDFileOwnedBeforeRename pins that a changed File's

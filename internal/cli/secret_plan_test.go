@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestCLIPlanOutDirWarnsAboutUnignoredGitWorktree wires the 0b2/zd2

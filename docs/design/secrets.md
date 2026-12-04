@@ -168,7 +168,7 @@ func main() {
 
 ## The foostore provider (task 162)
 
-Package `github.com/snonux/gonf/secret/foostore` resolves secrets from a
+Package `git.buetow.org/gonf/secret/foostore` resolves secrets from a
 foostore KeePass store by running the `foostore` binary; it does not import
 foostore's Go packages. Configure it at the composition root, wrapped in a
 `Snapshot`:

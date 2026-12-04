@@ -1,8 +1,8 @@
 package api
 
 import (
-	"github.com/snonux/gonf/resource/configset"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource/configset"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // ConfigSetResource is the handle ConfigSet returns. It is itself a resource

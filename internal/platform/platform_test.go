@@ -186,7 +186,7 @@ func TestConsumersUseSharedList(t *testing.T) {
 
 func importsPlatform(f *ast.File) bool {
 	for _, imp := range f.Imports {
-		if imp.Path.Value == `"github.com/snonux/gonf/internal/platform"` {
+		if imp.Path.Value == `"git.buetow.org/gonf/internal/platform"` {
 			return true
 		}
 	}

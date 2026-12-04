@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestPatternAggregateSkipsAliasOfItself: a pattern that matches an alias of

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	gexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/plan"
+	gexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/plan"
 )
 
 // Forwarding the controller's -cmd-timeout to the remote gonf apply (task

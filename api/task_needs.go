@@ -9,8 +9,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // Needs declares that the task requires other tasks: wherever the task is

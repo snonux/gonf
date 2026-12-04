@@ -11,8 +11,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // blockMarkers returns the BEGIN and END marker lines of the block name. The

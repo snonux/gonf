@@ -9,10 +9,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource/systemd"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource/systemd"
 )
 
 // timerJoinFixture drives a task combining SystemdUnits and SystemdTimer

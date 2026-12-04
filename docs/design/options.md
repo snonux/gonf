@@ -1,9 +1,9 @@
 # Options cheat-sheet
 
-Options are implemented in `github.com/snonux/gonf/resource/options`.
+Options are implemented in `git.buetow.org/gonf/resource/options`.
 Package `api` re-exports them, so recipes need only
-`import . "github.com/snonux/gonf/api"`; the older
-`github.com/snonux/gonf/api/options` package remains as a re-export for
+`import . "git.buetow.org/gonf/api"`; the older
+`git.buetow.org/gonf/api/options` package remains as a re-export for
 qualified use (do not dot-import it next to `api`).
 Resource constructors accept typed family options (`FileOption`, `DirOption`,
 `CommandOption`, and so on), so unsupported option/resource pairs fail at

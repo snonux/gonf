@@ -6,10 +6,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // TestCLIRefusesTopLevelDeclarationError: registration-time misuse in the

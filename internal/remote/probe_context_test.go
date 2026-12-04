@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/plan"
 )
 
 // fakeProbesByContext swaps defaultPusher's three probers (and SSHRunner) for

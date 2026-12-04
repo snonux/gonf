@@ -10,11 +10,11 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
 )
 
 // loopbackRemote stands in for SSH: every remote command internal/remote

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Destination-side tests for sealed sticky-dir refs (task 0g2). Each test

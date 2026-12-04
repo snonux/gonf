@@ -6,10 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	opt "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/systemd"
+	opt "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/systemd"
 )
 
 // TestTimerOnlyChangeMarksTheCompositeChanged pins the call site of the

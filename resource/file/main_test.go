@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/snonux/gonf/internal/testutil"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // TestMain resolves a symlinked TMPDIR before any test runs: tests here use

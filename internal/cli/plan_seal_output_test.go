@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
+	"git.buetow.org/gonf/api"
 )
 
 // This file is task qg2: sealed artifacts go through one write path

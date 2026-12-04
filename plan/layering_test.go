@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-const modulePath = "github.com/snonux/gonf"
+const modulePath = "git.buetow.org/gonf"
 
 // allowedPlanDeps lists the only non-internal packages of this module that
 // plan may depend on, directly or transitively: the kind-neutral resource

@@ -8,7 +8,7 @@ package resource
 import (
 	"sort"
 
-	"github.com/snonux/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/declerr"
 )
 
 // Resource is the value returned by the DSL constructors (api.File,

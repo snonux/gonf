@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	. "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/testapply"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/testapply"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 func TestGetChecksum(t *testing.T) {

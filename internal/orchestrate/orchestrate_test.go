@@ -9,10 +9,10 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestDeliverUnregisteredHostReturnsError confirms Deliver resolves each host name

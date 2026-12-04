@@ -738,8 +738,8 @@ stable input-name baseline rather than duplicating 78 descriptions.
 
 | Consumer | Module pin | Registered public names |
 | --- | --- | --- |
-| conf | `github.com/snonux/gonf v0.14.0` | 52 |
-| dotfiles | `github.com/snonux/gonf v0.12.2` | 26 |
+| conf | `git.buetow.org/gonf v0.14.0` | 52 |
+| dotfiles | `git.buetow.org/gonf v0.12.2` | 26 |
 
 ```text
 conf: freebsd freebsd_cron freebsd_newsyslog freebsd_packages freebsd_script

@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"fmt"
 
-	opt "github.com/snonux/gonf/resource/options"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // tokenMarker is the common start of both member-path token kinds. Any

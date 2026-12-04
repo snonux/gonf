@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 	"golang.org/x/sys/unix"
 )
 

@@ -11,10 +11,10 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // registerSealTask registers "cli_seal_task": one plain file resource,

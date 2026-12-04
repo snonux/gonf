@@ -12,11 +12,11 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	. "github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/dirperm"
-	"github.com/snonux/gonf/internal/safepath"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/resource"
+	. "git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/dirperm"
+	"git.buetow.org/gonf/internal/safepath"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/resource"
 )
 
 // These tests pin the exact error text and ordering of the candidate

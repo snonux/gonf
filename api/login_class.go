@@ -5,11 +5,11 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/platform"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/platform"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // loginClassDir is where OpenBSD looks up per-class fragments. It is a

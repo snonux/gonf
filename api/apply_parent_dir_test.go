@@ -5,10 +5,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // pathOp builds a filesystem op for the parent-directory ordering tests.

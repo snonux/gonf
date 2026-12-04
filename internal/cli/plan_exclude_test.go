@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 func TestCLIPlanOutputFilteredSources(t *testing.T) {

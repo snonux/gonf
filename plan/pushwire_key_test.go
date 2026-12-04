@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // keyTestOps is a small plan with one blob-backed file op.

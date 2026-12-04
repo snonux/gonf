@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/secret"
 )
 
 // redactedJSON is secret.Redacted as a JSON value, the stand-in for a

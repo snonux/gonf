@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/internal/shellwords"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/shellwords"
+	"git.buetow.org/gonf/plan"
 )
 
 // Installing a freshly built gonf binary on a remote host: build (or reuse)

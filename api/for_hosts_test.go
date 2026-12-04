@@ -13,9 +13,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/plan"
 )
 
 // forHostsKey is the per-host inventory value every ForHosts test reads.

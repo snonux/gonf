@@ -1,6 +1,6 @@
 package options
 
-import resourceoptions "github.com/snonux/gonf/resource/options"
+import resourceoptions "git.buetow.org/gonf/resource/options"
 
 // Explicit sensitivity (see resource/options WithSensitive and
 // docs/design/secrets.md): the option, the family set that accepts it (File, Dir,

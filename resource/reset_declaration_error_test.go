@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/declerr"
 )
 
 // resetRaceReports is how many reports TestResetDeclarationErrorNeverLosesConcurrentReport

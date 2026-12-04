@@ -7,10 +7,10 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // The tests in this file pin m62: `gonf plan` writes into the operator's -o

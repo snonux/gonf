@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal"
+	"git.buetow.org/gonf/internal"
 )
 
 // guardTarget uses the reserved .invalid TLD so that, should the guard ever

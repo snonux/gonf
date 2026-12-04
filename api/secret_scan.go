@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/secret"
 )
 
 // SensitiveOpNames returns a printable name for every sensitive op of ops,

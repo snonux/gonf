@@ -11,7 +11,7 @@ import (
 // re-verified is crossbuild.go's and sync_buildcache.go's business.
 
 // gonfCmdPackage is built for remote hosts when their plan schema is too old.
-const gonfCmdPackage = "github.com/snonux/gonf/cmd/gonf"
+const gonfCmdPackage = "git.buetow.org/gonf/cmd/gonf"
 
 // defaultGoBuildRunner cross-compiles a package. It is Pusher's default
 // GoBuildRunner implementation (see NewPusher); tests override a Pusher's

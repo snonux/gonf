@@ -16,8 +16,8 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	gexec "github.com/snonux/gonf/internal/exec"
-	"github.com/snonux/gonf/internal/testutil"
+	gexec "git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/testutil"
 )
 
 // These tests pin the timeout kill of a validator's descendants (task b82):

@@ -13,8 +13,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
 )
 
 // TestApplyTimerRestartLowering pins that a recorded timer op with restart

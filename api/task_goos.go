@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/platform"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/platform"
+	"git.buetow.org/gonf/plan"
 )
 
 // WhenOS guards the task with the destination's GOOS being one of goos,

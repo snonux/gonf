@@ -1,6 +1,6 @@
 package api
 
-import "github.com/snonux/gonf/internal/clihost"
+import "git.buetow.org/gonf/internal/clihost"
 
 // The api tests exercise the elevated apply path with a fake
 // elevatedApplyRunner, never with a real sudo/doas re-exec, so the test

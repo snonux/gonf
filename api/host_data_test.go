@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/internal/inventory"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/internal/inventory"
 )
 
 // testWindow is the typed per-host datum of the WithData tests.

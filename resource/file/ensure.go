@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 func ensureAbsent(path string) error {

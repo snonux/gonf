@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gonf/resource/file"
+	"git.buetow.org/gonf/resource/file"
 )
 
 func TestRenderTemplateRendersFile(t *testing.T) {

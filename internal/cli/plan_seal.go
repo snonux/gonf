@@ -10,10 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // This file is task 2b2 (w82 phase 1, second half, docs/design/plan-encryption.md

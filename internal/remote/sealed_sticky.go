@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // Sealed sticky-dir blobs, controller side (w82 phase 4 step 2, task zf2;

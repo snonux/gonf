@@ -3,7 +3,7 @@ package configset
 import (
 	"fmt"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // expanded returns a copy of s whose member paths, chroot and staging

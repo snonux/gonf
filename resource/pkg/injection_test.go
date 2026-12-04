@@ -4,9 +4,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/snonux/gonf/internal/runners"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // recordingDNF returns package runners forcing the dnf backend, reporting

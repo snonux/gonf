@@ -10,9 +10,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/api/options"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/gonf/api/options"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/secret"
 )
 
 // These tests pin the api side of the secret-provider contract: one provider

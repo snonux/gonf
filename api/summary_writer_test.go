@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/remote"
 )
 
 // fleetGroupCount is how many single-host clusters setupWideFleet puts in

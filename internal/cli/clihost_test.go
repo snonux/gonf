@@ -3,9 +3,9 @@ package cli
 import (
 	"testing"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/internal/clihost"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/internal/clihost"
+	"git.buetow.org/gonf/resource"
 )
 
 // TestCLIMarksHostOnlyWhileRunning pins the elevated re-exec guard's marker:

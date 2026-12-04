@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/plan/seal"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/plan/seal"
 )
 
 // This file is `gonf plan-verify`, the verify-only unwrap helper of task

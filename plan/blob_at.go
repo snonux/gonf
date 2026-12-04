@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/sys/unix"
 
-	"github.com/snonux/gonf/internal/safepath"
+	"git.buetow.org/gonf/internal/safepath"
 )
 
 // This file writes tree and glob blobs relative to the descriptor of the

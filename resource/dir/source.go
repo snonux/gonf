@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/resource/link"
-	opt "github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/resource/link"
+	opt "git.buetow.org/gonf/resource/options"
 )
 
 // copySourceTree mirrors d.source into d.path, dispatching each entry by

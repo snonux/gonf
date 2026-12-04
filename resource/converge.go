@@ -1,6 +1,6 @@
 package resource
 
-import "github.com/snonux/gonf/internal/logger"
+import "git.buetow.org/gonf/internal/logger"
 
 // Action is one convergence step Converge performs. Resource kinds whose
 // apply is an ordered list of external commands (Timer and Service, whose

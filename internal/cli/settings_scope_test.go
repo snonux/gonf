@@ -4,11 +4,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/resource"
 )
 
 // xg2Preset is the value every setting holds before each case of

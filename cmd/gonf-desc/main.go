@@ -2,7 +2,7 @@
 // task methods' doc comments, so a description is written once, next to the
 // method an editor jumps to, instead of again in a DescX companion:
 //
-//	//go:generate go run github.com/snonux/gonf/cmd/gonf-desc
+//	//go:generate go run git.buetow.org/gonf/cmd/gonf-desc
 //
 //	// StampDir ensures the /var/lib/unattended-upgrade stamp directory.
 //	func (Unattended) StampDir() { ... }
@@ -43,7 +43,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gonf/internal/gendesc"
+	"git.buetow.org/gonf/internal/gendesc"
 )
 
 func main() {

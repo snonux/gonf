@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/internal/orchestrate"
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/internal/testutil"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/orchestrate"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/testutil"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 func TestHostClusterRegistry(t *testing.T) {

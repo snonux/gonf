@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/plan"
 )
 
 // helperEnv selects which helper process the test binary acts as (see

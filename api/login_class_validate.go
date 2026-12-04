@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gonf/resource/file"
-	"github.com/snonux/gonf/resource/options"
+	"git.buetow.org/gonf/resource/file"
+	"git.buetow.org/gonf/resource/options"
 )
 
 // loginClassNameRe admits class names that are safe both as a getcap(3)

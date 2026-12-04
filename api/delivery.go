@@ -8,11 +8,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/internal/orchestrate"
-	"github.com/snonux/gonf/internal/remote"
-	"github.com/snonux/gonf/plan"
+	"git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/orchestrate"
+	"git.buetow.org/gonf/internal/remote"
+	"git.buetow.org/gonf/plan"
 )
 
 // This file shapes every push and strict-preview run behind the exported

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gonf/internal/atomicfile"
-	"github.com/snonux/gonf/internal/logger"
-	"github.com/snonux/gonf/resource"
+	"git.buetow.org/gonf/internal/atomicfile"
+	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/resource"
 )
 
 // getChecksum returns the sha256 of the file at path, or the zero checksum

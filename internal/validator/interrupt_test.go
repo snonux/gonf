@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	gexec "github.com/snonux/gonf/internal/exec"
+	gexec "git.buetow.org/gonf/internal/exec"
 )
 
 // bindCtx binds ctx for the rest of the test (internal/exec BindContext).

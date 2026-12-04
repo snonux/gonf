@@ -3,9 +3,9 @@ package api
 import (
 	"context"
 
-	"github.com/snonux/gonf/internal/inventory"
-	"github.com/snonux/gonf/internal/privilege"
-	"github.com/snonux/gonf/internal/remote"
+	"git.buetow.org/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/privilege"
+	"git.buetow.org/gonf/internal/remote"
 )
 
 // PushTarget is one SSH destination (inventory optional). It is an alias for

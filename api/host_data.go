@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"reflect"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/inventory"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/inventory"
 )
 
 // EachHost is ForHosts keyed by type: for every host of the current task's

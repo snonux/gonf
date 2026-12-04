@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snonux/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/exec"
 )
 
 // gitCheckIgnoreTimeout bounds the `git check-ignore` probe below in

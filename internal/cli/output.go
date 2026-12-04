@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gonf/internal/declerr"
-	"github.com/snonux/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/logger"
 )
 
 // eprintf writes a CLI message to stderr through the logger's redactor

@@ -1,6 +1,6 @@
 package pkg
 
-import "github.com/snonux/gonf/resource"
+import "git.buetow.org/gonf/resource"
 
 // Payload is the package kind's one exclusive plan-draft field (task w62
 // Layer 1: splitting resource.PlanDraft's god struct into per-kind
