@@ -45,6 +45,9 @@ const PreviewKind Kind = "plan_preview"
 //
 //   - v31 (OS negation) when a when_begin carries a negated GOOS predicate.
 //
+//   - v32 (guard stdout fields) when a command guard compares stdout
+//     field-wise (ExpectStdoutFields).
+//
 // Otherwise the header stays v21 and the plan still applies on a v0.15.0
 // destination. Every earlier bump was emitted unconditionally, so v21 is the
 // floor. The header is the highest version any op needs (opVersion); once
@@ -65,6 +68,8 @@ func RequiredVersion(ops []Op) int {
 // opVersion is the lowest schema that applies op faithfully on its own.
 func opVersion(op Op) int {
 	switch {
+	case requiresGuardStdoutFields(op):
+		return VersionGuardStdoutFields
 	case requiresWhenNotOS(op):
 		return VersionWhenNotOS
 	case op.Op == KindService && op.EnableOnly:
@@ -88,6 +93,16 @@ func opVersion(op Op) int {
 	default:
 		return VersionConfigSet
 	}
+}
+
+// requiresGuardStdoutFields reports whether op needs schema v32: a command
+// whose Unless or OnlyIf guard compares stdout field-wise.
+func requiresGuardStdoutFields(op Op) bool {
+	if op.Op != KindCommand {
+		return false
+	}
+	p := PayloadOf[CommandPayload](op)
+	return p.Unless != nil && p.Unless.StdoutFields || p.OnlyIf != nil && p.OnlyIf.StdoutFields
 }
 
 // requiresSyncDirGlob reports whether op needs schema v24: a pruning glob

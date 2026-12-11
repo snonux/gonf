@@ -31,7 +31,7 @@ func TestSensitiveIDs(t *testing.T) {
 // too old a header.
 func TestRequiredVersion(t *testing.T) {
 	t.Parallel()
-	if CurrentVersion != VersionWhenNotOS {
+	if CurrentVersion != VersionGuardStdoutFields {
 		t.Fatalf("CurrentVersion %d: extend RequiredVersion for the new schema", CurrentVersion)
 	}
 	plain := Op{Op: KindFile, Path: "/a"}
@@ -214,6 +214,25 @@ func TestManageShellRequiredVersion(t *testing.T) {
 	} {
 		if got := RequiredVersion([]Op{tc.op}); got != tc.want {
 			t.Fatalf("RequiredVersion(%v) = %d, want %d", tc.op, got, tc.want)
+		}
+	}
+}
+
+// TestRequiredVersionGuardStdoutFields pins task 2x4: only a command whose
+// Unless or OnlyIf guard compares stdout field-wise declares schema 32; an
+// exact ExpectStdout guard keeps the older header.
+func TestRequiredVersionGuardStdoutFields(t *testing.T) {
+	t.Parallel()
+	exact := Op{Op: KindCommand, Payload: CommandPayload{Bin: "sysctl", Unless: &Guard{Bin: "sysctl", ExpectStdout: "1"}}}
+	if got := RequiredVersion([]Op{exact}); got != VersionConfigSet {
+		t.Fatalf("exact guard: version %d, want %d", got, VersionConfigSet)
+	}
+	for _, p := range []CommandPayload{
+		{Bin: "sysctl", Unless: &Guard{Bin: "sysctl", ExpectStdout: "1 2", StdoutFields: true}},
+		{Bin: "sysctl", OnlyIf: &Guard{Bin: "sysctl", ExpectStdout: "1 2", StdoutFields: true}},
+	} {
+		if got := RequiredVersion([]Op{exact, {Op: KindCommand, Payload: p}}); got != VersionGuardStdoutFields {
+			t.Fatalf("fields guard: version %d, want %d", got, VersionGuardStdoutFields)
 		}
 	}
 }

@@ -224,4 +224,4 @@ registered value untyped; its only real consumer,
 ## Command
 
 See [command.md](command.md): `Creates`, `Unless`, `OnlyIf`, `WithName`,
-`WithDir`, `WithEnv`, plus `ExpectExit` / `ExpectStdout` on guards.
+`WithDir`, `WithEnv`, plus `ExpectExit` / `ExpectStdout` / `ExpectStdoutFields` on guards.

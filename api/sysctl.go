@@ -15,8 +15,10 @@ import (
 // Sysctls owns ordered key=value settings in path and reconciles their live
 // values on every apply. kv contains alternating keys and values. It composes
 // one File and one Command per distinct key, returning all their dependency
-// handles. Commands depend on the file and use sysctl -n plus ExpectStdout to
-// skip matching values; they are not gated on file changes. opts configure the
+// handles. Commands depend on the file and use sysctl -n plus
+// ExpectStdoutFields to skip matching values (field-wise, because the kernel
+// prints a multi-field value such as "32768\t60999" tab-separated); they are
+// not gated on file changes. opts configure the
 // file (ownership, mode, name, dependencies, sensitivity); IsAbsent is refused.
 // Values must be non-empty, single-line, contain no # or NUL, and have no
 // surrounding whitespace.
@@ -52,7 +54,7 @@ func Sysctls(path string, kv []string, opts ...options.FileOption) Resource {
 	configured, _ := registered.(*file.File)
 	result := resource.Multi{conf}
 	for _, p := range pairs {
-		commandOpts := []options.CommandOption{WithName("sysctl." + p[0]), DependsOn(conf), Unless("sysctl", List("-n", p[0]), ExpectStdout(p[1]))}
+		commandOpts := []options.CommandOption{WithName("sysctl." + p[0]), DependsOn(conf), Unless("sysctl", List("-n", p[0]), ExpectStdoutFields(p[1]))}
 		if configured != nil && configured.Sensitive {
 			commandOpts = append(commandOpts, WithSensitive)
 		}

@@ -431,6 +431,12 @@ or a file under `/etc/sysctl.d`, manage its parent, and set ownership and
 privilege for the host. The returned handle includes both the file and the
 commands, so other resources can use `DependsOn(settings)`.
 
+`Sysctls` compares the live value field by field (`ExpectStdoutFields`), so
+a multi-field setting such as `List("net.ipv4.ip_local_port_range", "32768
+60999")` stays converged although the kernel prints it with a tab. The
+separate form above uses `ExpectStdout`, which is exact; switch it to
+`ExpectStdoutFields` for such a value. Plans with this guard need schema 32.
+
 For a local demonstration that preserves the current kernel value, first
 read it into `SYSCTL_SWAPPINESS`. The capture below uses a temporary home.
 The first run creates the file, and the second reports it converged; the

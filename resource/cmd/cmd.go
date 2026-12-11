@@ -224,6 +224,7 @@ func planGuardDraft(g *opt.Guard) *resource.PlanGuardDraft {
 		Bin:          g.Name,
 		Args:         append([]string(nil), g.Args...),
 		ExpectStdout: g.ExpectStdout,
+		StdoutFields: g.StdoutFields,
 	}
 	if g.ExpectExit != 0 {
 		e := g.ExpectExit
@@ -352,7 +353,7 @@ func (c *Cmd) commandLine() string {
 
 // guardPasses runs guard probe g through c's runner (c.probeFn when
 // injected, else the real one) and reports whether it exited with the
-// expected code and, when set, printed the expected trimmed stdout.
+// expected code and, when set, printed the expected stdout (see stdoutMatches).
 func (c *Cmd) guardPasses(g *opt.Guard) (bool, error) {
 	stdout, _, exitCode, err := c.runProbe(g.Name, g.Args...)
 	if err != nil {
@@ -361,10 +362,18 @@ func (c *Cmd) guardPasses(g *opt.Guard) (bool, error) {
 	if exitCode != g.ExpectExit {
 		return false, nil
 	}
-	if g.ExpectStdout != "" && strings.TrimSpace(stdout) != g.ExpectStdout {
-		return false, nil
+	return g.ExpectStdout == "" || stdoutMatches(g, stdout), nil
+}
+
+// stdoutMatches compares probe stdout with g.ExpectStdout: trimmed and exact
+// by default (ExpectStdout), or field-wise when g.StdoutFields is set
+// (ExpectStdoutFields), so a tab-separated value matches a space-separated
+// declaration.
+func stdoutMatches(g *opt.Guard, stdout string) bool {
+	if g.StdoutFields {
+		return strings.Join(strings.Fields(stdout), " ") == strings.Join(strings.Fields(g.ExpectStdout), " ")
 	}
-	return true, nil
+	return strings.TrimSpace(stdout) == g.ExpectStdout
 }
 
 // runWith runs the main command (it carries Dir/Env opts): c.runFn when a

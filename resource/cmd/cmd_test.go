@@ -604,3 +604,19 @@ func TestRunDryRunDoesNotInvokeRunner(t *testing.T) {
 		t.Fatalf("runner invoked %d times in dry-run, want 0", runs)
 	}
 }
+
+// TestStdoutMatchesFieldsOnlyWhenAsked pins task 2x4: ExpectStdoutFields
+// treats any whitespace run as one separator, while ExpectStdout stays exact.
+func TestStdoutMatchesFieldsOnlyWhenAsked(t *testing.T) {
+	exact := &opt.Guard{ExpectStdout: "32768 60999"}
+	fields := &opt.Guard{ExpectStdout: "32768 60999", StdoutFields: true}
+	if stdoutMatches(exact, "32768\t60999\n") {
+		t.Fatal("ExpectStdout matched a tab-separated value")
+	}
+	if !stdoutMatches(fields, "32768\t60999\n") || !stdoutMatches(fields, " 32768  60999 ") {
+		t.Fatal("ExpectStdoutFields refused the same fields")
+	}
+	if stdoutMatches(fields, "32768\t61000\n") || stdoutMatches(fields, "3276860999") {
+		t.Fatal("ExpectStdoutFields matched different fields")
+	}
+}

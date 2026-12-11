@@ -104,7 +104,14 @@ import "encoding/json"
 // start or stop the service. Only plans using it declare v29.
 // Version 30 adds explicit existing-account login-shell management.
 // Version 31 adds negated GOOS predicates; only plans using them declare v31.
-const CurrentVersion = 31
+// Version 32 adds stdout_fields on command guards (ExpectStdoutFields, see
+// VersionGuardStdoutFields): an older destination would compare exactly, so
+// an OnlyIf guard would silently skip its command. Only plans using it
+// declare v32.
+const CurrentVersion = 32
+
+// VersionGuardStdoutFields introduced field-wise command guard stdout.
+const VersionGuardStdoutFields = 32
 
 // VersionWhenNotOS introduced destination-side negated GOOS task guards.
 const VersionWhenNotOS = 31
@@ -215,6 +222,7 @@ var supportedVersions = map[int]struct{}{
 	28:             {},
 	29:             {},
 	30:             {},
+	31:             {},
 	CurrentVersion: {},
 }
 
@@ -345,6 +353,9 @@ type Guard struct {
 	Bin          string   `json:"bin"`
 	Args         []string `json:"args,omitempty"`
 	ExpectStdout string   `json:"expect_stdout,omitempty"`
+	// StdoutFields compares ExpectStdout field-wise (ExpectStdoutFields,
+	// schema 32) instead of trimmed and exact.
+	StdoutFields bool `json:"stdout_fields,omitempty"`
 	// ExpectExit is the exit code that makes the probe succeed. Nil means 0.
 	ExpectExit *int `json:"expect_exit,omitempty"`
 }

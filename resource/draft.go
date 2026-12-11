@@ -13,6 +13,8 @@ type PlanGuardDraft struct {
 	Args []string
 	// ExpectStdout, when non-empty, is the trimmed stdout the probe must print.
 	ExpectStdout string
+	// StdoutFields compares ExpectStdout field-wise (ExpectStdoutFields).
+	StdoutFields bool
 	// ExpectExit is the exit code that makes the probe succeed. Nil means 0.
 	ExpectExit *int
 }

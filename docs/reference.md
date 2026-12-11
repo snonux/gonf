@@ -3,7 +3,7 @@
 <img src="../assets/logo-light.svg" alt="Gonfy, the gonf beaver" width="96" align="right">
 
 Gonfy's cheat sheet: every user-facing feature in one place, current as of
-gonf v0.25.2 (plan schema 31). Background, rationale and history live in
+gonf v0.25.2 (plan schema 32). Background, rationale and history live in
 [design/](design/README.md).
 New to gonf? Start with the [tutorial](tutorial/README.md). Its
 [DSL shortcuts](tutorial/README.md#shortcuts-beside-the-original-recipes)
@@ -701,6 +701,7 @@ Noop("ping")                                      // changes nothing, reports ok
 |--------|---------|
 | `Creates(path)` | Skip when `path` exists (a relative `path` is resolved against `WithDir`). |
 | `Unless(bin, args, ExpectExit(n), ExpectStdout(s))` | Skip when the guard succeeds: exit 0 by default, or the given exit code and trimmed stdout. |
+| `Unless(bin, args, ExpectStdoutFields(s))` | Like `ExpectStdout`, but compares whitespace-separated fields: `"32768 60999"` matches `"32768\t60999\n"`. Needs a schema 32 destination. A later `ExpectStdout`/`ExpectStdoutFields` replaces it. |
 | `OnlyIf(bin, args, ...)` | Run only when the guard succeeds. |
 | `WithName(n)` | ID `Command[n]`. Without it the ID is the whole argv. |
 | `WithDir(d)` | Working directory. |
@@ -736,7 +737,10 @@ Service("gonfy", DependsOn(settings))
 It registers one `File` with `WithKeyedLine(key+"=", key+"="+value)` edits,
 then one `Command[sysctl.<key>]` per distinct key. Each command depends on
 the file and runs `sysctl key=value` unless `sysctl -n key` exits zero with
-trimmed stdout equal to the desired value. Probes run on every apply;
+stdout holding the same whitespace-separated fields as the desired value
+(`ExpectStdoutFields`): Linux prints a multi-field value such as
+`net.ipv4.ip_local_port_range` tab-separated, so a declared `"32768 60999"`
+matches `32768<TAB>60999`. Probes run on every apply;
 matching values are skipped, and live drift is corrected even when the file
 is unchanged. A probe execution error fails the apply; a nonzero probe exit
 allows the setter to run, like any `Unless` guard. Setter errors fail apply.
@@ -749,13 +753,13 @@ for `DependsOn` and `OnChange`.
 | `path` | Non-empty destination config path. The recipe chooses an OS-appropriate boot config file and manages its parent directory. |
 | `kv` | Alternating keys and values in declaration order. Exact repeated pairs collapse; an empty list registers nothing. |
 | Keys | Letters, digits, underscores and dots, starting with a letter or underscore. |
-| Values | Non-empty, single-line, no `#` or NUL, no surrounding whitespace; persistent spelling is preserved verbatim. |
+| Values | Non-empty, single-line, no `#` or NUL, no surrounding whitespace; persistent spelling is preserved verbatim. Inner blanks separate fields; the live comparison ignores how many blanks or tabs separate them. |
 | File options | Ownership, mode, name, dependencies and sensitivity configure the file. Usual keyed-line ownership checks apply; content/source/validation conflicts are refused. `IsAbsent` is refused. `WithSensitive` also marks the commands sensitive. |
 | Misuse | Odd lists, invalid keys/values, conflicting values or option misuse report a declaration error. Settings are checked before registration; a refused file creates no live commands. |
 | IDs | Live command IDs use only the key, so declaring a key twice across helper calls collides, as do duplicate file IDs. Use distinct named files for declarations sharing a config path. |
 
 This is composition of the existing file and command plan kinds, with no
-new backend or plan schema. The destination must provide `sysctl` supporting
+new backend. Its field-wise guard needs a schema 32 destination. The destination must provide `sysctl` supporting
 `-n` and `key=value`; host guards, privilege and desired settings remain recipe
 choices.
 
@@ -1434,6 +1438,7 @@ Schema versions (what an older destination refuses):
 | 29 | `service.enable_only` (`WithEnableOnly` on Service, only when present) |
 | 30 | `user.manage_shell` (`WithManageShell`, only when present) |
 | 31 | `not` on GOOS `when_begin` predicates (`WhenNotOS`) |
+| 32 | `stdout_fields` on command guards (`ExpectStdoutFields`, `Sysctls`; only when present) |
 
 A `plan.Predicate` with `Not: true` (`"not":true`) negates the complete
 GOOS `Eq` or `In` membership test, leaving the other `All` predicates as

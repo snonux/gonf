@@ -129,6 +129,8 @@ var (
 	DependsOn    = resourceoptions.DependsOn
 	ExpectExit   = resourceoptions.ExpectExit
 	ExpectStdout = resourceoptions.ExpectStdout
+	// ExpectStdoutFields compares guard stdout field-wise.
+	ExpectStdoutFields = resourceoptions.ExpectStdoutFields
 )
 
 // Ownership and user-account options (files, directories, local users).

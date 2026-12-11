@@ -27,7 +27,7 @@ Command("true", nil,
 | Option | Meaning |
 |--------|---------|
 | `Creates` | Skip if path exists |
-| `Unless` | Skip if command exits 0 (optional `ExpectExit` / `ExpectStdout`) |
+| `Unless` | Skip if command exits 0 (optional `ExpectExit` / `ExpectStdout` / `ExpectStdoutFields`) |
 | `OnlyIf` | Run only if command exits 0 |
 | `WithName` | Resource id / log label (also assigns an explicit identity to File resources) |
 | `WithDir` | Working directory |

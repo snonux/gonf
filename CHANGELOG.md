@@ -10,6 +10,13 @@ releases before v0.17.0 the tag message and the git log are the notes.
   daemon's other rc variables there (`NAME_flags`, `NAME_user`, ...) and
   comments survive. A file it cannot safely parse, or one that sources
   other files or uses `eval`, is refused and left untouched.
+- `Sysctls` converges multi-field values such as
+  `net.ipv4.ip_local_port_range`: its live guard now compares whitespace-
+  separated fields with the new `ExpectStdoutFields` guard option, so a
+  declared `"32768 60999"` matches the kernel's tab-separated
+  `32768<TAB>60999` instead of running `sysctl` and reporting a change on
+  every apply. Plans with such a guard require schema 32; `ExpectStdout`
+  stays exact.
 
 ## v0.26.0 (2026-12-04)
 

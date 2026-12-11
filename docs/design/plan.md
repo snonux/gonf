@@ -2260,3 +2260,15 @@ are refused. Shared whole-plan and direct-apply preflight validates every
 negated predicate, even in an inactive block, before mutation or shipping.
 Evaluation also rejects missing or unsupported destination GOOS facts,
 rather than treating an undefined fact as outside the excluded list.
+
+## Field-wise guard stdout (schema 32)
+
+`ExpectStdoutFields(want)` sets a command guard's `stdout_fields` flag: the
+probe passes when `strings.Fields` of its stdout equals that of `want`, so
+any run of blanks, tabs or newlines matches any other. `Sysctls` uses it
+because the kernel prints multi-field values tab-separated (task 2x4);
+`ExpectStdout` keeps its exact trimmed comparison. A plan declares schema 32
+only when an `unless` or `only_if` guard carries the flag: an older
+destination would ignore it and compare exactly, which re-runs an `Unless`
+command on every apply and silently skips an `OnlyIf` one. Schemas 1–31
+remain supported.

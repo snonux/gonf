@@ -282,3 +282,67 @@ func TestSysctlsEmptyPathRefused(t *testing.T) {
 		t.Fatal("empty path accepted")
 	}
 }
+
+// TestSysctlsMultiFieldValueConverges pins task 2x4: Linux prints a
+// multi-field sysctl tab-separated ("32768\t60999"), so a declared
+// "32768 60999" must still match and skip the live setter on every apply,
+// after a plan round trip too.
+func TestSysctlsMultiFieldValueConverges(t *testing.T) {
+	ResetForTest()
+	t.Cleanup(ResetForTest)
+	path := filepath.Join(t.TempDir(), "sysctl.conf")
+	key := "net.ipv4.ip_local_port_range"
+	Task("sysctls", "", func() { Sysctls(path, List(key, "32768 60999")) })
+	ops, err := RecordPlan("test", "", "sysctls")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := plan.EncodePlan(ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ops, err = plan.DecodePlanBytes(raw); err != nil {
+		t.Fatal(err)
+	}
+	if ops[0].Version != plan.VersionGuardStdoutFields {
+		t.Fatalf("header version = %d, want %d", ops[0].Version, plan.VersionGuardStdoutFields)
+	}
+	mutations := 0
+	rs := &runners.Set{Command: &runners.CommandRunners{
+		Probe: func(string, ...string) (string, string, int, error) { return "32768\t60999\n", "", 0, nil },
+		Run: func(internalexec.Opts, string, ...string) (string, string, int, error) {
+			mutations++
+			return "", "", 0, nil
+		},
+	}}
+	for run := 0; run < 2; run++ {
+		if err := ApplyPlanContext(runners.WithSet(t.Context(), rs), ops, ""); err != nil {
+			t.Fatal(err)
+		}
+		if mutations != 0 || resource.AnyChanged("Command[sysctl."+key+"]") {
+			t.Fatalf("run %d: matching multi-field value re-applied (mutations=%d)", run, mutations)
+		}
+	}
+}
+
+// TestSysctlsMultiFieldValueDrift is the negative twin: a live value with
+// different fields still runs the setter once.
+func TestSysctlsMultiFieldValueDrift(t *testing.T) {
+	ResetForTest()
+	t.Cleanup(ResetForTest)
+	Sysctls(filepath.Join(t.TempDir(), "sysctl.conf"), List("net.ipv4.ip_local_port_range", "32768 60999"))
+	mutations := 0
+	rs := &runners.Set{Command: &runners.CommandRunners{
+		Probe: func(string, ...string) (string, string, int, error) { return "32768\t61000\n", "", 0, nil },
+		Run: func(internalexec.Opts, string, ...string) (string, string, int, error) {
+			mutations++
+			return "", "", 0, nil
+		},
+	}}
+	if err := applyWithRunners(rs); err != nil {
+		t.Fatal(err)
+	}
+	if mutations != 1 {
+		t.Fatalf("mutations=%d, want 1", mutations)
+	}
+}

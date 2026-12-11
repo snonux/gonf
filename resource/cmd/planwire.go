@@ -121,6 +121,7 @@ func planGuard(g *resource.PlanGuardDraft) *plan.Guard {
 		Bin:          g.Bin,
 		Args:         slices.Clone(g.Args),
 		ExpectStdout: g.ExpectStdout,
+		StdoutFields: g.StdoutFields,
 	}
 	if g.ExpectExit != nil {
 		exit := *g.ExpectExit

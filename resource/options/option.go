@@ -340,6 +340,9 @@ type Guard struct {
 	Args         []string
 	ExpectExit   int
 	ExpectStdout string
+	// StdoutFields compares ExpectStdout field-wise (strings.Fields, so any
+	// run of blanks, tabs or newlines matches any other) instead of exactly.
+	StdoutFields bool
 }
 
 // GuardOption configures a Guard built by Unless or OnlyIf.
@@ -447,7 +450,15 @@ func ExpectExit(code int) GuardOption {
 
 // ExpectStdout requires trimmed stdout to equal want for the guard to succeed.
 func ExpectStdout(want string) GuardOption {
-	return func(g *Guard) { g.ExpectStdout = want }
+	return func(g *Guard) { g.ExpectStdout, g.StdoutFields = want, false }
+}
+
+// ExpectStdoutFields requires stdout to hold the same whitespace-separated
+// fields as want for the guard to succeed: "32768 60999" matches the
+// tab-separated "32768\t60999\n" that sysctl -n prints. A later
+// ExpectStdout or ExpectStdoutFields replaces it.
+func ExpectStdoutFields(want string) GuardOption {
+	return func(g *Guard) { g.ExpectStdout, g.StdoutFields = want, true }
 }
 
 // DependsOn declares that the resource depends on every supplied resource.

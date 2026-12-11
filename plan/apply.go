@@ -456,7 +456,10 @@ func OwnerGroupOptions(op Op) []opt.FileDirOption {
 // duplicate the field mapping.
 func GuardOptions(g *Guard, unless bool) []opt.CommandOption {
 	var gopts []opt.GuardOption
-	if g.ExpectStdout != "" {
+	switch {
+	case g.StdoutFields:
+		gopts = append(gopts, opt.ExpectStdoutFields(g.ExpectStdout))
+	case g.ExpectStdout != "":
 		gopts = append(gopts, opt.ExpectStdout(g.ExpectStdout))
 	}
 	if g.ExpectExit != nil {

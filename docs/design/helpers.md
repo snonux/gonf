@@ -205,13 +205,22 @@ Registers `Command("git", …)` entries for `git config --global`.
 
 `Sysctls(path, kv, opts...)` composes a keyed-line `File` and a guarded argv
 `Command` for each distinct key. Every command depends on the file; its
-`Unless("sysctl", List("-n", key), ExpectStdout(value))` probes on every apply,
-so drift is repaired without requiring a persistent-file change. There is no
-new resource kind, runner or schema. The returned `Multi` covers all members.
+`Unless("sysctl", List("-n", key), ExpectStdoutFields(value))` probes on every
+apply, so drift is repaired without requiring a persistent-file change. There
+is no new resource kind or runner. The returned `Multi` covers all members.
+
+The guard compares whitespace-separated fields, not the exact trimmed text,
+because Linux prints multi-field values (`ip_local_port_range`, `tcp_rmem`,
+`ping_group_range`, `kernel.printk`) tab-separated: with `ExpectStdout` a
+declared `"32768 60999"` never matched `32768\t60999`, so the setter ran and
+reported a change on every apply (task 2x4). Only this guard is loosened;
+`ExpectStdout` stays exact for callers such as `GitGlobal`. The flag travels
+as the guard's `stdout_fields` and needs schema 32 on demand: an older
+destination would ignore it and compare exactly.
 
 The full settings list is validated before registration. Non-empty, trimmed,
 single-line values without `#` or NUL can be represented in the config and
-compared by `ExpectStdout`; exact repeats collapse and conflicting values
+compared by `ExpectStdoutFields`; exact repeats collapse and conflicting values
 refuse the declaration. File options use existing validation. `IsAbsent` is
 refused before registration; a failed or collided file registration produces
 no live commands. `WithSensitive` propagates from file options to commands.
