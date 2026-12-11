@@ -51,7 +51,7 @@ var backends = map[string]func(d backendDeps) backend{
 	"rcctl":   func(d backendDeps) backend { return rcctlBackend{run: d.run} },
 	"freebsd": func(d backendDeps) backend { return freebsdBackend{run: d.run} },
 	"netbsd": func(d backendDeps) backend {
-		return netbsdBackend{run: d.run, rcConfD: netbsdRcConfD, rcConf: netbsdRcConf, rcConfDefaults: netbsdRcConfDefaults}
+		return netbsdBackend{run: d.run, rcConfD: netbsdRcConfD}
 	},
 }
 

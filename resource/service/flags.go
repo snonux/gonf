@@ -14,15 +14,15 @@ import (
 )
 
 // flagger is the backend capability behind WithFlags. The BSD backends
-// implement it (rcctl, FreeBSD sysrc, NetBSD rc.conf); systemd does not,
+// implement it (rcctl, FreeBSD sysrc, NetBSD rc.conf.d/NAME); systemd does not,
 // since a unit has no flags variable, so a Service with WithFlags is
 // refused there before anything runs (checkFlagsSupport). It is a separate
 // interface, not part of backend, so a backend without flags carries no
 // stub methods.
 type flagger interface {
 	// flagsMatch reports whether the service's configured flags already
-	// equal want. A backend that cannot tell (an unparseable rc.conf line)
-	// reports false, so the flags are rewritten to a known form.
+	// equal want. A backend that cannot tell (an rc.conf value it does not
+	// evaluate) reports false, so the flags are rewritten to a known form.
 	flagsMatch(u unit, want string) (bool, error)
 	// setFlags stores flags as the service's startup flags.
 	setFlags(u unit, flags string) error
@@ -120,7 +120,7 @@ func (a flagsAction) Describe() (would, did string) { return a.f.describeFlags(a
 var rcVarName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // flagsVar returns name's rc.conf flags variable, NAME_flags, refusing a
-// name that cannot form a shell variable (FreeBSD sysrc and NetBSD rc.conf
+// name that cannot form a shell variable (FreeBSD sysrc and NetBSD rc.conf.d
 // both need one).
 func flagsVar(name string) (string, error) {
 	if !rcVarName.MatchString(name) {

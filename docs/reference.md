@@ -803,7 +803,7 @@ NoService("olddaemon")                            // stopped + disabled
 | Linux | `systemctl` |
 | OpenBSD | `rcctl` |
 | FreeBSD | `service`(8) |
-| NetBSD | `service`(8), enable via `/etc/rc.conf.d` |
+| NetBSD | `service`(8), enable and flags via `/etc/rc.conf.d/NAME` |
 
 | Option | Meaning |
 |--------|---------|
@@ -811,7 +811,7 @@ NoService("olddaemon")                            // stopped + disabled
 | `WithReload` | Reload once when already running. No restart fallback. |
 | `WithEnableOnly` | Enable/disable boot state without probing or changing runtime state; refuses `WithRestart`, `WithReload` and `OnChange` on Service. |
 | `WithUser` | systemd user bus. Refused on BSD backends. |
-| `WithFlags(f)` | BSD startup flags: `rcctl set NAME flags f`, `sysrc NAME_flags=f`, NetBSD `NAME_flags='f'` in `/etc/rc.conf`. Refused on systemd at apply. |
+| `WithFlags(f)` | BSD startup flags: `rcctl set NAME flags f`, `sysrc NAME_flags=f`, NetBSD `NAME_flags='f'` in `/etc/rc.conf.d/NAME`. Refused on systemd at apply. |
 
 `WithEnableOnly` works on every Service backend, including the systemd user
 bus. `Service` enables and `NoService` disables, preserving whether the
@@ -831,19 +831,24 @@ flags (e.g. nsd): empty never converges there. `WithRestart` without
 `OnChange` restarts on every apply, so keep an `OnChange` on the daemon's
 config. Needs a schema 25 destination.
 
-On NetBSD, `WithFlags` reads shell assignments in `/etc/rc.conf.d/NAME`,
-`/etc/rc.conf` and `/etc/defaults/rc.conf`. It replaces each manageable
-`NAME_flags` assignment in `/etc/rc.conf` and verifies the result; syntax it
-cannot safely interpret is an error and leaves the file untouched. Every
-config path the probe reads must resolve to a regular file if present; a
-FIFO or dangling symlink is refused. The write uses a temporary file,
-fsync and rename, preserving mode, ownership and symlinks. NetBSD
-enable/disable sets `NAME=YES` or `NAME=NO` in `/etc/rc.conf.d/NAME` with
-the same durability and file-type checks. Only that assignment is edited
-(in place, duplicates dropped, appended when missing): the daemon's other
-variables in that file, such as `NAME_flags` or `NAME_user`, and comments
-are kept. A file it cannot safely parse, or one that sources other files
-or uses `eval`, is refused and left untouched.
+On NetBSD, gonf keeps `NAME=YES|NO` (enable/disable) and `NAME_flags`
+(`WithFlags`) in `/etc/rc.conf.d/NAME`, which rc.subr sources after
+`/etc/rc.conf`, so its values win. `/etc/rc.conf` is never read or
+written: a `NAME_flags` set there is overridden, not edited (a behaviour
+change from earlier releases, which rewrote rc.conf). `WithFlags` compares
+the last `NAME_flags` in `/etc/rc.conf.d/NAME` (however quoted) and writes
+`NAME_flags='f'` when it differs or is unset; `WithFlags("")` writes
+`NAME_flags=''`. The file is edited by key: every line must be blank, a
+comment, or one `VAR=value` assignment with a literal value (unquoted,
+`'...'` or `"..."` without `$`, backquotes or an expanding `~`). Only the
+`NAME` and `NAME_flags` lines change (first in place, keeping a trailing
+comment; duplicates dropped; appended when missing); the daemon's other
+variables, such as `NAME_user`, and comments are kept. A file with any
+other line (`.`, `eval`, `if`, `export`, two statements on a line, an
+expansion) is refused, naming the line, and left untouched. The file must
+be a regular file if present (a FIFO or dangling symlink is refused); the
+write uses a temporary file, fsync and rename, preserving mode, ownership
+and symlinks.
 
 `DaemonReload(opts...)` (Linux) runs `systemctl daemon-reload`:
 

@@ -11,18 +11,31 @@ OS-agnostic service/daemon management. The backend is selected automatically:
 | FreeBSD | `service`(8) |
 | NetBSD | `service`(8) + `/etc/rc.conf.d` for enable |
 
-On NetBSD, enable and disable set `NAME=YES` or `NAME=NO` in
-`/etc/rc.conf.d/NAME` (creating `/etc/rc.conf.d` when missing). That file
-is where NetBSD keeps all of a daemon's rc variables (`NAME_flags`,
-`NAME_user`, ...), and it stays operator-owned: only the `NAME=` assignment
-is edited, with the same parser and fail-closed rules as the `WithFlags`
-`NAME_flags` edit (first assignment set in place, later duplicates alone on
-their line dropped, appended when missing; unparseable text, `.`/`source`
-and `eval` are refused, the file untouched). It is written the way the
-`WithFlags` rc.conf edit is written (see [Startup flags](#startup-flags)): durably and
-atomically via `internal/atomicfile`, keeping an existing override's mode
-and ownership (a new one is 0644), replacing the target of a symlinked
-override, and refusing a dangling symlink or a non-regular file.
+On NetBSD, gonf keeps a service's boot state and startup flags in
+`/etc/rc.conf.d/NAME` (creating `/etc/rc.conf.d` when missing): enable and
+disable set `NAME=YES` or `NAME=NO` there, and `WithFlags` sets
+`NAME_flags` there (see [Startup flags](#startup-flags)). rc.subr's
+`load_rc_config` sources `/etc/rc.conf` (after `/etc/defaults/rc.conf`) and
+then `/etc/rc.conf.d/NAME`, so the last assignment there wins; gonf never
+reads or rewrites `/etc/rc.conf` (task 4x4).
+
+The file is edited by key, not parsed as sh(1). Every line must be blank,
+a comment, or one `VAR=value` assignment whose value is a literal shell
+word (unquoted, `'...'` or `"..."` without `$`, backquotes or an expanding
+`~`), optionally followed by a comment. Only the `NAME` and `NAME_flags`
+lines are rewritten: the first in place (keeping its trailing comment),
+later duplicates dropped, appended when missing. Every other line, such as
+`NAME_user=` or `NAME_chdir=` and comments, is kept. A file holding any
+other line (`.`/`source`, `eval`, `if`, `export`, two statements on one
+line, an expansion, a value continued over lines) is refused whole, the
+error naming the line, and left untouched, since such a line might set
+the managed variables unseen. Refusing those lines is what lets a
+line-by-line editor replace the earlier sh(1) lexer and parser (about
+1,000 lines): it only has to classify lines, never follow shell control
+flow. It is written durably and atomically via `internal/atomicfile`, keeping
+an existing file's mode and ownership (a new one is 0644), replacing the
+target of a symlinked file, and refusing a dangling symlink or a
+non-regular file.
 
 ```go
 Service("httpd")                    // started + enabled at boot
@@ -86,7 +99,7 @@ Service("nsd", WithFlags("-c /var/nsd/etc/nsd.conf"))
 |---------|-------|-----|
 | OpenBSD | `rcctl get NAME flags` | `rcctl set NAME flags FLAGS` (stored in `/etc/rc.conf.local`) |
 | FreeBSD | `sysrc -n -i NAME_flags` | `sysrc NAME_flags=FLAGS` |
-| NetBSD | last `NAME_flags=` in `/etc/rc.conf.d/NAME`, `/etc/rc.conf`, `/etc/defaults/rc.conf` | `NAME_flags='FLAGS'` in `/etc/rc.conf`, replacing every assignment there |
+| NetBSD | last `NAME_flags=` in `/etc/rc.conf.d/NAME` | `NAME_flags='FLAGS'` in `/etc/rc.conf.d/NAME`, keyed edit (see above) |
 | systemd | refused at apply, before any probe | |
 
 - The flags are set after an enable and before start/restart/reload, and
@@ -113,55 +126,17 @@ Service("nsd", WithFlags("-c /var/nsd/etc/nsd.conf"))
   flags change alone: `WithRestart` without `OnChange` restarts on every
   apply. Keep an `OnChange` on the config the daemon reads; a flags change
   fires the restart too.
-- FreeBSD and NetBSD treat an unset variable as empty flags. NetBSD refuses
-  a differing `NAME_flags` in `/etc/rc.conf.d/NAME` (it would override
-  `/etc/rc.conf`).
-- NetBSD reads the files as sh(1) does (quotes, `$'...'`, nested `$(...)`,
-  `${...}` and backquotes, backslash-newlines, also inside a name, a line
-  ending in `&&`, `||` or `|` continuing on the next, comments,
-  here-documents), and fails closed: anything it does not fully
-  understand is an error naming the file and line, and rc.conf is left
-  untouched. Each config path the flags probe reads is checked for a
-  regular file, including through symlinks; a FIFO or dangling symlink is
-  refused. It finds every assignment: after `;`, after other
-  assignments (the defaults' one-line `NAME=YES NAME_flags="..."` style),
-  and behind `export`/`readonly`. It refuses one whose effect it cannot
-  tell: inside `if`/`while`/`for`/`{...}`, anywhere after the file's first
-  function, `case`, subshell or `!` command, in an `&&`/`||` list (also one
-  continued over lines), a pipeline or a background job, in front of a
-  command, possibly assigned inside another word (`eval NAME_flags=...`,
-  `${NAME_flags:=...}`, `$((NAME_flags=1))`, even quoted text naming
-  `NAME_flags=`), or followed by a `.`, `source` or `eval` command (also
-  quoted or behind `command`), or an `unset`/`read`/`getopts`/`for` naming
-  the variable (sourcing before it, like rc.conf's own
-  `. /etc/defaults/rc.conf` header, is fine).
-- A file that does not assign the variable but sources other files (or
-  uses `eval`), other than that header, or unsets, reads, `getopts` or
-  `for`-loops the variable, may set it unseen: in rc.conf or the defaults
-  it never matches, so the appended assignment settles the value; in
-  `/etc/rc.conf.d/NAME` it is refused. The defaults count only when
-  rc.conf sources them (the stock header); otherwise an unset variable is
-  empty flags.
-- A value with an unquoted `~` at its start or after an unquoted `:`
-  (tilde expansion) is not evaluated, so it never matches.
-- A rewrite replaces only the first assignment word with
-  `NAME_flags='FLAGS'`, keeping `export`, other statements and comments on
-  its line; a later duplicate alone on its line is dropped, any other is
-  set the same in place; with none, the line is appended. It refuses an
-  assignment spanning several lines with a value it cannot evaluate, a
-  file ending inside a line continuation or after `&&`/`||`/`|`, CRLF line
-  endings, a `case` or a here-document inside `$(...)`, a backslash-newline
-  in an unquoted here-document body, a rewrite of several assignments when
-  anything between them reads `$NAME_flags` (it would read the new
-  value), and any result that does not read
-  back with every assignment equal to FLAGS. The stock NetBSD
-  `/etc/defaults/rc.conf` and `/etc/rc.conf` are regression fixtures.
-- The edited rc.conf is written like a managed `File`: a temporary file
-  beside it, fsync, rename, directory fsync (`internal/atomicfile`), so a
-  crash leaves the old or the new rc.conf, never a truncated one. It keeps
-  its mode and ownership; a symlinked rc.conf stays a symlink and the file
-  it names is replaced; a dangling symlink or a non-regular rc.conf is an
-  error.
+- FreeBSD treats an unset variable as empty flags. NetBSD only looks at
+  `/etc/rc.conf.d/NAME`: an unset `NAME_flags` there never matches, so
+  `WithFlags("")` writes `NAME_flags=''`, and any value is compared as
+  sh(1) evaluates it (an equal value however quoted changes nothing).
+- Behaviour change (task 4x4): NetBSD `WithFlags` no longer reads or edits
+  `/etc/rc.conf` or `/etc/defaults/rc.conf`. A `NAME_flags` set in
+  `/etc/rc.conf` is now overridden by the one in `/etc/rc.conf.d/NAME`,
+  not edited, and stays in rc.conf as dead text the operator may remove.
+  In exchange, `WithFlags` works whatever shell rc.conf uses (an
+  assignment inside `if`, after a function, in an `&&` list, after a
+  later `.`), which the earlier rc.conf parser refused.
 - `WithFlags` on `NoService`, or with a line break, is a declaration error.
 - A plan with `WithFlags` declares schema 25.
 

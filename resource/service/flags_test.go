@@ -2,8 +2,6 @@ package service
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -174,96 +172,5 @@ func TestFreeBSDFlags(t *testing.T) {
 		"service my-daemon status": "", "service my-daemon enabled": ""}, new([][]string))})
 	if err == nil || !strings.Contains(err.Error(), "shell identifier") {
 		t.Fatalf("a non-identifier service name must be refused, err = %v", err)
-	}
-}
-
-// netbsdFlagsBackend returns a netbsdBackend over temporary rc.conf files
-// holding rcConf, defaults and override (a missing file when empty), with a
-// running, enabled service.
-func netbsdFlagsBackend(t *testing.T, rcConf, defaults, override string) netbsdBackend {
-	t.Helper()
-	dir := t.TempDir()
-	b := netbsdBackend{
-		run: recordingRunner(map[string]string{
-			netbsdService + " nsd onestatus": "", netbsdService + " -e nsd": "",
-		}, new([][]string)),
-		rcConfD:        filepath.Join(dir, "rc.conf.d"),
-		rcConf:         filepath.Join(dir, "rc.conf"),
-		rcConfDefaults: filepath.Join(dir, "defaults"),
-	}
-	for path, content := range map[string]string{b.rcConf: rcConf, b.rcConfDefaults: defaults, filepath.Join(b.rcConfD, "nsd"): override} {
-		if content == "" {
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		writeRcTestFile(t, path, content, 0o640)
-	}
-	return b
-}
-
-// TestNetBSDFlags pins the NetBSD rc.conf edit: the effective value is read
-// with rc.conf.d/NAME over rc.conf over defaults, an equal value (however
-// quoted) changes nothing, a different one replaces every assignment with
-// one single-quoted line in place (mode kept), and a differing rc.conf.d
-// override is refused rather than shadowed.
-func TestNetBSDFlags(t *testing.T) {
-	for _, tt := range []struct {
-		name, rcConf, defaults, flags, want string
-	}{
-		{"unset matches empty", "hostname=x\n", "", "", "hostname=x\n"},
-		{"quoted value matches", "nsd_flags=\"-c /etc/nsd.conf\" # main\n", "", "-c /etc/nsd.conf", "nsd_flags=\"-c /etc/nsd.conf\" # main\n"},
-		{"defaults value matches", netbsdRcDefaultsHeader, "nsd_flags='-4'\n", "-4", netbsdRcDefaultsHeader},
-		{"replace in place", "a=1\nnsd_flags=-4\nb=2\n  nsd_flags=\"-6\"\n", "", "-c 'x'", "a=1\nnsd_flags='-c '\\''x'\\'''\nb=2\n"},
-		{"append", netbsdRcDefaultsHeader + "a=1\n", "nsd_flags=-4\n", "", netbsdRcDefaultsHeader + "a=1\nnsd_flags=''\n"},
-		{"defaults not sourced by rc.conf, empty matches", "a=1\n", "nsd_flags=-4\n", "", "a=1\n"},
-		{"defaults not sourced by rc.conf, value appended", "a=1\n", "nsd_flags=-4\n", "-4", "a=1\nnsd_flags='-4'\n"},
-		{"tilde is not evaluated", "nsd_flags=~/x\n", "", "~/x", "nsd_flags='~/x'\n"},
-		{"unparseable is rewritten", "nsd_flags=\"$X\"\n", "", "$X", "nsd_flags='$X'\n"},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			resource.ResetReport()
-			b := netbsdFlagsBackend(t, tt.rcConf, tt.defaults, "")
-			s := withFlagsSvc(Service{name: "nsd"}, tt.flags)
-			if err := s.applyWith(b); err != nil {
-				t.Fatalf("applyWith: %v", err)
-			}
-			got, err := os.ReadFile(b.rcConf)
-			if err != nil && tt.want != "" {
-				t.Fatal(err)
-			}
-			if string(got) != tt.want {
-				t.Fatalf("rc.conf = %q, want %q", got, tt.want)
-			}
-			if info, err := os.Stat(b.rcConf); err == nil && tt.rcConf != "" && info.Mode().Perm() != 0o640 {
-				t.Fatalf("rc.conf mode = %v, want 0640 kept", info.Mode().Perm())
-			}
-		})
-	}
-	b := netbsdFlagsBackend(t, "nsd_flags=-4\n", "", "nsd=YES\nnsd_flags=-6\n")
-	s := withFlagsSvc(Service{name: "nsd"}, "-4")
-	if err := s.applyWith(b); err == nil || !strings.Contains(err.Error(), "overrides") {
-		t.Fatalf("a differing rc.conf.d override must be refused, err = %v", err)
-	}
-}
-
-// TestParseShellWord pins the rc.conf value evaluator the NetBSD backend
-// compares with: quoting forms it evaluates and the syntax it refuses.
-func TestParseShellWord(t *testing.T) {
-	for raw, want := range map[string]string{
-		``: ``, `-v`: `-v`, `'-a -b'`: `-a -b`, `"-a \"b\" \$c"`: `-a "b" $c`, `a\ b`: `a b`,
-		`"x"'y'z`: `xyz`, `-v # comment`: `-v`, `"a\nb"`: `a\nb`,
-		"\"-a \\\n-b\"": `-a -b`, "'a\nb'": "a\nb", "\"a\nb\"": "a\nb", "-a\\\nb": `-ab`,
-		"'a\\\nb'": "a\\\nb", `'~'`: `~`, `\~`: `~`, `a~`: `a~`, `"a:~"`: `a:~`, `a\:~`: `a:~`,
-	} {
-		if got, ok := parseShellWord(raw); !ok || got != want {
-			t.Errorf("parseShellWord(%q) = %q, %v; want %q", raw, got, ok, want)
-		}
-	}
-	for _, raw := range []string{`$X`, `"$X"`, "`id`", `-v; rm -rf /`, `'open`, `"open`, `a b`, `x\`, "-a \\\nb", `~`, `~/x`, `a:~`, `a:~/x`, "a:\\\n~", `-a:b:~`, `'a':~`} {
-		if _, ok := parseShellWord(raw); ok {
-			t.Errorf("parseShellWord(%q) must refuse", raw)
-		}
 	}
 }

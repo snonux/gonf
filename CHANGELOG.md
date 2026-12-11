@@ -5,6 +5,17 @@ releases before v0.17.0 the tag message and the git log are the notes.
 
 ## Unreleased
 
+- NetBSD `WithFlags` now writes `NAME_flags='...'` into the gonf-managed
+  `/etc/rc.conf.d/NAME` (next to `NAME=YES|NO`) instead of parsing and
+  rewriting `/etc/rc.conf` as sh(1). Behaviour change: an existing
+  `NAME_flags` in `/etc/rc.conf` is now overridden, not edited, and
+  `WithFlags` no longer refuses rc.conf files with assignments inside
+  `if`, `&&` lists or after functions. `/etc/rc.conf.d/NAME` is edited by
+  key (only the `NAME` and `NAME_flags` lines; other variables and
+  comments kept); a line that is not blank, a comment or one
+  `VAR=literal` assignment (e.g. `.`, `if`, `export`, `$` expansions) is
+  refused and the file left untouched. The sh(1) lexer and parser for
+  rc.conf are removed.
 - NetBSD service enable/disable now edits only `NAME=YES|NO` in
   `/etc/rc.conf.d/NAME` instead of replacing the whole file, so the
   daemon's other rc variables there (`NAME_flags`, `NAME_user`, ...) and

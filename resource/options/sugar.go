@@ -35,7 +35,8 @@ func WithSchedule(schedule string) cronOption {
 
 // WithFlags sets a service's startup flags on the BSD backends: OpenBSD
 // `rcctl set NAME flags ...` (stored in /etc/rc.conf.local), FreeBSD
-// `sysrc NAME_flags=...` and NetBSD `NAME_flags=...` in /etc/rc.conf. An
+// `sysrc NAME_flags=...` and NetBSD `NAME_flags=...` in
+// /etc/rc.conf.d/NAME (overriding any value in /etc/rc.conf). An
 // empty string manages the flags to empty, which on OpenBSD is the plain
 // `NAME_flags=` line rcctl writes when it enables a base daemon. A flags
 // change counts as a change of the service: with WithRestart (or

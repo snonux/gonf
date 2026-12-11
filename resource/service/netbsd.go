@@ -1,11 +1,6 @@
 package service
 
-import (
-	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
-)
+import "fmt"
 
 const netbsdService = "/usr/sbin/service"
 
@@ -16,14 +11,12 @@ const netbsdRcConfD = "/etc/rc.conf.d"
 
 // netbsdBackend converges services with NetBSD service(8). NetBSD's
 // service(8) has no enable/disable verbs, so those set NAME=YES|NO in the
-// rc.conf.d/NAME override (keeping its other variables) instead of running
-// a command. WithFlags edits
-// NAME_flags in rcConf (netbsd_flags.go).
+// rc.conf.d/NAME override instead of running a command, and WithFlags sets
+// NAME_flags there too (netbsd_flags.go); each edit keeps the file's other
+// variables.
 type netbsdBackend struct {
-	run            runner
-	rcConfD        string // override directory, netbsdRcConfD in production
-	rcConf         string // netbsdRcConf in production
-	rcConfDefaults string // netbsdRcConfDefaults in production
+	run     runner
+	rcConfD string // override directory, netbsdRcConfD in production
 }
 
 var _ backend = netbsdBackend{}
@@ -84,57 +77,13 @@ func (b netbsdBackend) svcRun(name, action string) error {
 	return nil
 }
 
-// setEnabled sets NAME=YES|NO in rcConfD/NAME (which overrides rc.conf),
-// creating rcConfD (0755) when it is missing. rc.conf.d/NAME is where
-// NetBSD keeps all of a service's rc variables (NAME_flags, NAME_user,
-// ...), so only NAME= is edited, as setFlags edits NAME_flags
-// (replaceRcAssignment): the first assignment is set in place, later
-// duplicates alone on their line are dropped, and NAME=YES|NO is appended
-// when there is none; everything else in the file is kept. It fails
-// closed, leaving the file alone: text the parser does not fully read, a
-// file that sources others or uses eval (it may set NAME unseen), and a
-// non-empty file for a NAME that is no shell identifier are refused. The
-// file is replaced like rc.conf in setFlags (readRcFile, rcFile.replace):
-// durably and atomically, keeping an existing file's mode and ownership (a
-// new one is 0644, owned by the writer); a symlinked file stays a symlink
-// and its target is replaced; a dangling symlink or a non-regular file is
-// an error.
+// setEnabled sets NAME=YES|NO in rcConfD/NAME, which rc.subr sources
+// after rc.conf, editing only that line and keeping the service's other
+// variables there (setRcConfDVar in netbsd_flags.go).
 func (b netbsdBackend) setEnabled(name string, enabled bool) error {
-	if err := os.MkdirAll(b.rcConfD, 0o755); err != nil {
-		return fmt.Errorf("mkdir %s: %w", b.rcConfD, err)
-	}
 	val := "NO"
 	if enabled {
 		val = "YES"
 	}
-	path := filepath.Join(b.rcConfD, name)
-	rc, err := readRcFile(path)
-	if err != nil {
-		return err
-	}
-	updated, err := setRcEnabled(rc.content, name, val)
-	if err != nil {
-		return fmt.Errorf("rewrite %s: %w", path, err)
-	}
-	return rc.replace(path, updated)
-}
-
-// setRcEnabled returns the rc.conf.d/NAME content with NAME=val. An empty
-// file becomes the single line; otherwise only the NAME= assignment is
-// edited (see setEnabled).
-func setRcEnabled(content, name, val string) (string, error) {
-	if strings.TrimSpace(content) == "" {
-		return name + "=" + val + "\n", nil
-	}
-	if !rcVarName.MatchString(name) {
-		return "", fmt.Errorf("%s is not a shell identifier, so its assignment cannot be edited in place", name)
-	}
-	scan, err := scanRcAssignments(content, name)
-	if err != nil {
-		return "", err
-	}
-	if scan.unseen() {
-		return "", fmt.Errorf("the file sources other files, uses eval or unsets or reads %s, which may set it unseen", name)
-	}
-	return replaceRcAssignmentWord(content, name, val, val, scan)
+	return b.setRcConfDVar(name, name, val)
 }

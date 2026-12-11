@@ -1,18 +1,22 @@
 package service
 
-// NetBSD WithFlags support: NetBSD has no sysrc or rcctl, so the backend
-// reads and edits the NAME_flags assignment in /etc/rc.conf itself.
+// NetBSD WithFlags support and the gonf-managed /etc/rc.conf.d/NAME.
 //
-// rc.subr's load_rc_config sources /etc/rc.conf (which itself sources
-// /etc/defaults/rc.conf first) and then /etc/rc.conf.d/NAME, so the
-// effective value is the last assignment in the highest of those three.
-// flagsMatch reads them in that precedence; setFlags writes /etc/rc.conf
-// only. An assignment in /etc/rc.conf.d/NAME that differs is refused
-// instead of shadowed, since writing rc.conf could never take effect.
+// NetBSD has no sysrc or rcctl. rc.subr's load_rc_config sources
+// /etc/rc.conf (which itself sources /etc/defaults/rc.conf first) and then
+// /etc/rc.conf.d/NAME, so the last assignment there wins over both. The
+// backend therefore keeps a service's NAME=YES|NO (enable/disable) and
+// NAME_flags (WithFlags) in rc.conf.d/NAME and never reads or rewrites
+// rc.conf or the defaults (task 4x4): a NAME_flags set in rc.conf is
+// overridden, not edited.
 //
-// The files are read as sh(1) reads them (rcconf_lex.go, rcconf.go), and
-// the edit fails closed: whatever the parser does not fully understand is
-// an error naming the file and line, never deleted or rewritten.
+// rc.conf.d/NAME is edited by key, not parsed as sh(1): every line must be
+// blank, a comment, or one VAR=value assignment whose value is a literal
+// shell word (unquoted, '...' or "..." without expansions) optionally
+// followed by a comment. Only the NAME and NAME_flags lines are rewritten;
+// every other line is kept. A file holding any other line (a sourced file,
+// an if, an export, two statements on a line, an expansion) is refused
+// whole, naming the line, since it might set the variables unseen.
 
 import (
 	"errors"
@@ -25,124 +29,155 @@ import (
 	"git.buetow.org/gonf/internal/atomicfile"
 )
 
-// Production rc.conf paths of the NetBSD flags support. Tests build a
-// netbsdBackend with temporary ones instead of touching /etc.
-const (
-	netbsdRcConf         = "/etc/rc.conf"
-	netbsdRcConfDefaults = "/etc/defaults/rc.conf"
-)
-
 var _ flagger = netbsdBackend{}
 
-// flagsMatch reports whether the effective NAME_flags value equals want.
-// A value it cannot evaluate (an expansion, a command substitution) never
-// matches, so setFlags rewrites it when that is safe. Neither does an
-// unset one in rc.conf or the defaults that may be set unseen (the file
-// sources other files, uses eval, or unsets/reads the variable): the
-// assignment setFlags appends settles it. The defaults count only when
-// rc.conf sources them (its stock ". /etc/defaults/rc.conf" header).
+// flagsMatch reports whether rc.conf.d/NAME assigns NAME_flags exactly
+// want (its last assignment, however quoted). An unset NAME_flags never
+// matches, not even an empty want, so the flags rc.conf or the defaults
+// may set are always overridden.
 func (b netbsdBackend) flagsMatch(u unit, want string) (bool, error) {
 	name, err := flagsVar(u.name)
 	if err != nil {
 		return false, err
 	}
-	override := filepath.Join(b.rcConfD, u.name)
-	value, err := readRcAssignment(override, name)
-	switch {
-	case err != nil:
+	path := filepath.Join(b.rcConfD, u.name)
+	rc, err := readRcFile(path)
+	if err != nil {
 		return false, err
-	case value.found && value.parsed && value.value == want:
-		return true, nil
-	case value.found:
-		return false, fmt.Errorf("service[%s]: %s is set in %s, which overrides %s; remove it there to let WithFlags manage it",
-			u.name, name, override, b.rcConf)
-	case value.unseen:
-		return false, fmt.Errorf("service[%s]: %s sources other files, uses eval or unsets or reads %s, which may override %s; WithFlags cannot tell its value",
-			u.name, override, name, b.rcConf)
 	}
-	for _, path := range []string{b.rcConf, b.rcConfDefaults} {
-		value, err := readRcAssignment(path, name)
-		switch {
-		case err != nil:
-			return false, err
-		case value.found:
-			return value.parsed && value.value == want, nil
-		case value.unseen:
-			return false, nil
-		case path == b.rcConf && !value.includesDefaults:
-			return want == "", nil // rc.conf never loads the defaults
+	lines, err := rcdLines(rc.content)
+	if err != nil {
+		return false, fmt.Errorf("parse %s: %w", path, err)
+	}
+	value, found := "", false
+	for _, l := range lines {
+		if l.name == name {
+			value, found = l.value, true
 		}
 	}
-	return want == "", nil // unset everywhere: the daemon gets no flags
+	return found && value == want, nil
 }
 
-// setFlags sets NAME_flags='FLAGS' in rc.conf: the first assignment's word
-// is replaced in place (keeping export, other statements and comments on
-// its line), later duplicates alone on their line are dropped, or the line
-// is appended when there is none. It refuses, leaving rc.conf alone, when
-// the result would not read back as exactly FLAGS (see
-// replaceRcAssignment). The file is replaced durably and atomically
-// (atomicfile.Write: fsync, rename, directory fsync) and keeps its mode and
-// ownership; a symlinked rc.conf stays a symlink, its target is replaced.
+// setFlags sets NAME_flags='FLAGS' in rc.conf.d/NAME (setRcConfDVar).
 func (b netbsdBackend) setFlags(u unit, flags string) error {
 	name, err := flagsVar(u.name)
 	if err != nil {
 		return err
 	}
-	rc, err := readRcFile(b.rcConf)
-	if err != nil {
-		return err
-	}
-	updated, err := replaceRcAssignment(rc.content, name, flags)
-	if err != nil {
-		return fmt.Errorf("rewrite %s: %w", b.rcConf, err)
-	}
-	return rc.replace(b.rcConf, updated)
+	return b.setRcConfDVar(u.name, name, shellQuote(flags))
 }
 
 func (b netbsdBackend) describeFlags(u unit, flags string) (would, did string) {
-	desc := fmt.Sprintf("set %s_flags=%s in %s", u.name, shellQuote(flags), b.rcConf)
+	desc := fmt.Sprintf("set %s_flags=%s in %s", u.name, shellQuote(flags), filepath.Join(b.rcConfD, u.name))
 	return desc, desc
 }
 
-// rcValue is what one rc.conf-style file says about a variable: whether
-// it assigns it (found), the last value (parsed is false when the shell
-// word used syntax this parser does not evaluate), whether it may set it
-// unseen (it sources other files, uses eval, or unsets or reads it), and
-// whether it sources /etc/defaults/rc.conf (includesDefaults).
-type rcValue struct {
-	value                    string
-	parsed, found            bool
-	unseen, includesDefaults bool
-}
-
-// readRcAssignment reads the last assignment to name in the rc.conf-style
-// file at path. A missing file has no assignment. The file is read as
-// sh(1) reads it (see rcconf.go): an assignment may span several physical
-// lines or follow others on its line, and text it cannot bound, or an
-// assignment whose effect it cannot tell, is an error naming the line.
-func readRcAssignment(path, name string) (rcValue, error) {
+// setRcConfDVar sets variable=word in rcConfD/service (setRcdVar),
+// creating rcConfD (0755) when it is missing. The file is replaced durably
+// and atomically, keeping an existing file's mode and ownership (a new one
+// is 0644, owned by the writer); a symlinked file stays a symlink and its
+// target is replaced; a dangling symlink or a non-regular file is an
+// error. A file setRcdVar refuses is left unchanged.
+func (b netbsdBackend) setRcConfDVar(service, variable, word string) error {
+	if err := os.MkdirAll(b.rcConfD, 0o755); err != nil {
+		return fmt.Errorf("mkdir %s: %w", b.rcConfD, err)
+	}
+	path := filepath.Join(b.rcConfD, service)
 	rc, err := readRcFile(path)
 	if err != nil {
-		return rcValue{}, err
+		return err
 	}
-	scan, err := scanRcAssignments(rc.content, name)
+	updated, err := setRcdVar(rc.content, variable, word)
 	if err != nil {
-		return rcValue{}, fmt.Errorf("parse %s: %w", path, err)
+		return fmt.Errorf("edit %s: %w", path, err)
 	}
-	value := rcValue{unseen: scan.unseen(), includesDefaults: scan.includesDefaults}
-	if n := len(scan.found); n > 0 {
-		value.value, value.parsed = parseShellWord(scan.found[n-1].value)
-		value.found = true
-	}
-	return value, nil
+	return rc.replace(path, updated)
 }
 
-// rcFile is an rc.conf-style file (rc.conf for setFlags, rc.conf.d/NAME
-// for setEnabled) as it was found: the file to replace (path, the symlink
-// target when the file is a symlink), its content, and the mode and
-// ownership its replacement keeps (owner is nil for a new file, which gets
-// the writer's).
+// rcdLine is one line of an rc.conf.d file: its text (newline included)
+// and, for an assignment, the variable (name), its evaluated value and
+// what follows the value's word (trailer: blanks, a comment, the newline).
+type rcdLine struct {
+	text, name, value, trailer string
+}
+
+// rcdLines splits content into lines, refusing (naming the line) one that
+// is not blank, a comment or one VAR=literal assignment. A missing final
+// newline is added.
+func rcdLines(content string) ([]rcdLine, error) {
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	var lines []rcdLine
+	for i, text := range strings.SplitAfter(content, "\n") {
+		if text == "" {
+			continue // after the final newline
+		}
+		l, ok := classifyRcdLine(text)
+		if !ok {
+			return nil, fmt.Errorf("line %d: %q is not a blank line, a comment or one VAR=value assignment with a literal value",
+				i+1, strings.TrimSuffix(text, "\n"))
+		}
+		lines = append(lines, l)
+	}
+	return lines, nil
+}
+
+// classifyRcdLine reads one newline-terminated line (see rcdLines).
+func classifyRcdLine(text string) (rcdLine, bool) {
+	body := strings.TrimLeft(strings.TrimSuffix(text, "\n"), " \t")
+	if body == "" || body[0] == '#' {
+		return rcdLine{text: text}, true
+	}
+	name, raw, ok := strings.Cut(body, "=")
+	if !ok || !rcVarName.MatchString(name) {
+		return rcdLine{}, false
+	}
+	value, end, ok := scanShellWord(raw)
+	if !ok {
+		return rcdLine{}, false
+	}
+	return rcdLine{text: text, name: name, value: value, trailer: raw[end:] + "\n"}, true
+}
+
+// setRcdVar returns content with name=word: the first assignment to name
+// becomes name=word in place (keeping its trailing comment), later ones
+// are dropped, and with none the line is appended; every other line is
+// kept. A content rcdLines refuses is an error. A name that is no shell
+// identifier (a service named my-daemon) cannot be edited by key, so it is
+// written only into an empty file.
+func setRcdVar(content, name, word string) (string, error) {
+	if !rcVarName.MatchString(name) {
+		if strings.TrimSpace(content) != "" {
+			return "", fmt.Errorf("%s is not a shell identifier, so its assignment cannot be edited in place", name)
+		}
+		return name + "=" + word + "\n", nil
+	}
+	lines, err := rcdLines(content)
+	if err != nil {
+		return "", err
+	}
+	var b strings.Builder
+	set := false
+	for _, l := range lines {
+		switch {
+		case l.name != name:
+			b.WriteString(l.text)
+		case !set:
+			b.WriteString(name + "=" + word + l.trailer)
+			set = true
+		}
+	}
+	if !set {
+		b.WriteString(name + "=" + word + "\n")
+	}
+	return b.String(), nil
+}
+
+// rcFile is an rc.conf.d/NAME file as it was found: the file to replace
+// (path, the symlink target when the file is a symlink), its content, and
+// the mode and ownership its replacement keeps (owner is nil for a new
+// file, which gets the writer's).
 type rcFile struct {
 	path    string
 	content string
@@ -165,8 +200,8 @@ func (rc rcFile) replace(name, content string) error {
 	return nil
 }
 
-// readRcFile reads the rc.conf-style file at path, following a symlink to
-// the file it names so the edit replaces that file rather than the link. A
+// readRcFile reads the rc.conf.d file at path, following a symlink to the
+// file it names so the edit replaces that file rather than the link. A
 // missing file is empty with mode 0644 and the writer's ownership; a
 // dangling symlink is an error, not a file to create over the link.
 func readRcFile(path string) (rcFile, error) {
@@ -200,72 +235,65 @@ func readRcFile(path string) (rcFile, error) {
 	return rc, nil
 }
 
-// shellQuote single-quotes s for sh(1), so rc.conf assigns it literally.
+// shellQuote single-quotes s for sh(1), so rc.conf.d assigns it literally.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// parseShellWord evaluates the value of an rc.conf assignment: one shell
-// word of unquoted, single-quoted and double-quoted parts, optionally
-// followed by blanks and a comment. It reports false for anything it does
-// not evaluate: parameter expansion, command substitution, or more text
-// after the word (a second statement). raw may span several lines: a
-// quoted newline is kept, and a backslash-newline outside single quotes is
-// a line continuation that sh(1) removes. An unquoted ~ at the start or
-// right after an unquoted ':' is tilde-expanded in an assignment, so it is
-// not evaluated either.
-func parseShellWord(raw string) (string, bool) {
+// scanShellWord evaluates the literal shell word at the start of raw, the
+// rest of one rc.conf.d line after "NAME=": unquoted, single-quoted and
+// double-quoted parts. It returns the value and the offset where the word
+// ends, and false for anything it does not evaluate: an expansion, a
+// command substitution, an operator, an unterminated quote, a trailing
+// backslash, a tilde sh(1) would expand (at the start or after an unquoted
+// ':'), or text after the word other than blanks and a comment.
+func scanShellWord(raw string) (value string, end int, ok bool) {
 	var b strings.Builder
 	tilde := true // an unquoted ~ here would be tilde-expanded
 	for i := 0; i < len(raw); i++ {
 		c := raw[i]
 		if c == '~' && tilde {
-			return "", false
+			return "", 0, false
 		}
-		afterColon := tilde
 		tilde = false
 		switch c {
 		case ' ', '\t':
 			rest := strings.TrimLeft(raw[i:], " \t")
-			return b.String(), rest == "" || rest[0] == '#'
+			return b.String(), i, rest == "" || rest[0] == '#'
 		case '\'':
-			end := strings.IndexByte(raw[i+1:], '\'')
-			if end < 0 {
-				return "", false
+			n := strings.IndexByte(raw[i+1:], '\'')
+			if n < 0 {
+				return "", 0, false
 			}
-			b.WriteString(raw[i+1 : i+1+end])
-			i += end + 1
+			b.WriteString(raw[i+1 : i+1+n])
+			i += n + 1
 		case '"':
-			n, ok := parseDoubleQuoted(raw[i+1:], &b)
+			n, ok := scanDoubleQuoted(raw[i+1:], &b)
 			if !ok {
-				return "", false
+				return "", 0, false
 			}
 			i += n + 1
 		case '\\':
 			if i+1 >= len(raw) {
-				return "", false
+				return "", 0, false
 			}
 			i++
-			if raw[i] != '\n' {
-				b.WriteByte(raw[i])
-			} else {
-				tilde = afterColon // sh removes the backslash-newline first
-			}
+			b.WriteByte(raw[i])
 		case '$', '`', ';', '&', '|', '<', '>', '(', ')':
-			return "", false
+			return "", 0, false
 		default:
 			b.WriteByte(c)
 			tilde = c == ':'
 		}
 	}
-	return b.String(), true
+	return b.String(), len(raw), true
 }
 
-// parseDoubleQuoted appends the double-quoted text at the start of s (after
+// scanDoubleQuoted appends the double-quoted text at the start of s (after
 // the opening quote) to b and returns the index of the closing quote in s.
-// Inside double quotes a backslash escapes only $ ` " \ and removes a
-// following newline; an expansion is not evaluated (false).
-func parseDoubleQuoted(s string, b *strings.Builder) (int, bool) {
+// Inside double quotes a backslash escapes only $ ` " \; an expansion is
+// not evaluated (false).
+func scanDoubleQuoted(s string, b *strings.Builder) (int, bool) {
 	for i := 0; i < len(s); i++ {
 		switch c := s[i]; c {
 		case '"':
@@ -273,16 +301,10 @@ func parseDoubleQuoted(s string, b *strings.Builder) (int, bool) {
 		case '$', '`':
 			return 0, false
 		case '\\':
-			if i+1 < len(s) && s[i+1] == '\n' {
-				i++ // line continuation
-				continue
-			}
 			if i+1 < len(s) && strings.IndexByte("$`\"\\", s[i+1]) >= 0 {
 				i++
-				b.WriteByte(s[i])
-				continue
 			}
-			b.WriteByte(c)
+			b.WriteByte(s[i])
 		default:
 			b.WriteByte(c)
 		}
