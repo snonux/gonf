@@ -11,9 +11,15 @@ OS-agnostic service/daemon management. The backend is selected automatically:
 | FreeBSD | `service`(8) |
 | NetBSD | `service`(8) + `/etc/rc.conf.d` for enable |
 
-On NetBSD, enable and disable write `/etc/rc.conf.d/NAME` (`NAME=YES` or
-`NAME=NO`, creating `/etc/rc.conf.d` when missing) the way the `WithFlags`
-rc.conf edit is written (see [Startup flags](#startup-flags)): durably and
+On NetBSD, enable and disable set `NAME=YES` or `NAME=NO` in
+`/etc/rc.conf.d/NAME` (creating `/etc/rc.conf.d` when missing). That file
+is where NetBSD keeps all of a daemon's rc variables (`NAME_flags`,
+`NAME_user`, ...), and it stays operator-owned: only the `NAME=` assignment
+is edited, with the same parser and fail-closed rules as the `WithFlags`
+`NAME_flags` edit (first assignment set in place, later duplicates alone on
+their line dropped, appended when missing; unparseable text, `.`/`source`
+and `eval` are refused, the file untouched). It is written the way the
+`WithFlags` rc.conf edit is written (see [Startup flags](#startup-flags)): durably and
 atomically via `internal/atomicfile`, keeping an existing override's mode
 and ownership (a new one is 0644), replacing the target of a symlinked
 override, and refusing a dangling symlink or a non-regular file.

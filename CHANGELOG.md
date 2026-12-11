@@ -5,6 +5,12 @@ releases before v0.17.0 the tag message and the git log are the notes.
 
 ## Unreleased
 
+- NetBSD service enable/disable now edits only `NAME=YES|NO` in
+  `/etc/rc.conf.d/NAME` instead of replacing the whole file, so the
+  daemon's other rc variables there (`NAME_flags`, `NAME_user`, ...) and
+  comments survive. A file it cannot safely parse, or one that sources
+  other files or uses `eval`, is refused and left untouched.
+
 ## v0.26.0 (2026-12-04)
 
 - The module path is now `git.buetow.org/gonf` (was `github.com/snonux/gonf`).

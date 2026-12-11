@@ -361,11 +361,19 @@ func replaceRcAssignment(content, name, value string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return replaceRcAssignmentWord(content, name, shellQuote(value), value, scan)
+}
+
+// replaceRcAssignmentWord is replaceRcAssignment writing word, a shell word
+// that must evaluate to value, with scan being scanRcAssignments(content,
+// name). setEnabled writes a bare YES or NO through it, the form rc.conf.d
+// overrides conventionally use.
+func replaceRcAssignmentWord(content, name, word, value string, scan rcScan) (string, error) {
 	found := scan.found
 	if err := refuseIntermediateReads(content, name, found); err != nil {
 		return "", err
 	}
-	assignment := name + "=" + shellQuote(value)
+	assignment := name + "=" + word
 	var updated string
 	if len(found) == 0 {
 		updated = content

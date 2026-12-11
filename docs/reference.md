@@ -834,8 +834,12 @@ cannot safely interpret is an error and leaves the file untouched. Every
 config path the probe reads must resolve to a regular file if present; a
 FIFO or dangling symlink is refused. The write uses a temporary file,
 fsync and rename, preserving mode, ownership and symlinks. NetBSD
-enable/disable writes `/etc/rc.conf.d/NAME` with the same durability and
-file-type checks.
+enable/disable sets `NAME=YES` or `NAME=NO` in `/etc/rc.conf.d/NAME` with
+the same durability and file-type checks. Only that assignment is edited
+(in place, duplicates dropped, appended when missing): the daemon's other
+variables in that file, such as `NAME_flags` or `NAME_user`, and comments
+are kept. A file it cannot safely parse, or one that sources other files
+or uses `eval`, is refused and left untouched.
 
 `DaemonReload(opts...)` (Linux) runs `systemctl daemon-reload`:
 

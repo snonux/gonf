@@ -269,3 +269,65 @@ func TestNetBSDSetEnabledWriteFailureKeepsOverride(t *testing.T) {
 		requireNoRcTempFiles(t, b.rcConfD)
 	})
 }
+
+// TestNetBSDSetEnabledKeepsOtherVariables pins that enable/disable edits
+// only NAME= in rc.conf.d/NAME (task 3x4): the operator's other rc
+// variables there (NAME_flags, NAME_user, comments) survive, duplicates of
+// NAME are dropped, a missing NAME= is appended, and a file the parser
+// cannot fully read is refused and left unchanged.
+func TestNetBSDSetEnabledKeepsOtherVariables(t *testing.T) {
+	cases := []struct {
+		name, before, want string
+		enabled            bool
+	}{
+		{"enable keeps flags and user",
+			"gonfyd=NO\ngonfyd_flags=\"-v\"\ngonfyd_user=gonfy\n",
+			"gonfyd=YES\ngonfyd_flags=\"-v\"\ngonfyd_user=gonfy\n", true},
+		{"disable keeps comment and later line",
+			"# Gonfy's lodge daemon\ngonfyd=YES # on\ngonfyd_chdir=/lodge\n",
+			"# Gonfy's lodge daemon\ngonfyd=NO # on\ngonfyd_chdir=/lodge\n", false},
+		{"missing assignment appended",
+			"gonfyd_flags=-v",
+			"gonfyd_flags=-v\ngonfyd=YES\n", true},
+		{"duplicate dropped",
+			"gonfyd=NO\ngonfyd_user=gonfy\ngonfyd=NO\n",
+			"gonfyd=YES\ngonfyd_user=gonfy\n", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			b := netbsdEnableBackend(t)
+			path := writeGonfydOverride(t, b, tc.before)
+			if err := b.setEnabled("gonfyd", tc.enabled); err != nil {
+				t.Fatalf("setEnabled: %v", err)
+			}
+			requireRcConf(t, path, tc.want, 0o644)
+		})
+	}
+	refused := []struct{ name, before string }{
+		{"unterminated quote", "gonfyd=NO\ngonfyd_flags=\"-v\n"},
+		{"sourced file", "gonfyd_user=gonfy\n. /etc/gonfyd.conf\n"},
+	}
+	for _, tc := range refused {
+		t.Run("refused: "+tc.name, func(t *testing.T) {
+			b := netbsdEnableBackend(t)
+			path := writeGonfydOverride(t, b, tc.before)
+			err := b.setEnabled("gonfyd", true)
+			if err == nil || !strings.Contains(err.Error(), path) {
+				t.Fatalf("setEnabled err = %v, want an error naming %s", err, path)
+			}
+			requireRcConf(t, path, tc.before, 0o644)
+			requireNoRcTempFiles(t, b.rcConfD)
+		})
+	}
+}
+
+// writeGonfydOverride writes b's rc.conf.d/gonfyd (0644) with content.
+func writeGonfydOverride(t *testing.T, b netbsdBackend, content string) string {
+	t.Helper()
+	if err := os.MkdirAll(b.rcConfD, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(b.rcConfD, "gonfyd")
+	writeRcTestFile(t, path, content, 0o644)
+	return path
+}
