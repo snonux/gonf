@@ -15,8 +15,9 @@ import (
 
 // TestConsumerMailDNSNSDPlan records the real frontend NSD consumer against
 // this checkout. The consumer's recipe tree intentionally contains no tests;
-// this fixture gives the library a regression boundary without reading a real
-// TSIG key or modifying the configuration checkout.
+// this fixture gives the library a regression boundary without reading real
+// secrets or modifying the configuration checkout. The consumer dropped its
+// unused NSD TSIG key (conf 777baf5), so no staged key.conf is expected.
 func TestConsumerMailDNSNSDPlan(t *testing.T) {
 	consumerSource := consumerGonfSource(t)
 	consumer := filepath.Join(t.TempDir(), "consumer")
@@ -74,14 +75,12 @@ func TestConsumerMailDNSNSDPlan(t *testing.T) {
 	if !contains(publisher.Deps, publisherScript.ID) {
 		t.Errorf("publisher dependencies = %v, want installed publisher %s", publisher.Deps, publisherScript.ID)
 	}
-	stagedKey := consumerPlanOp(t, ops, plan.KindFile, "File[/var/nsd/etc/gonf-publisher/key.conf]")
-	if !contains(publisher.Deps, stagedKey.ID) {
-		t.Errorf("publisher dependencies = %v, want staged key %s", publisher.Deps, stagedKey.ID)
-	}
 
 	inputs := 0
 	for _, op := range ops {
-		if op.Op != plan.KindFile || !strings.HasPrefix(op.Path, "/var/nsd/etc/gonf-publisher/") {
+		// A retired input (the TSIG key.conf, conf 777baf5) is removed, not
+		// read by the publisher, so it is no dependency of it.
+		if op.Op != plan.KindFile || op.Absent || !strings.HasPrefix(op.Path, "/var/nsd/etc/gonf-publisher/") {
 			continue
 		}
 		inputs++
@@ -123,6 +122,9 @@ func TestConsumerMailDNSNSDPlan(t *testing.T) {
 	}
 }
 
+// TestConsumerDNSFailoverPlanUsesSolePublisher records the real failover
+// consumer: its script picks the role (weekly preferred role, health
+// failover) but leaves every zone write to dns-publish.ksh.
 func TestConsumerDNSFailoverPlanUsesSolePublisher(t *testing.T) {
 	consumerSource := consumerGonfSource(t)
 	consumer := filepath.Join(t.TempDir(), "consumer")
@@ -174,7 +176,7 @@ func TestConsumerDNSFailoverPlanUsesSolePublisher(t *testing.T) {
 		!strings.Contains(string(publisherContent), "mv \"$LOCK\" \"$stale_lock\"") ||
 		!strings.Contains(string(publisherContent), "incomplete or unverifiable; refusing recovery") ||
 		!strings.Contains(string(publisherContent), "create_journal()") ||
-		!strings.Contains(string(publisherContent), "snapshot_file \"$LIVE_KEY\"") ||
+		!strings.Contains(string(publisherContent), "snapshot_file \"$LIVE_CONFIG\"") ||
 		!strings.Contains(string(publisherContent), "render_candidate_config") ||
 		!strings.Contains(string(publisherContent), "dns-zone-serial") ||
 		!strings.Contains(string(publisherContent), "REMOVED_ZONES") ||
@@ -191,9 +193,13 @@ func TestConsumerDNSFailoverPlanUsesSolePublisher(t *testing.T) {
 		!strings.Contains(string(failoverContent), "readonly DOMAIN=buetow.org") ||
 		!strings.Contains(string(failoverContent), "fqdn=$2.$DOMAIN") ||
 		!strings.Contains(string(failoverContent), "https://$fqdn/index.txt") ||
-		!strings.Contains(string(failoverContent), "print fishfinger") ||
-		strings.Contains(string(failoverContent), "ZONES_DIR") || strings.Contains(string(failoverContent), "date +%U") {
-		t.Fatalf("failover script remains a direct or wall-clock writer: %q", failoverContent)
+		!strings.Contains(string(failoverContent), "preferred_role()") ||
+		!strings.Contains(string(failoverContent), "date -u +%U") ||
+		strings.Contains(string(failoverContent), "ZONES_DIR") {
+		// Both frontends are NSD masters again with a weekly preferred role
+		// (KISS DNS HA, conf 8aa1fdb): the failover script decides the role
+		// by UTC week and health, but still never writes zones itself.
+		t.Fatalf("failover script writes zones directly or lacks the weekly preferred role: %q", failoverContent)
 	}
 }
 
