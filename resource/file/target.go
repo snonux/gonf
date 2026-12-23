@@ -1,7 +1,7 @@
 package file
 
 import (
-	"crypto/sha256"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -68,7 +68,7 @@ func (t *Target) ContentDiffers(content []byte) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return sha256.Sum256(live) != sha256.Sum256(content), nil
+	return !bytes.Equal(live, content), nil
 }
 
 // readRegularNoFollow reads the regular file at the absolute path through a

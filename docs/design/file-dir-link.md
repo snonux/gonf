@@ -69,7 +69,9 @@ outside them.
 
 ### Keyed lines in shared files
 
-`WithLine` matches whole lines byte for byte, so it cannot take over a
+`WithLine` matches whole lines byte for byte, which is also why a line
+holding a line break is refused: it would never be found again and be
+appended on every apply. For the same reason it cannot take over a
 setting whose existing line differs: a quoted legacy
 `export PKG_PATH="…"`, an older value, or an administrator's edit would stay
 beside the new line as a second, conflicting assignment. `WithKeyedLine(key,
@@ -273,9 +275,10 @@ counts as "unexpected" follows the flavor of the sync:
 
 - **Tree sync** (`WithSource(dir)`): every destination entry without a
   counterpart in the source tree is removed, subdirectories (recursively),
-  symlinks and other non-regular entries included. A destination entry also
-  counts as expected when the source holds the same relative path with a
-  `.tmpl` suffix, since that renders to the stripped name.
+  symlinks and other non-regular entries included. Entries are compared by
+  the name the sync writes: a regular source file `x.tmpl` renders to `x`, so
+  `x` is expected and an `x.tmpl` at the destination is stale. Directories
+  and symlinks named `*.tmpl` keep their name.
 - **Glob sync** (`WithSourceGlob(pattern)`, and therefore `SyncDir`): only
   regular files directly under the destination are removed, and only when
   their name is not the name a counting match installs (Rex `prune_dir`

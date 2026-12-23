@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"syscall"
 
+	"git.buetow.org/gonf/internal/atomicfile"
 	"git.buetow.org/gonf/internal/logger"
 )
 
@@ -77,28 +78,56 @@ func (f *File) applyAttributesTo(path string) error {
 
 // ownerIDs resolves f's configured user/group into the numeric ids for the
 // chown calls: -1 for unset values leaves the respective owner unchanged.
-// Shared by the fd-based applyAttributesTo and its path-based fallback.
+// Shared by the fd-based applyAttributesTo and its path-based fallback. A
+// successful resolution is kept for the rest of f's apply (or, for a file of
+// a Batch, for the batch), because one write needs it twice and a lookup can
+// be a directory service query.
 func (f *File) ownerIDs() (uid, gid int, err error) {
-	uid, gid = -1, -1
-
-	if f.user != "" {
-		u, err := user.Lookup(f.user)
-		if err != nil {
-			return -1, -1, fmt.Errorf("failed to lookup user %s: %w", f.user, err)
-		}
-		parsedUID, err := strconv.Atoi(u.Uid)
-		if err != nil {
-			return -1, -1, fmt.Errorf("failed to parse uid %s for user %s: %w", u.Uid, f.user, err)
-		}
-		uid = parsedUID
+	if f.ids != nil {
+		return f.ids.UID, f.ids.GID, nil
 	}
+	if f.batch != nil {
+		uid, gid, err = f.batch.ownerIDs(f.user, f.group)
+	} else {
+		uid, gid, err = f.lookupOwnerIDs()
+	}
+	if err != nil {
+		return -1, -1, err
+	}
+	f.ids = &atomicfile.Owner{UID: uid, GID: gid}
+	return uid, gid, nil
+}
 
-	if f.group != "" {
-		if gid, err = resolveGroupID(f.group); err != nil {
+// lookupOwnerIDs is ownerIDs without its cache. build()'s default owner
+// comes with its uid and needs no lookup.
+func (f *File) lookupOwnerIDs() (uid, gid int, err error) {
+	if f.user != "" && !f.userSet && f.defaultUID != "" {
+		return resolveIDs("", f.defaultUID, f.group)
+	}
+	return resolveIDs(f.user, "", f.group)
+}
+
+// resolveIDs resolves usr (or takes the numeric knownUID when usr is empty)
+// and group; -1 stands for an unset one.
+func resolveIDs(usr, knownUID, group string) (uid, gid int, err error) {
+	uid, gid = -1, -1
+	if usr != "" {
+		u, err := user.Lookup(usr)
+		if err != nil {
+			return -1, -1, fmt.Errorf("failed to lookup user %s: %w", usr, err)
+		}
+		knownUID = u.Uid
+	}
+	if knownUID != "" {
+		if uid, err = strconv.Atoi(knownUID); err != nil {
+			return -1, -1, fmt.Errorf("failed to parse uid %s for user %s: %w", knownUID, usr, err)
+		}
+	}
+	if group != "" {
+		if gid, err = resolveGroupID(group); err != nil {
 			return -1, -1, err
 		}
 	}
-
 	return uid, gid, nil
 }
 
@@ -197,6 +226,7 @@ func (f *File) explicitMetadataChanged(info fs.FileInfo) (bool, error) {
 	}
 
 	attrs := *f
+	attrs.ids = nil // resolved for f's user and group, not the narrowed ones
 	if !attrs.userSet {
 		attrs.user = ""
 	}

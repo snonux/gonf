@@ -174,7 +174,7 @@ func (f *File) validateBlockOverlap(path string, markers map[string]string) erro
 			owned[line] = block.Name
 		}
 	}
-	for _, line := range slices.Concat(f.addLines, f.removeLines) {
+	for _, line := range slices.Concat(f.addLines.list, f.removeLines.list) {
 		if name, ok := owned[line]; ok {
 			return fmt.Errorf("file %s: WithLine/WithoutLine %q is owned by WithBlock %q", path, line, name)
 		}

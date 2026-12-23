@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"git.buetow.org/gonf/internal/declerr"
 	"git.buetow.org/gonf/internal/validator"
@@ -857,7 +858,24 @@ func planWhenForCandidate(c taskCandidate) ([]plan.Predicate, error) {
 // defense-in-depth backstop in case a future change reintroduces a real
 // collision anyway.
 func blobName(d resource.PlanDraft) string {
-	return blobBaseName(d) + "-" + shortHash(blobIdentityKey(d))
+	return truncateName(blobBaseName(d), maxBlobBaseLen) + "-" + shortHash(blobIdentityKey(d))
+}
+
+// maxBlobBaseLen caps the human-readable part of a blob name, in bytes. A
+// destination name may itself use all of the 255 bytes a file name can have,
+// and the blob's name still has to fit the hash and the affixes of its
+// temporary and sealed files.
+const maxBlobBaseLen = 200
+
+// truncateName cuts name to at most limit bytes without splitting a rune.
+func truncateName(name string, limit int) string {
+	if len(name) <= limit {
+		return name
+	}
+	for limit > 0 && !utf8.RuneStart(name[limit]) {
+		limit--
+	}
+	return name[:limit]
 }
 
 // blobBaseName returns the human-readable part of blobName, unchanged from

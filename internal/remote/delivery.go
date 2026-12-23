@@ -151,7 +151,19 @@ func (d Delivery) ToHost(ctx context.Context, t PushTarget) error {
 			return fmt.Errorf("push: plan %q: %w", d.PlanID, err)
 		}
 	}
-	t, remotes, err := d.prepareRemote(ctx, t, chunks, sticky, sealing != nil)
+	// Built once before any SSH traffic, so a privilege misconfiguration
+	// (e.g. -privilege=none with an elevated chunk) fails before syncing gonf
+	// or sending any chunk.
+	remotes, err := buildRemoteCmds(chunks, t, sticky, d.Mode, cmdTimeoutForward{})
+	if err != nil {
+		return err
+	}
+	t, closeConn, err := shareConnection(ctx, t)
+	if err != nil {
+		return err
+	}
+	defer closeConn()
+	t, remotes, err = d.prepareRemote(ctx, t, chunks, remotes, sticky, sealing != nil)
 	if err != nil {
 		return err
 	}
@@ -206,10 +218,10 @@ func (d Delivery) forHost(label string) Delivery {
 	return d
 }
 
-// prepareRemote builds every chunk's remote apply command and makes sure the
-// remote gonf runtime fits d.Mode. The commands are first built before any
-// SSH traffic, so a privilege misconfiguration (e.g. -privilege=none with an
-// elevated chunk) fails before syncing gonf or sending any chunk.
+// prepareRemote makes sure the remote gonf runtime fits d.Mode and returns
+// every chunk's remote apply command for it: remotes, the commands ToHost
+// built for the target as configured, or rebuilt ones when the settled
+// runtime needs them.
 //
 // Push installs or upgrades gonf when needed; when that lands the binary at
 // a new path, the returned target carries it (GonfPath) so every later
@@ -225,11 +237,7 @@ func (d Delivery) forHost(label string) Delivery {
 // sealed reports that this push seals sticky refs (ToHost's stickySeal):
 // the settled runtime must then also pass RequireRemoteSealedSticky (see
 // prepareRuntime).
-func (d Delivery) prepareRemote(ctx context.Context, t PushTarget, chunks []plan.Chunk, sticky string, sealed bool) (PushTarget, []string, error) {
-	remotes, err := buildRemoteCmds(chunks, t, sticky, d.Mode, cmdTimeoutForward{})
-	if err != nil {
-		return t, nil, err
-	}
+func (d Delivery) prepareRemote(ctx context.Context, t PushTarget, chunks []plan.Chunk, remotes []string, sticky string, sealed bool) (PushTarget, []string, error) {
 	t, installed, err := d.prepareRuntime(ctx, t, chunks, sealed)
 	if err != nil {
 		return t, nil, err

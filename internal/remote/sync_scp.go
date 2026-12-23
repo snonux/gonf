@@ -184,6 +184,9 @@ func scpArgv(t PushTarget, localPath, remotePath string) ([]string, error) {
 		i += skip
 	}
 	argv = append(argv, "-o", "ConnectTimeout="+sshConnectTimeout)
+	argv = append(argv, "-o", "ServerAliveInterval="+sshServerAliveInterval)
+	argv = append(argv, "-o", "ServerAliveCountMax="+sshServerAliveCountMax)
+	argv = append(argv, t.controlOptions()...)
 	if port > 0 {
 		argv = append(argv, "-P", strconv.Itoa(port))
 	}

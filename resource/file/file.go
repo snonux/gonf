@@ -36,6 +36,7 @@ import (
 	"slices"
 	"strings"
 
+	"git.buetow.org/gonf/internal/atomicfile"
 	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/embed"
@@ -87,16 +88,25 @@ type File struct {
 	templateData    []byte
 	templateDataErr error
 	templateDataSet bool
-	// templateFacts feeds {{.Gonf.*}}: build() seeds it from
-	// localTemplateFacts, and plan apply overrides it with the plan's
-	// facts (ensureWithFacts) so -profile is honored.
-	templateFacts templateFacts
-	user          string
-	group         string
-	userSet       bool // WithOwner was called explicitly (build()'s default does not count)
-	groupSet      bool // WithGroup was called explicitly (build()'s default does not count)
-	addLines      []string
-	removeLines   []string
+	// templateFacts feeds {{.Gonf.*}}: plan apply sets it to the plan's
+	// facts (ensureWithFacts) so -profile is honored; nil means "detect
+	// locally", which only a template render does (facts), because it reads
+	// the hostname and /etc/os-release.
+	templateFacts *templateFacts
+	// defaultUID is the uid of build()'s default owner, so that applying the
+	// default ownership needs no user database lookup.
+	defaultUID string
+	// ids caches the resolved ownership (ownerIDs) for the rest of one apply.
+	ids *atomicfile.Owner
+	// batch, when set, shares owner lookups and directory syncs between the
+	// files of one synced directory (Batch).
+	batch       *Batch
+	user        string
+	group       string
+	userSet     bool // WithOwner was called explicitly (build()'s default does not count)
+	groupSet    bool // WithGroup was called explicitly (build()'s default does not count)
+	addLines    lineSet
+	removeLines lineSet
 	// keyedLines are the WithKeyedLine edits in declaration order; exact
 	// repeats are dropped, conflicts are refused by validateKeyedLines.
 	keyedLines []resource.KeyedLine
@@ -170,11 +180,11 @@ func (f *File) SetRemoveLine(line string) {
 }
 
 // AddLines implements opt.LinesAddable.
-func (f *File) AddLines(lines ...string) { f.addLines = appendUniqueLines(f.addLines, lines...) }
+func (f *File) AddLines(lines ...string) { f.addLines.add(lines...) }
 
 // RemoveLines implements opt.LinesRemovable.
 func (f *File) RemoveLines(lines ...string) {
-	f.removeLines = appendUniqueLines(f.removeLines, lines...)
+	f.removeLines.add(lines...)
 }
 
 // SetKeyedLine implements opt.KeyedLineSettable. An exact repeat of an
@@ -243,11 +253,11 @@ func build(path string, opts ...opt.FileOption) (*File, error) {
 	}
 
 	f := &File{
-		path:          path,
-		mode:          0o640,
-		user:          curr.Username,
-		group:         curr.Gid,
-		templateFacts: localTemplateFacts(),
+		path:       path,
+		mode:       0o640,
+		user:       curr.Username,
+		group:      curr.Gid,
+		defaultUID: curr.Uid,
 	}
 
 	for _, o := range opts {
@@ -260,6 +270,9 @@ func build(path string, opts ...opt.FileOption) (*File, error) {
 
 	if f.lineEdit() && (f.contentSet || f.source != "") {
 		return nil, fmt.Errorf("file %s: WithLine(s)/WithoutLine(s)/WithKeyedLine/WithBlock cannot be combined with WithContent/WithSource", path)
+	}
+	if err := f.validateLines(path); err != nil {
+		return nil, err
 	}
 	if err := f.validateKeyedLines(path); err != nil {
 		return nil, err
@@ -400,15 +413,21 @@ func EnsurePresent(path string, opts ...opt.FileOption) error {
 	return f.apply()
 }
 
-// ensureWithFacts is Ensure with build()'s locally detected template facts
-// replaced by facts; EnsureWithPlanFacts is its exported plan-apply wrapper.
+// ensureWithFacts is Ensure for plan apply: {{.Gonf.GOOS/.Profile/.Hostname}}
+// render from facts (plan.ApplyContext.Facts — what the destination's
+// plan.Apply caller detected, honoring api.SetProfileOverride and the CLI
+// -profile flag) instead of Ensure's own local detection, which knows
+// nothing about that override. Every plan handler that writes a
+// possibly-templated file must render with the plan's facts — the file
+// handler through here, dir's sync_dir handler through NewBatch — so
+// identical template text renders identically within one apply.
 // A sensitive op's content arrives with WithSensitive among opts.
 func ensureWithFacts(path string, facts templateFacts, opts ...opt.FileOption) error {
 	f, err := build(path, opts...)
 	if err != nil {
 		return err
 	}
-	f.templateFacts = facts
+	f.templateFacts = &facts
 	return f.apply()
 }
 

@@ -9,7 +9,6 @@ import (
 
 	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/resource"
-	"git.buetow.org/gonf/resource/file"
 	"git.buetow.org/gonf/resource/link"
 	opt "git.buetow.org/gonf/resource/options"
 )
@@ -133,7 +132,7 @@ func createSourceDir(d *Dir, id, target string) error {
 	if err := os.MkdirAll(target, d.mode); err != nil {
 		return fmt.Errorf("failed to create directory %s: %w", target, err)
 	}
-	if err := applyAttributesTo(target, d.mode, d.user, d.group); err != nil {
+	if err := d.applyAttributes(target); err != nil {
 		return err
 	}
 	if existed {
@@ -275,11 +274,10 @@ func noteSourceSymlinkDryRun(target, rawTarget string) error {
 // basename (sourceEntryRel), matching the direct path's dir(glob)/basename.
 //
 // Likewise {{.Gonf.*}}: on the plan path (d.planFacts set by the sync_dir
-// handler) the entry renders from the apply's plan facts through
-// file.EnsureWithPlanFacts — the same facts, -profile override included, a
-// single-file op of the same apply renders from — instead of file.Ensure's
-// local re-detection, which ignores the override. The direct path keeps
-// file.Ensure.
+// handler) the entry renders from the apply's plan facts, which d.files was
+// made with — the same facts, -profile override included, a single-file op
+// of the same apply renders from — instead of a local re-detection, which
+// ignores the override. The direct path detects them locally.
 //
 // A sensitive Dir (WithSensitive, or a sensitive sync_dir op on the plan
 // path) writes every entry as a sensitive File, so a template or validator
@@ -301,10 +299,7 @@ func copySourceFile(d *Dir, sourcePath, target string) error {
 		}
 		opts = append(opts, opt.WithParam(filepath.Join(d.sourceBase, rel)))
 	}
-	if d.planFacts != nil {
-		return file.EnsureWithPlanFacts(target, *d.planFacts, opts...)
-	}
-	return file.Ensure(target, opts...)
+	return d.files.Ensure(target, opts...)
 }
 
 // sourceEntryRel returns sourcePath relative to the synced root: relative to
@@ -322,23 +317,21 @@ func sourceEntryRel(d *Dir, sourcePath string) (string, error) {
 }
 
 // pruneTree removes anything under d.path that has no counterpart in
-// d.source, except paths protected by exclusions (pruneTreeExcluded). A destination entry also counts as having a counterpart if
-// d.source has the same relative path with a ".tmpl" suffix appended, since
-// copySourceFile (via file.Ensure, or file.EnsureWithPlanFacts on the plan
-// path — both share file's build()/apply()) strips that suffix when writing —
-// otherwise every templated file would be pruned immediately after being
-// copied. In dry-run mode nothing is removed; every would-be-pruned path is
-// only noted as StatusWouldChange (the walk still descends into stale
-// directories so their contents are previewed too). The real run notes each
-// removed path as File[<path>] StatusChanged after its successful removal
-// (mirroring pruneGlob), so tree prunes show up in the summary and gate
-// daemon-reload via AnyChanged, whose Directory[<root>] matching works
-// through the File[<root>/...] note convention. A fresh dry-run never
-// created the destination in the first place (ensureDirectorySelf and
-// copySourceDir skip their MkdirAll under dry-run), so a missing destination
-// means there is nothing to prune and the walk is skipped instead of
-// failing; the real path always finds the destination here because
-// ensureDirectorySelf created it before this runs.
+// d.source, except paths protected by exclusions (pruneTreeExcluded).
+// Counterparts are judged by the name the copy writes (sourceEntryExists), so
+// a rendered template is kept and a stale unrendered one is not. In dry-run
+// mode nothing is removed; every would-be-pruned path is only noted as
+// StatusWouldChange (the walk still descends into stale directories so their
+// contents are previewed too). The real run notes each removed path as
+// File[<path>] StatusChanged after its successful removal (mirroring
+// pruneGlob), so tree prunes show up in the summary and gate daemon-reload
+// via AnyChanged, whose Directory[<root>] matching works through the
+// File[<root>/...] note convention. A fresh dry-run never created the
+// destination in the first place (ensureDirectorySelf and copySourceDir skip
+// their MkdirAll under dry-run), so a missing destination means there is
+// nothing to prune and the walk is skipped instead of failing; the real path
+// always finds the destination here because ensureDirectorySelf created it
+// before this runs.
 func pruneTree(d *Dir) error {
 	if len(d.exclude) > 0 {
 		return pruneTreeExcluded(d)
@@ -395,39 +388,52 @@ func pruneTree(d *Dir) error {
 	})
 }
 
+// sourceEntryExists reports whether the copy of source writes an entry at
+// rel. The copy of a regular file strips a ".tmpl" suffix (copySourceFile
+// renders it), so a regular source file x.tmpl is the counterpart of x and
+// not of x.tmpl; directories and symlinks keep their names. It is the tree
+// twin of KeepBasename.
 func sourceEntryExists(source, rel string) bool {
-	if _, err := os.Lstat(filepath.Join(source, rel)); err == nil {
+	path := filepath.Join(source, rel)
+	if info, err := os.Lstat(path); err == nil && !(info.Mode().IsRegular() && strings.HasSuffix(rel, ".tmpl")) {
 		return true
 	}
-	_, err := os.Lstat(filepath.Join(source, rel) + ".tmpl")
-	return err == nil
+	info, err := os.Lstat(path + ".tmpl")
+	return err == nil && info.Mode().IsRegular()
 }
 
-// copySourceGlob installs regular files matching d.sourceGlob into d.path as
-// basename entries (flat, Rex ensure_dir style). A match counts exactly
-// when GlobMatchCounts says so — the one glob-match rule also used by the
-// prune keep-set below and by plan's glob blob packaging — so what is
-// installed here can never diverge from what prune keeps or what a remote
-// push packages.
-func copySourceGlob(d *Dir) error {
+// countingGlobMatches returns the matches of d.sourceGlob that are installed:
+// not excluded, and counted by GlobMatchCounts — the one glob-match rule
+// also used by plan's glob blob packaging. The copy and the prune keep-set
+// both work from this one list, so what is installed can never diverge from
+// what prune keeps.
+func countingGlobMatches(d *Dir) ([]string, error) {
 	matches, err := filepath.Glob(d.sourceGlob)
 	if err != nil {
-		return fmt.Errorf("invalid source glob %q: %w", d.sourceGlob, err)
+		return nil, fmt.Errorf("invalid source glob %q: %w", d.sourceGlob, err)
 	}
-	logger.Debug("installing glob %s (%d matches) into %s", d.sourceGlob, len(matches), d.path)
-
+	counting := matches[:0]
 	for _, match := range matches {
 		if d.excluded(filepath.Base(match)) {
 			continue
 		}
 		info, err := os.Lstat(match)
 		if err != nil {
-			return fmt.Errorf("stat glob match %s: %w", match, err)
+			return nil, fmt.Errorf("stat glob match %s: %w", match, err)
 		}
-		if !GlobMatchCounts(match, info) {
-			continue
+		if GlobMatchCounts(match, info) {
+			counting = append(counting, match)
 		}
+	}
+	return counting, nil
+}
 
+// copySourceGlob installs matches, the countingGlobMatches of d, into d.path
+// as basename entries (flat, Rex ensure_dir style).
+func copySourceGlob(d *Dir, matches []string) error {
+	logger.Debug("installing glob %s (%d matches) into %s", d.sourceGlob, len(matches), d.path)
+
+	for _, match := range matches {
 		target := filepath.Join(d.path, filepath.Base(match))
 		if err := copySourceFile(d, match, target); err != nil {
 			return err
@@ -437,9 +443,9 @@ func copySourceGlob(d *Dir) error {
 }
 
 // pruneGlob removes regular files directly under d.path whose basename is
-// not the basename of a COUNTING glob match (dir.GlobMatchCounts) — the
-// same predicate copySourceGlob installs through, so the keep-set stays in
-// lockstep with the copy: nothing copied is ever pruned, and stale
+// not the basename of one of matches (countingGlobMatches), the list
+// copySourceGlob installed, so the keep-set stays in lockstep with the copy:
+// nothing copied is ever pruned, and stale
 // destination files whose name matches only a non-counting entry (a
 // directory, dangling link, or other non-regular source entry) are
 // converged away instead of being kept forever. Subdirectories and
@@ -447,29 +453,15 @@ func copySourceGlob(d *Dir) error {
 // In dry-run mode nothing is removed and would-be-pruned paths are only
 // noted as StatusWouldChange; a missing destination means there is nothing
 // to prune (same reasoning as pruneTree).
-func pruneGlob(d *Dir) error {
+func pruneGlob(d *Dir, matches []string) error {
 	if resource.DryRun() {
 		if _, err := os.Lstat(d.path); os.IsNotExist(err) {
 			return nil // nothing exists to prune
 		}
 	}
 
-	matches, err := filepath.Glob(d.sourceGlob)
-	if err != nil {
-		return fmt.Errorf("invalid source glob %q: %w", d.sourceGlob, err)
-	}
 	keep := make(map[string]struct{}, len(matches))
 	for _, match := range matches {
-		if d.excluded(filepath.Base(match)) {
-			continue
-		}
-		info, err := os.Lstat(match)
-		if err != nil {
-			continue // an unreadable match cannot count; its basename may be pruned
-		}
-		if !GlobMatchCounts(match, info) {
-			continue
-		}
 		// The keep-set must use the WRITTEN basename: copySourceFile strips a
 		// trailing ".tmpl" when the source triggers templating, so a match
 		// foo.tmpl installs as foo (rendered) — pinning the raw name would

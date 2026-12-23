@@ -132,8 +132,8 @@ func validatePlanValidation(path string, op plan.Op, p plan.FilePayload) error {
 		validationBin:  p.ValidationBin,
 		validationArgs: slices.Clone(p.ValidationArgs),
 		validationSet:  true,
-		addLines:       addLines,
-		removeLines:    removeLines,
+		addLines:       newLineSet(addLines),
+		removeLines:    newLineSet(removeLines),
 		keyedLines:     draftKeyedLines(p.KeyedLines),
 		blocks:         draftBlocks(p.Blocks),
 	}
@@ -229,21 +229,6 @@ func applyFileContent(path string, op plan.Op, p plan.FilePayload, ownership []o
 		return err
 	}
 	return ensureWithFacts(path, templateFacts(ctx.Facts), opts...)
-}
-
-// EnsureWithPlanFacts is Ensure for plan apply: {{.Gonf.GOOS/.Profile/
-// .Hostname}} render from facts (plan.ApplyContext.Facts — what the
-// destination's plan.Apply caller detected, honoring api.SetProfileOverride
-// and the CLI -profile flag) instead of Ensure's own local re-detection,
-// which knows nothing about that override. Every plan handler that writes a
-// possibly-templated file must render with the plan's facts — the file
-// handler above (through ensureWithFacts directly) and dir's sync_dir
-// handler for each entry of a synced tree, through here — so identical
-// template text renders identically within one apply. The entries of a
-// sensitive sync_dir op arrive with WithSensitive among opts, like the
-// content of a sensitive file op.
-func EnsureWithPlanFacts(path string, facts plan.Facts, opts ...opt.FileOption) error {
-	return ensureWithFacts(path, templateFacts(facts), opts...)
 }
 
 func fileContent(p plan.FilePayload, blob, planDir string) ([]byte, error) {
@@ -379,8 +364,8 @@ func (f *File) planDraft() resource.PlanDraft {
 		}
 	}
 	p := Payload{
-		AddLines:       slices.Clone(f.addLines),
-		RemoveLines:    slices.Clone(f.removeLines),
+		AddLines:       slices.Clone(f.addLines.list),
+		RemoveLines:    slices.Clone(f.removeLines.list),
 		KeyedLines:     slices.Clone(f.keyedLines),
 		Blocks:         cloneBlocks(f.blocks),
 		ValidationBin:  f.validationBin,

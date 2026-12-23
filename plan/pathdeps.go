@@ -58,8 +58,9 @@ type ParentDirEdge struct{ Dep, Dependent int }
 // for a graph without edges. An edge is accepted only if its dependent does
 // not already reach its dep through next plus the edges accepted before it,
 // so adding every returned edge to the caller's graph keeps it acyclic
-// wherever it was acyclic. Cost: O(n * depth) to find the candidates, plus
-// one O(n + E) search per candidate edge.
+// wherever it was acyclic. Cost: O(n * depth + E) to find the candidates,
+// plus one O(n + E) search per candidate edge whose directory op itself has
+// to wait for something (most have not, see reacher.entered).
 func InferParentDirDeps(ops []Op, next func(u int, visit func(v int))) []ParentDirEdge {
 	providers := dirProviders(ops)
 	if len(providers) == 0 {
@@ -72,7 +73,7 @@ func InferParentDirDeps(ops []Op, next func(u int, visit func(v int))) []ParentD
 			if r.reaches(i, dep) {
 				continue // dep already follows i: the edge would close a cycle
 			}
-			r.extra[dep] = append(r.extra[dep], i)
+			r.add(dep, i)
 			edges = append(edges, ParentDirEdge{Dep: dep, Dependent: i})
 		}
 	}
@@ -164,21 +165,39 @@ func nearestAncestor(p string, providers map[string][]int) string {
 
 // reacher answers reachability over the caller's edges (next) plus the
 // inferred edges accepted so far (extra). seen is stamp-marked scratch space
-// (bumping stamp clears it) and queue is reused between searches.
+// (bumping stamp clears it) and queue is reused between searches. entered
+// marks the ops some edge leads to: only those can be reached at all.
 type reacher struct {
-	next  func(u int, visit func(v int))
-	extra [][]int
-	seen  []int
-	stamp int
-	queue []int
+	next    func(u int, visit func(v int))
+	extra   [][]int
+	entered []bool
+	seen    []int
+	stamp   int
+	queue   []int
 }
 
 func newReacher(n int, next func(u int, visit func(v int))) *reacher {
-	return &reacher{next: next, extra: make([][]int, n), seen: make([]int, n)}
+	r := &reacher{next: next, extra: make([][]int, n), entered: make([]bool, n), seen: make([]int, n)}
+	if next != nil {
+		enter := func(v int) { r.entered[v] = true }
+		for u := range n {
+			next(u, enter)
+		}
+	}
+	return r
+}
+
+// add accepts the edge from dep to dependent.
+func (r *reacher) add(dep, dependent int) {
+	r.extra[dep] = append(r.extra[dep], dependent)
+	r.entered[dependent] = true
 }
 
 // reaches reports whether to is reachable from from (breadth-first).
 func (r *reacher) reaches(from, to int) bool {
+	if from == to || !r.entered[to] {
+		return from == to
+	}
 	r.stamp++
 	r.queue = append(r.queue[:0], from)
 	r.seen[from] = r.stamp
@@ -200,5 +219,5 @@ func (r *reacher) reaches(from, to int) bool {
 			visit(v)
 		}
 	}
-	return found || from == to
+	return found
 }

@@ -45,7 +45,7 @@ whether the constructor registers:
   every member registration: `configset.Present` registers no member when
   the set's own `Register` returned `!ok`.
 - `Ensure` (plus variants such as `file.EnsurePresent` and
-  `file.EnsureWithPlanFacts`) builds and applies the resource immediately
+  `file.Batch.Ensure`) builds and applies the resource immediately
   WITHOUT registering it or recording a draft. It exists for composition: plan
   handlers and composite resources (e.g. `dir` writing individual files)
   converge a member that must not become its own top-level resource.
@@ -409,7 +409,7 @@ systemd backend, Timer and DaemonReload each hold or build a `Client` from
 their own `newXWith`/`newReloadWith` constructor; DaemonReload and Timer
 additionally export `EnsureWith(sr *runners.SystemdRunners, ...)` (unlike
 `resource/cmd`'s unexported `ensureWith`) because, like `resource/dir`'s
-composed `file.EnsureWithPlanFacts`, another resource package composes them
+composed `file.Batch`, another resource package composes them
 — `resource/systemdtimer` threads its own injected `*runners.SystemdRunners`
 into both, and into its own exported `EnsureWith`. `resource/service` also
 carries a second, service-specific override, `*runners.ServiceRunners`

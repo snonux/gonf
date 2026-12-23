@@ -105,7 +105,7 @@ func readForLineEdit(path string) ([]byte, error) {
 // or read as empty. The read itself never blocks on a planted FIFO (see
 // readFollowNonBlocking). This guards both the single-file WithSource path
 // and dir's source-tree copies, which delegate every file with WithSource
-// to Ensure (direct path) or EnsureWithPlanFacts (plan path); both go
+// to Batch.Ensure; everything goes
 // through build()/apply() and therefore through this read.
 func readForSource(path string) ([]byte, error) {
 	info, err := os.Lstat(path)

@@ -51,7 +51,46 @@ func ObserveBeforeRenameForTest(seen func(tmpPath string)) (restore func()) {
 type Option func(*options)
 
 type options struct {
-	owner *Owner
+	owner       *Owner
+	deferSyncTo *Dirs
+}
+
+// Dirs collects the parent directories of Writes made with DeferDirSync, so
+// a caller writing many files syncs each directory once, after its last
+// rename, instead of once per file. The zero value is ready to use; it is
+// not safe for concurrent use.
+type Dirs struct {
+	order []string
+	seen  map[string]struct{}
+}
+
+// DeferDirSync leaves the fsync of the parent directory after the rename to
+// a later dirs.Sync call. The file itself is still fsynced before its
+// rename, so path never appears with partial content after a crash; until
+// dirs.Sync only the directory entry swaps are not yet durable.
+func DeferDirSync(dirs *Dirs) Option {
+	return func(o *options) { o.deferSyncTo = dirs }
+}
+
+// Sync fsyncs every collected directory once, best-effort like Write's own
+// directory sync, and forgets them.
+func (d *Dirs) Sync() {
+	for _, dir := range d.order {
+		syncDir(dir)
+	}
+	d.order, d.seen = nil, nil
+}
+
+// add notes that dir needs a sync.
+func (d *Dirs) add(dir string) {
+	if _, ok := d.seen[dir]; ok {
+		return
+	}
+	if d.seen == nil {
+		d.seen = map[string]struct{}{}
+	}
+	d.seen[dir] = struct{}{}
+	d.order = append(d.order, dir)
 }
 
 // WithOwner gives the temporary file owner before the rename (and before
@@ -106,6 +145,7 @@ func tmpNamePattern(path string) string {
 // directory sync is best-effort: a failure is logged at debug level and does
 // not fail the write, because some filesystems refuse directory fsync —
 // durability of the rename must not gate delivering the configuration.
+// DeferDirSync batches it for a caller writing many files.
 //
 // On any error before the rename, path is left untouched and the temporary
 // file is removed.
@@ -156,7 +196,11 @@ func Write(path string, content []byte, mode os.FileMode, opts ...Option) (err e
 	if err = os.Rename(tmpPath, path); err != nil {
 		return fmt.Errorf("failed to move temporary file %s into place at %s: %w", tmpPath, path, err)
 	}
-	syncDir(filepath.Dir(path), path)
+	if o.deferSyncTo != nil {
+		o.deferSyncTo.add(filepath.Dir(path))
+		return nil
+	}
+	syncDir(filepath.Dir(path))
 	return nil
 }
 
@@ -188,10 +232,9 @@ func (o Owner) resolve(cur Owner) Owner {
 	return o
 }
 
-// syncDir makes the rename to path durable by syncing its parent directory
-// dir. Best-effort: it logs and continues on failure, so exotic filesystems
+// syncDir makes the renames into dir durable by syncing it. Best-effort: it logs and continues on failure, so exotic filesystems
 // that refuse directory fsync never block the apply.
-func syncDir(dir, path string) {
+func syncDir(dir string) {
 	d, err := os.Open(dir)
 	if err == nil {
 		if err = d.Sync(); err == nil {
@@ -200,6 +243,6 @@ func syncDir(dir, path string) {
 		_ = d.Close()
 	}
 	if err != nil {
-		logger.Debug("fsync of directory %s after rename to %s: %v (best-effort, continuing)", dir, path, err)
+		logger.Debug("fsync of directory %s after a rename into it: %v (best-effort, continuing)", dir, err)
 	}
 }

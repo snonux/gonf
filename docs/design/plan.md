@@ -1454,6 +1454,27 @@ regression test. The push summary line (`pushed <plan> (<ops>) to <name>
 (<ok>/<total> hosts)`) is still printed once per contributing member cluster
 rather than once for the whole fleet.
 
+### One SSH connection per host
+
+A push to one host runs several commands: the plan-version, release and
+capability probes, the optional binary sync, the blob upload, every privilege
+chunk, and the sticky dir removal. `Delivery.ToHost` (and
+`PushPayloadContext`) first opens an OpenSSH master connection
+(`internal/remote/sharedconn.go`) and every later `ssh` and `scp` of that
+delivery runs as a session on it, so the TCP and SSH handshakes and the login
+happen once.
+
+- The control socket lives in a private temporary directory of its own per
+  delivery; two pushes never share a master. `ssh -O exit` stops the master
+  when the delivery ends, also after a cancellation. `ControlPersist=5m`
+  bounds one whose controller was killed.
+- Sharing is an optimization, never a requirement. A failed master means one
+  connection per command, as before, and ssh does the same by itself when a
+  master dies halfway. Only a failure that a retry would repeat (host
+  unreachable or unknown, host key or login refused) ends the push at once.
+- It is off for a target with raw ssh arguments, for a host whose ssh
+  configuration already sets a `ControlPath`, and with `GONF_SSH_SHARE=off`.
+
 ### Remote gonf binary sync and strict preview
 
 Before the first SSH apply chunk, every delivery to a host

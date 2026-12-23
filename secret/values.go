@@ -1,7 +1,6 @@
 package secret
 
 import (
-	"bytes"
 	"encoding/json"
 	"slices"
 	"strconv"
@@ -280,12 +279,20 @@ func (v *Values) match(payload []byte, strongOnly bool) bool {
 	if len(payload) == 0 {
 		return false
 	}
-	for _, e := range v.snapshot() {
+	forms := v.snapshot()
+	if len(forms) == 0 {
+		return false
+	}
+	// One conversion for all forms, and none longer than the payload is
+	// searched for: recording scans every string of every op against every
+	// form, and most of those strings are short.
+	text := string(payload)
+	for _, e := range forms {
 		switch {
-		case e.redactOnly, strongOnly && !e.strong:
-		case e.contained && bytes.Contains(payload, []byte(e.form)):
+		case len(e.form) > len(text), e.redactOnly, strongOnly && !e.strong:
+		case e.contained && strings.Contains(text, e.form):
 			return true
-		case !e.contained && string(payload) == e.form:
+		case !e.contained && text == e.form:
 			return true
 		}
 	}

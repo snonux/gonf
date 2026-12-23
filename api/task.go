@@ -126,8 +126,12 @@ type TaskOptions = []TaskOption
 var (
 	tasksMu    sync.Mutex
 	candidates []taskCandidate
-	tasks      = map[string]task{}
-	activated  bool
+	// candidateIndex maps a queued candidate's name to its position in
+	// candidates: Needs resolution, aggregates and task recording look
+	// candidates up by name, repeatedly for every registered task.
+	candidateIndex = map[string]int{}
+	tasks          = map[string]task{}
+	activated      bool
 )
 
 // Privileged marks the task so recorded plan ops get elevate=true.
@@ -342,11 +346,9 @@ func queueCandidate(c taskCandidate) {
 	tasksMu.Lock()
 	defer tasksMu.Unlock()
 
-	for _, existing := range candidates {
-		if existing.name == c.name {
-			declerr.Reportf("Task %q already queued", c.name)
-			return
-		}
+	if _, queued := candidateIndex[c.name]; queued {
+		declerr.Reportf("Task %q already queued", c.name)
+		return
 	}
 	if activated {
 		if _, exists := tasks[c.name]; exists {
@@ -354,6 +356,7 @@ func queueCandidate(c taskCandidate) {
 			return
 		}
 	}
+	candidateIndex[c.name] = len(candidates)
 	candidates = append(candidates, c)
 	activated = false // new candidates require re-activation
 }
@@ -483,6 +486,7 @@ func ResetTasks() {
 	tasksMu.Lock()
 	defer tasksMu.Unlock()
 	candidates = nil
+	candidateIndex = map[string]int{}
 	tasks = map[string]task{}
 	activated = false
 	resetTaskCluster()
@@ -553,10 +557,9 @@ func ensureActivated() {
 func findCandidate(name string) (taskCandidate, bool) {
 	tasksMu.Lock()
 	defer tasksMu.Unlock()
-	for _, c := range candidates {
-		if c.name == name {
-			return c, true
-		}
+	i, ok := candidateIndex[name]
+	if !ok {
+		return taskCandidate{}, false
 	}
-	return taskCandidate{}, false
+	return candidates[i], true
 }

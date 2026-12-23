@@ -81,8 +81,8 @@ func Ensure(name string, opts ...opt.TimerOption) error {
 // composition, instead of a process-global internal/testseam fake.
 // Exported (unlike resource/cmd's unexported ensureWith) because, unlike
 // Cmd, Timer is composed by another resource package (SystemdTimer), the
-// same reason resource/dir's file composition exports
-// file.EnsureWithPlanFacts.
+// same reason resource/dir's file composition uses the exported
+// file.Batch.
 func EnsureWith(sr *runners.SystemdRunners, name string, opts ...opt.TimerOption) error {
 	t, err := buildWith(sr, name, opts)
 	if err != nil {

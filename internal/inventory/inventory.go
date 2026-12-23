@@ -14,6 +14,7 @@ package inventory
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"sync"
 
@@ -233,12 +234,17 @@ func AddCluster(name string, hostNames []string) (Cluster, error) {
 	if _, ok := clusters[name]; ok {
 		return Cluster{}, fmt.Errorf("Cluster %q already registered", name)
 	}
+	rec := Cluster{Name: name}
 	for _, h := range hostNames {
 		if _, ok := hosts[h]; !ok {
 			return Cluster{}, fmt.Errorf("Cluster %q: Host %q is not registered", name, h)
 		}
+		// A repeated host is one member: pushed twice at the same time, its
+		// two applies would race on the host.
+		if !slices.Contains(rec.Hosts, h) {
+			rec.Hosts = append(rec.Hosts, h)
+		}
 	}
-	rec := Cluster{Name: name, Hosts: append([]string(nil), hostNames...)}
 	clusters[name] = rec
 	return rec, nil
 }
