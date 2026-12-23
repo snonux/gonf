@@ -5,6 +5,8 @@ releases before v0.17.0 the tag message and the git log are the notes.
 
 ## Unreleased
 
+## v0.27.0 (2026-12-23)
+
 - NetBSD `WithFlags` now writes `NAME_flags='...'` into the gonf-managed
   `/etc/rc.conf.d/NAME` (next to `NAME=YES|NO`) instead of parsing and
   rewriting `/etc/rc.conf` as sh(1). Behaviour change: an existing
