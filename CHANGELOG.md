@@ -5,6 +5,8 @@ releases before v0.17.0 the tag message and the git log are the notes.
 
 ## Unreleased
 
+## v0.27.0 (2026-12-23)
+
 - NetBSD `WithFlags` now writes `NAME_flags='...'` into the gonf-managed
   `/etc/rc.conf.d/NAME` (next to `NAME=YES|NO`) instead of parsing and
   rewriting `/etc/rc.conf` as sh(1). Behaviour change: an existing
@@ -28,6 +30,30 @@ releases before v0.17.0 the tag message and the git log are the notes.
   `32768<TAB>60999` instead of running `sysctl` and reporting a change on
   every apply. Plans with such a guard require schema 32; `ExpectStdout`
   stays exact.
+- Faster pushes: all `ssh` and `scp` commands of one push to a host share one
+  connection, so a push logs in once instead of 4 to 9 times. An existing
+  `ControlPath` in your ssh configuration is respected; raw ssh args or
+  `GONF_SSH_SHARE=off` keep one connection per command.
+- Faster applies and recording: files with many line edits (3000 edits went
+  from about 340 ms to 12 ms), secret scanning, change gates, task lookups and
+  dependency inference no longer slow down with the square of the recipe
+  size. A directory sync resolves its owner and group, and syncs each
+  directory to disk, once instead of per file. Unchanged files are compared
+  without hashing, and host facts are only read when a template needs them.
+- Fixed: `WithLine`, `WithLines` and their `Without` forms refuse a line that
+  contains a line break. Such a line was never found again, so `WithLine`
+  appended it on every apply and the file grew forever.
+- Fixed: a tree sync with `WithPrune` removes a stale, unrendered `x.tmpl` at
+  the destination when the source holds the template `x.tmpl`.
+- Fixed: files over 512 KiB can be named `a..b`, or have a name close to the
+  255-byte limit; recording refused them.
+- Fixed: a host listed twice in a `Cluster` is pushed once, not twice at the
+  same time.
+- Fixed: the plan chunk written for a local sudo/doas apply is removed after
+  the apply, and never written to `/` when the plan has no directory.
+- Fixed: `scp` of the gonf binary notices a dead connection after about 60s,
+  like `ssh` already did.
+- `file.EnsureWithPlanFacts` is replaced by `file.Batch`.
 
 ## v0.26.0 (2026-12-04)
 

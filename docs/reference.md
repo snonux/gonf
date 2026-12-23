@@ -547,6 +547,8 @@ Sharp edges:
 - Line edits cannot combine with `WithContent`, `WithSource`,
   `WithValidation`, `EnsureFile` or `SecretFile`.
 - Edit order: blocks, then `WithoutLines`, then keyed lines, then `WithLines`.
+- A line passed to a line edit must not contain a line break; pass each line
+  on its own.
 - Any line edit rewrites the file with its dominant line ending (CRLF only
   if CRLF lines outnumber LF lines). A new file gets `\n`.
 - Content up to 512 KiB travels inline (`content_b64`); larger content goes
@@ -631,7 +633,8 @@ NoDir("/tmp/stale", WithPrune)
 Prune semantics:
 
 - Tree sync removes every destination entry without a source counterpart,
-  recursively. `x` is expected when the source has `x.tmpl`. With exclusions,
+  recursively. A source file `x.tmpl` is installed as `x`, so `x` is expected
+  and `x.tmpl` is not. With exclusions,
   matching paths and the ancestors needed to retain them are preserved.
 - Glob sync removes only non-matching regular files directly under the
   destination. Subdirectories and symlinks stay.
@@ -1532,6 +1535,12 @@ Before the first apply chunk, every push probes the remote gonf:
 - `-preview` never builds or installs: the remote must already report a
   schema, strict-preview capability and release at least as new as the
   controller. It also rejects plans with blobs.
+- All `ssh` and `scp` commands of one push to a host share one connection
+  (an OpenSSH master with a private control socket, stopped at the end), so
+  the host sees one login. gonf keeps one connection per command when you
+  pass raw ssh args, when your ssh configuration sets a `ControlPath` for the
+  host (your own sharing is used then), when no master can be opened, or with
+  `GONF_SSH_SHARE=off` in the environment.
 - `api.PushPayload` never installs; it needs a remote gonf 0.16.3 or newer.
 - `-cmd-timeout` is forwarded only after probing that the remote binary
   accepts it, per privilege context. If the probe fails the chunk runs with

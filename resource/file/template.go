@@ -4,7 +4,7 @@ package file
 // source file, deciding whether it is a text/template, and rendering it with
 // the environment, WithTemplateData values, {{.Param}} and the {{.Gonf.*}}
 // destination facts (localTemplateFacts here for direct runs; plan apply
-// overrides them, see EnsureWithPlanFacts in planwire.go).
+// overrides them, see ensureWithFacts and NewBatch).
 
 import (
 	"bytes"
@@ -95,6 +95,18 @@ type templateContext struct {
 	Hostname string
 }
 
+// facts returns the destination facts f renders from: the plan's when plan
+// apply set them, else the locally detected ones.
+func (f *File) facts() templateFacts {
+	if f.templateFacts != nil {
+		return *f.templateFacts
+	}
+	if f.batch != nil {
+		return f.batch.localFacts()
+	}
+	return localTemplateFacts()
+}
+
 func (f *File) applyTemplateToContent(content []byte, param string) ([]byte, error) {
 	data := make(map[string]any)
 	for _, env := range os.Environ() {
@@ -111,7 +123,7 @@ func (f *File) applyTemplateToContent(content []byte, param string) ([]byte, err
 		data[key] = value
 	}
 	data["Param"] = param
-	data["Gonf"] = templateContext(f.templateFacts)
+	data["Gonf"] = templateContext(f.facts())
 
 	tmpl, err := template.New("resource").Funcs(templateFuncMap()).Option("missingkey=error").Parse(string(content))
 	if err != nil {
@@ -183,8 +195,7 @@ func decodeTemplateData(raw []byte) (any, error) {
 // it), so it cannot call api.DetectFacts without an import cycle. Plan apply
 // therefore never renders from it: every plan handler that writes template
 // content (file, and sync_dir per synced entry) replaces these facts with
-// plan.ApplyContext.Facts via EnsureWithPlanFacts (see
-// resource/file/planwire.go), which api.ApplyPlan detected on the
+// plan.ApplyContext.Facts (ensureWithFacts, NewBatch).
 // destination through api.DetectFacts, override included.
 func localTemplateFacts() templateFacts {
 	hostname, err := os.Hostname()

@@ -256,7 +256,7 @@ func applyOps(ctx context.Context, ops []plan.Op, planDir string) error {
 
 // localFacts are the host facts plan.Apply evaluates when blocks and, for a
 // templated File/sync_dir entry, {{.Gonf.Profile}} against
-// (EnsureWithPlanFacts, resource/file/planwire.go). Profile comes from
+// (ensureWithFacts, resource/file/file.go). Profile comes from
 // internal/hostfacts, the same detection api.DetectFacts and resource/file's
 // template facts use, so a template rendered through testapply.Apply matches
 // what the real apply reports on this host. It ignores

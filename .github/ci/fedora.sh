@@ -4,7 +4,8 @@
 set -eu
 cd "$(dirname "$0")/../.."
 # systemd provides systemctl, which the timer unit tests expect on Linux.
-dnf install -y golang git rpm findutils diffutils which systemd >/dev/null
+# util-linux provides runuser, which newer Fedora images no longer ship.
+dnf install -y golang git rpm findutils diffutils which systemd util-linux >/dev/null
 id tester >/dev/null 2>&1 || useradd -m tester
 chown -R tester .
 echo "== full suite as tester"

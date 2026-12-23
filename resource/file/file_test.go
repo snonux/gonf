@@ -23,7 +23,7 @@ import (
 	"git.buetow.org/gonf/resource"
 )
 
-func TestGetChecksum(t *testing.T) {
+func TestHoldsContent(t *testing.T) {
 	resource.ResetRepository()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "test.txt")
@@ -31,15 +31,17 @@ func TestGetChecksum(t *testing.T) {
 	if err := os.WriteFile(path, []byte("hello"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	checksum := getChecksum(path)
-	if checksum == [32]byte{} {
-		t.Error("expected non-zero checksum")
+	info, err := os.Lstat(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	zeroChecksum := getChecksum(filepath.Join(dir, "no-such-file"))
-	var expectedZero [32]byte
-	if zeroChecksum != expectedZero {
-		t.Errorf("expected zero checksum for missing file, got %x", zeroChecksum)
+	for content, want := range map[string]bool{"hello": true, "hellO": false, "hello\n": false, "": false} {
+		if got := holdsContent(path, info, []byte(content)); got != want {
+			t.Errorf("holdsContent(%q) = %v, want %v", content, got, want)
+		}
+	}
+	if holdsContent(filepath.Join(dir, "no-such-file"), info, []byte("hello")) {
+		t.Error("an unreadable file must not count as holding the content")
 	}
 }
 
@@ -201,7 +203,7 @@ func TestEnsureUnchangedContentDoesNotChmodThroughSymlink(t *testing.T) {
 
 // ensureWithTimeout runs Ensure in a goroutine and fails the test when it
 // does not return within 5s: a planted FIFO at the target must never block
-// the apply (the old getChecksum read-open had no O_NONBLOCK and hung until
+// the apply (the old checksum read-open had no O_NONBLOCK and hung until
 // a writer appeared), and a hung goroutine would otherwise only surface via
 // go test's 10-minute package timeout.
 func ensureWithTimeout(t *testing.T, target string, opts ...FileOption) error {

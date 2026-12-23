@@ -110,6 +110,11 @@ type PushTarget struct {
 	// GonfPath is the remote install path for synced binaries (default
 	// /usr/local/bin/gonf).
 	GonfPath string
+
+	// controlPath is the control socket of the master connection this
+	// target's commands share ("" for one connection per command); set by
+	// shareConnection for the length of one delivery.
+	controlPath string
 }
 
 // Destination returns the user@host (or bare host) this target connects to.
@@ -126,7 +131,22 @@ func (t PushTarget) privilegeMode() privilege.Mode {
 }
 
 func (t PushTarget) sshArgv(remoteCmd string) []string {
-	argv := []string{"ssh"}
+	argv := append([]string{"ssh"}, t.sshOptions()...)
+	argv = append(argv, t.controlOptions()...)
+	return append(argv, t.Destination(), remoteCmd)
+}
+
+// controlOptions makes ssh or scp run on the shared connection, if any.
+func (t PushTarget) controlOptions() []string {
+	if t.controlPath == "" {
+		return nil
+	}
+	return []string{"-o", "ControlMaster=no", "-o", "ControlPath=" + t.controlPath}
+}
+
+// sshOptions are the ssh options every connection to t is opened with.
+func (t PushTarget) sshOptions() []string {
+	var argv []string
 	argv = append(argv, t.ExtraSSH...)
 	argv = append(argv, "-o", "ConnectTimeout="+sshConnectTimeout)
 	argv = append(argv, "-o", "ServerAliveInterval="+sshServerAliveInterval)
@@ -137,7 +157,6 @@ func (t PushTarget) sshArgv(remoteCmd string) []string {
 	if t.Identity != "" {
 		argv = append(argv, "-i", t.Identity)
 	}
-	argv = append(argv, t.Destination(), remoteCmd)
 	return argv
 }
 
@@ -177,6 +196,15 @@ func PushPayloadContext(ctx context.Context, t PushTarget, payload []byte, eleva
 		ctx, cancel = context.WithTimeout(ctx, DefaultHostTimeout)
 		defer cancel()
 	}
+	// A privilege misconfiguration fails before any connection is opened.
+	if _, err := remoteApplyCmd(elevate, t, applyDir, Push, cmdTimeoutForward{}); err != nil {
+		return err
+	}
+	t, closeConn, err := shareConnection(ctx, t)
+	if err != nil {
+		return err
+	}
+	defer closeConn()
 	remote, err := payloadApplyCmd(ctx, t, elevate, applyDir)
 	if err != nil {
 		return err

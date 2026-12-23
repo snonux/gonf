@@ -77,6 +77,7 @@ func (f *File) ensurePresent() error {
 	}
 
 	attrs := *f
+	attrs.ids = nil // resolved for f's user and group, not the narrowed ones
 	if !attrs.modeSet {
 		attrs.mode = info.Mode()
 	}

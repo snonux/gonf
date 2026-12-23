@@ -3,6 +3,7 @@ package atomicfile
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -332,5 +333,32 @@ func requireNoTempFiles(t *testing.T, dir string) {
 		if strings.Contains(e.Name(), ".gonftmp") {
 			t.Errorf("leftover temporary file %s", e.Name())
 		}
+	}
+}
+
+// TestDeferDirSync pins that deferred directory syncs are collected once per
+// directory and forgotten after Sync, and that the write itself is complete
+// before it.
+func TestDeferDirSync(t *testing.T) {
+	root := t.TempDir()
+	sub := filepath.Join(root, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var dirs Dirs
+	for _, path := range []string{filepath.Join(root, "a"), filepath.Join(sub, "b"), filepath.Join(root, "c")} {
+		if err := Write(path, []byte("x"), 0o600, DeferDirSync(&dirs)); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := os.ReadFile(path); err != nil || string(got) != "x" {
+			t.Fatalf("%s = %q, %v", path, got, err)
+		}
+	}
+	if want := []string{root, sub}; !slices.Equal(dirs.order, want) {
+		t.Errorf("collected %q, want %q", dirs.order, want)
+	}
+	dirs.Sync()
+	if len(dirs.order) != 0 || len(dirs.seen) != 0 {
+		t.Errorf("Sync left %q, %v", dirs.order, dirs.seen)
 	}
 }

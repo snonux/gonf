@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -345,10 +346,11 @@ func validateBlobRef(ref string) error {
 	if ref == "" {
 		return blobErrorf("missing blob id")
 	}
-	if filepath.IsAbs(ref) || strings.Contains(ref, "..") {
+	slash := filepath.ToSlash(ref)
+	// Only a whole ".." segment leaves blobs/; a name such as "a..b" is fine.
+	if filepath.IsAbs(ref) || slices.Contains(strings.Split(slash, "/"), "..") {
 		return blobErrorf("invalid blob id %q", ref)
 	}
-	slash := filepath.ToSlash(ref)
 	if !strings.HasPrefix(slash, "blobs/") || slash == "blobs/" {
 		return blobErrorf("invalid blob id %q", ref)
 	}

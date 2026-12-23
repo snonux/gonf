@@ -3,6 +3,7 @@ package resource
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"sync"
 
@@ -51,6 +52,13 @@ var (
 	reportMu sync.Mutex
 	dryRun   bool
 	notes    []note
+	// changedAt and changedNotes index the change notes (isChangeStatus) of
+	// notes by position, so a change gate costs one map lookup per watched id
+	// instead of a scan of the whole outcome log: changedAt holds the last
+	// change note of each id, changedNotes every change note in apply order
+	// (for the Directory rule, which matches by path prefix).
+	changedAt    = map[string]int{}
+	changedNotes []int
 )
 
 // Like the resource repository, the dry-run flag and report notes are
@@ -78,12 +86,18 @@ func ResetReport() {
 	reportMu.Lock()
 	defer reportMu.Unlock()
 	notes = nil
+	changedAt = map[string]int{}
+	changedNotes = nil
 }
 
 // Note records the outcome for a resource id.
 func Note(id string, st Status) {
 	reportMu.Lock()
 	defer reportMu.Unlock()
+	if isChangeStatus(st) {
+		changedAt[id] = len(notes)
+		changedNotes = append(changedNotes, len(notes))
+	}
 	notes = append(notes, note{id: id, st: st})
 }
 
@@ -122,7 +136,7 @@ func NoteIdle(id string, held bool) {
 func AnyChanged(ids ...string) bool {
 	reportMu.Lock()
 	defer reportMu.Unlock()
-	return anyChangedIn(notes, ids)
+	return anyChangedFrom(0, ids)
 }
 
 // ChangedSince is AnyChanged restricted to the notes recorded after the
@@ -137,30 +151,37 @@ func ChangedSince(anchor string, ids ...string) bool {
 	reportMu.Lock()
 	defer reportMu.Unlock()
 	from := 0
-	for i := len(notes) - 1; i >= 0; i-- {
-		if notes[i].id == anchor && isChangeStatus(notes[i].st) {
-			from = i + 1
-			break
-		}
+	if at, ok := changedAt[anchor]; ok {
+		from = at + 1
 	}
-	return anyChangedIn(notes[from:], ids)
+	return anyChangedFrom(from, ids)
 }
 
-// anyChangedIn reports whether any of ids changed according to log: a
-// change note of the id itself, or for a Directory[path] id also of a File
-// under that path (watchCovers). The caller holds reportMu.
-func anyChangedIn(log []note, ids []string) bool {
+// anyChangedFrom reports whether any of ids changed according to the notes
+// recorded at position from or later: a change note of the id itself, or
+// for a Directory[path] id also of a File under that path (watchCovers).
+// The caller holds reportMu.
+func anyChangedFrom(from int, ids []string) bool {
 	for _, watch := range ids {
 		for _, id := range watchForms(watch) {
-			_, isDir := directoryNotePath(id)
-			for _, n := range log {
-				if !isChangeStatus(n.st) {
-					continue
-				}
-				if n.id == id || (isDir && watchCovers(id, n.id)) {
-					return true
-				}
+			if at, ok := changedAt[id]; ok && at >= from {
+				return true
 			}
+			if _, isDir := directoryNotePath(id); isDir && changedUnder(from, id) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// changedUnder reports whether a change note at position from or later is
+// covered by the Directory[path] id watch. The caller holds reportMu.
+func changedUnder(from int, watch string) bool {
+	start, _ := slices.BinarySearch(changedNotes, from)
+	for _, i := range changedNotes[start:] {
+		if watchCovers(watch, notes[i].id) {
+			return true
 		}
 	}
 	return false

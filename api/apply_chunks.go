@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -156,11 +157,11 @@ func defaultElevatedApply(ctx context.Context, mode privilege.Mode, ops []plan.O
 	if err != nil {
 		return err
 	}
-	// Write temp plan next to blobs so apply can resolve blob paths.
-	path := planDir + "/chunk-elevated.jsonl"
-	if err := os.WriteFile(path, raw, 0o600); err != nil {
+	path, remove, err := writeElevatedChunk(planDir, raw)
+	if err != nil {
 		return err
 	}
+	defer remove()
 	argv := elevatedApplyArgv(exe, path, resource.DryRun(), ProfileOverride(), CommandTimeout(), logger.GetLevel())
 	argv, err = privilege.WrapArgv(mode, true, argv)
 	if err != nil {
@@ -172,6 +173,27 @@ func defaultElevatedApply(ctx context.Context, mode privilege.Mode, ops []plan.O
 		defer cancel()
 	}
 	return runElevatedCmd(ctx, mode, argv)
+}
+
+// writeElevatedChunk writes the encoded chunk next to the blobs in planDir,
+// where the elevated child resolves its blob refs, or into a private
+// directory of its own when the plan has no directory (and so no blobs).
+// remove deletes it again: a chunk can hold secret content.
+func writeElevatedChunk(planDir string, raw []byte) (path string, remove func(), err error) {
+	dir := planDir
+	remove = func() { _ = os.Remove(path) }
+	if dir == "" {
+		if dir, err = os.MkdirTemp("", "gonf-elevated-"); err != nil {
+			return "", nil, fmt.Errorf("elevated apply: %w", err)
+		}
+		remove = func() { _ = os.RemoveAll(dir) }
+	}
+	path = filepath.Join(dir, "chunk-elevated.jsonl")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		remove()
+		return "", nil, fmt.Errorf("elevated apply: %w", err)
+	}
+	return path, remove, nil
 }
 
 // elevatedCancelGrace is how long a canceled elevated re-exec gets between

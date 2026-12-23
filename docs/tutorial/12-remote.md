@@ -198,8 +198,9 @@ the particular plan uses an older floor. The controller source checks from [chap
 still run before transport: missing required sources fail the record, and
 excluded source bytes never enter the shipped blob store.
 
-The plan travels over ssh's standard input, so nothing is written to your
-disk. The host unpacks it below `$TMPDIR/gonf-apply/` and removes it after
+gonf runs several short ssh commands per host. They share one connection, so
+each push logs in once. The plan travels over ssh's standard input, so nothing
+is written to your disk. The host unpacks it below `$TMPDIR/gonf-apply/` and removes it after
 the apply.
 
 ![Sequence of a push to earth: record, probe, build and install gonf, apply over ssh](img/ch12-2.svg)

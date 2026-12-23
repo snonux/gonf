@@ -19,25 +19,41 @@ import (
 )
 
 func (f *File) lineEdit() bool {
-	return len(f.addLines) != 0 || len(f.removeLines) != 0 || len(f.keyedLines) != 0 || len(f.blocks) != 0
+	return len(f.addLines.list) != 0 || len(f.removeLines.list) != 0 || len(f.keyedLines) != 0 || len(f.blocks) != 0
 }
 
-func appendUniqueLines(dst []string, lines ...string) []string {
-	seen := make(map[string]struct{}, len(dst)+len(lines))
-	for _, line := range dst {
-		seen[line] = struct{}{}
+// lineSet is an ordered list of distinct, non-empty lines: the lines of one
+// kind of whole-line edit in declaration order. The zero value is empty.
+type lineSet struct {
+	list []string
+	seen map[string]struct{}
+}
+
+// newLineSet returns the set of lines.
+func newLineSet(lines []string) lineSet {
+	var s lineSet
+	s.add(lines...)
+	return s
+}
+
+// add appends the lines not in s yet, skipping empty ones.
+func (s *lineSet) add(lines ...string) {
+	if s.seen == nil {
+		s.seen = make(map[string]struct{}, len(lines))
 	}
 	for _, line := range lines {
-		if line == "" {
+		if line == "" || s.has(line) {
 			continue
 		}
-		if _, ok := seen[line]; ok {
-			continue
-		}
-		seen[line] = struct{}{}
-		dst = append(dst, line)
+		s.seen[line] = struct{}{}
+		s.list = append(s.list, line)
 	}
-	return dst
+}
+
+// has reports whether line is in s.
+func (s *lineSet) has(line string) bool {
+	_, ok := s.seen[line]
+	return ok
 }
 
 // resolveLine applies WithBlock, then WithoutLine, then WithKeyedLine, then
@@ -66,7 +82,7 @@ func (f *File) resolveLine() (path string, content []byte, noop bool, err error)
 	if err != nil {
 		return "", nil, false, err
 	}
-	if !exists && len(f.keyedLines) == 0 && len(f.addLines) == 0 && len(f.blocks) == 0 {
+	if !exists && len(f.keyedLines) == 0 && len(f.addLines.list) == 0 && len(f.blocks) == 0 {
 		return path, nil, true, nil
 	}
 	if err := refuseNestedBlocks(lines, f.blocks); err != nil {
@@ -78,25 +94,36 @@ func (f *File) resolveLine() (path string, content []byte, noop bool, err error)
 		}
 	}
 
-	kept := make([]string, 0, len(lines)+len(f.keyedLines)+len(f.addLines))
+	kept := make([]string, 0, len(lines)+len(f.keyedLines)+len(f.addLines.list))
 	for _, line := range lines {
-		if !slices.Contains(f.removeLines, line) {
+		if !f.removeLines.has(line) {
 			kept = append(kept, line)
 		}
 	}
-	for _, edit := range f.keyedLines {
-		kept = applyKeyedLine(path, kept, edit)
-	}
-	for _, add := range f.addLines {
-		if !slices.Contains(kept, add) {
-			kept = append(kept, add)
-		}
-	}
+	kept = applyKeyedLines(path, kept, f.keyedLines)
+	kept = appendMissingLines(kept, f.addLines.list)
 
 	if len(kept) == 0 {
 		return path, []byte{}, false, nil
 	}
 	return path, []byte(strings.Join(kept, term) + term), false, nil
+}
+
+// appendMissingLines appends every line of add that lines does not hold yet.
+func appendMissingLines(lines, add []string) []string {
+	if len(add) == 0 {
+		return lines
+	}
+	present := make(map[string]struct{}, len(lines))
+	for _, line := range lines {
+		present[line] = struct{}{}
+	}
+	for _, line := range add {
+		if _, ok := present[line]; !ok {
+			lines = append(lines, line) // add holds no line twice (lineSet)
+		}
+	}
+	return lines
 }
 
 // currentLines returns the file's lines, its dominant line terminator (see
@@ -154,8 +181,8 @@ func dominantTerminator(raw []byte) string {
 	return "\n"
 }
 
-// applyKeyedLine gives edit ownership of the lines starting with edit.Key:
-// the first is replaced in place by edit.Line (so the setting keeps its
+// applyKeyedLines gives each edit ownership of the lines starting with its
+// Key: the first is replaced in place by edit.Line (so the setting keeps its
 // position among comments and neighbouring settings), every further one is
 // dropped, and edit.Line is appended when none exists.
 //
@@ -192,41 +219,91 @@ func dominantTerminator(raw []byte) string {
 // Info.
 //
 // The drop is not counted or surfaced separately from an ordinary edit:
-// like WithLine/WithoutLine, it relies on ensureFile's checksum comparison
+// like WithLine/WithoutLine, it relies on ensureFile's content comparison
 // against the file's previous content to note the resource StatusChanged
 // (a drop always changes the produced content, since it removes a line),
 // which is how it reaches the apply summary ("N changed") that an operator
 // reviewing output actually reads, rather than only the log.
-func applyKeyedLine(path string, lines []string, edit resource.KeyedLine) []string {
-	out := make([]string, 0, len(lines)+1)
-	var droppedLines []string
-	found := false
-	replaced, dropped := 0, 0
+//
+// All edits share one pass over lines. That is the same as one pass per
+// edit, because validateKeyedLines guarantees that no key prefixes another
+// and that every Line starts with its own key: no line has two owners, and
+// no edit's Line is owned by a different edit.
+func applyKeyedLines(path string, lines []string, edits []resource.KeyedLine) []string {
+	if len(edits) == 0 {
+		return lines
+	}
+	owners := newKeyOwners(edits)
+	results := make([]keyedResult, len(edits))
+	out := make([]string, 0, len(lines)+len(edits))
 	for _, line := range lines {
-		if !strings.HasPrefix(strings.TrimLeft(line, " \t"), edit.Key) {
+		i, owned := owners.find(strings.TrimLeft(line, " \t"))
+		if !owned {
 			out = append(out, line)
 			continue
 		}
-		if found {
-			dropped++
-			droppedLines = append(droppedLines, line)
+		r := &results[i]
+		if r.found {
+			r.dropped = append(r.dropped, line)
 			continue
 		}
-		found = true
-		if line != edit.Line {
-			replaced++
+		r.found = true
+		if line != edits[i].Line {
+			r.replaced++
 		}
-		out = append(out, edit.Line)
+		out = append(out, edits[i].Line)
 	}
-	if !found {
-		out = append(out, edit.Line)
+	for i, r := range results {
+		if !r.found {
+			out = append(out, edits[i].Line)
+		}
+		logKeyedLineResult(path, edits[i].Key, r.replaced, len(r.dropped), r.dropped)
 	}
-	logKeyedLineResult(path, edit.Key, replaced, dropped, droppedLines)
 	return out
 }
 
-// logKeyedLineResult reports applyKeyedLine's outcome, phrased by mode:
-// resolveLine (and therefore applyKeyedLine) runs before ensureFile's
+// keyedResult is what applyKeyedLines did for one edit.
+type keyedResult struct {
+	found    bool
+	replaced int
+	dropped  []string
+}
+
+// keyOwners finds the edit owning a line by binary search: the edits'
+// indexes sorted by key.
+type keyOwners struct {
+	edits []resource.KeyedLine
+	order []int
+}
+
+func newKeyOwners(edits []resource.KeyedLine) keyOwners {
+	order := make([]int, len(edits))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortFunc(order, func(a, b int) int { return strings.Compare(edits[a].Key, edits[b].Key) })
+	return keyOwners{edits: edits, order: order}
+}
+
+// find returns the index of the edit whose key prefixes trimmed. Only the
+// greatest key not above trimmed can: every string between a prefix of
+// trimmed and trimmed itself starts with that prefix, and no key prefixes
+// another (validateKeyedLines).
+func (o keyOwners) find(trimmed string) (int, bool) {
+	at, exact := slices.BinarySearchFunc(o.order, trimmed, func(i int, s string) int {
+		return strings.Compare(o.edits[i].Key, s)
+	})
+	if !exact {
+		at--
+	}
+	if at < 0 || !strings.HasPrefix(trimmed, o.edits[o.order[at]].Key) {
+		return 0, false
+	}
+	return o.order[at], true
+}
+
+// logKeyedLineResult reports an applyKeyedLines edit's outcome, phrased by mode:
+// resolveLine (and therefore applyKeyedLines) runs before ensureFile's
 // dry-run gating (checksum.go), so under `gonf -n` nothing downstream of
 // this call actually writes the file — logging the present tense there
 // would claim a change dry-run never makes (task bc2 finding (c)). This
@@ -236,7 +313,7 @@ func applyKeyedLine(path string, lines []string, edit resource.KeyedLine) []stri
 // its own mutation, only as part of the file's eventual content write.
 //
 // A drop logs at Warn (visible even under -quiet) naming the key and counts
-// but never the dropped text (see applyKeyedLine's doc comment); a plain
+// but never the dropped text (see applyKeyedLines' doc comment); a plain
 // replace logs at Info; an edit that changed nothing (already converged, or
 // a fresh append with nothing to report) logs nothing.
 func logKeyedLineResult(path, key string, replaced, dropped int, droppedLines []string) {
@@ -253,14 +330,35 @@ func logKeyedLineResult(path, key string, replaced, dropped int, droppedLines []
 	}
 }
 
+// validateLines refuses a WithLine/WithoutLine line holding a line break:
+// the file is compared line by line, so such a "line" would never be found,
+// and a WithLine one would be appended again by every apply.
+func (f *File) validateLines(path string) error {
+	for _, line := range slices.Concat(f.addLines.list, f.removeLines.list) {
+		if strings.ContainsAny(line, "\r\n") {
+			return fmt.Errorf("file %s: WithLine/WithoutLine %q must not contain a line break; pass each line on its own", path, line)
+		}
+	}
+	return nil
+}
+
 // validateKeyedLines refuses WithKeyedLine declarations whose ownership is
 // ambiguous or cannot converge (see opt.WithKeyedLine): an empty key, a key
-// starting with whitespace (applyKeyedLine's match strips a matched line's
+// starting with whitespace (applyKeyedLines' match strips a matched line's
 // own leading whitespace, so such a key could never match and would append
 // a duplicate line on every apply), a line not starting with its key or
 // spanning lines, one key declared with two different lines or prefixing
 // another key, and a WithLine/WithoutLine line the key would also own.
 func (f *File) validateKeyedLines(path string) error {
+	var whole, trimmed []string
+	if len(f.keyedLines) != 0 {
+		// Trimmed once for all keys.
+		whole = slices.Concat(f.addLines.list, f.removeLines.list)
+		trimmed = make([]string, len(whole))
+		for i, line := range whole {
+			trimmed[i] = strings.TrimLeft(line, " \t")
+		}
+	}
 	for i, edit := range f.keyedLines {
 		if err := validateKeyedLine(edit); err != nil {
 			return fmt.Errorf("file %s: %w", path, err)
@@ -273,8 +371,8 @@ func (f *File) validateKeyedLines(path string) error {
 				return fmt.Errorf("file %s: WithKeyedLine keys %q and %q overlap; one line must have one owner", path, edit.Key, other.Key)
 			}
 		}
-		for _, line := range slices.Concat(f.addLines, f.removeLines) {
-			// Trimmed the same way applyKeyedLine's own match is (task
+		for i, line := range trimmed {
+			// Trimmed the same way applyKeyedLines' own match is (task
 			// ld2): an indented WithLine/WithoutLine still starts with
 			// the key once its own leading whitespace no longer counts,
 			// exactly the shape the keyed line would recognize and own
@@ -283,8 +381,8 @@ func (f *File) validateKeyedLines(path string) error {
 			// silently dropped the indented line as an "unowned" one
 			// every apply (a permanent Warn false alarm, since content
 			// converges), rather than being refused at declaration time.
-			if strings.HasPrefix(strings.TrimLeft(line, " \t"), edit.Key) {
-				return fmt.Errorf("file %s: WithLine/WithoutLine %q starts with WithKeyedLine key %q, which already owns it", path, line, edit.Key)
+			if strings.HasPrefix(line, edit.Key) {
+				return fmt.Errorf("file %s: WithLine/WithoutLine %q starts with WithKeyedLine key %q, which already owns it", path, whole[i], edit.Key)
 			}
 		}
 	}
@@ -296,7 +394,7 @@ func validateKeyedLine(edit resource.KeyedLine) error {
 	case edit.Key == "":
 		return fmt.Errorf("WithKeyedLine requires a non-empty key")
 	case edit.Key != strings.TrimLeft(edit.Key, " \t"):
-		// applyKeyedLine's match strips a candidate line's OWN leading
+		// applyKeyedLines' match strips a candidate line's OWN leading
 		// whitespace before comparing it against edit.Key (see its doc
 		// comment); if edit.Key itself starts with a space/tab, the
 		// trimmed line can never carry that leading-whitespace prefix, so

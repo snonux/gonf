@@ -2021,3 +2021,49 @@ func TestSourceCopyFollowsSymlinkedSourceDir(t *testing.T) {
 		}
 	})
 }
+
+// TestSourceTreePruneRemovesStaleUnrenderedTemplate: the source x.tmpl is
+// installed as x, so an x.tmpl at the destination is stale. It used to be
+// kept, because the source holds an entry of that name. Directories and
+// symlinks named *.tmpl keep their name and stay.
+func TestSourceTreePruneRemovesStaleUnrenderedTemplate(t *testing.T) {
+	for name, opts := range map[string][]DirOption{
+		"plain":        nil,
+		"with exclude": {WithExclude("unrelated")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resource.ResetRepository()
+			root := t.TempDir()
+			src, dst := filepath.Join(root, "src"), filepath.Join(root, "dst")
+			for _, dir := range []string{filepath.Join(src, "d.tmpl"), dst} {
+				if err := os.MkdirAll(dir, 0o755); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for path, content := range map[string]string{
+				filepath.Join(src, "foo.tmpl"):         "rendered",
+				filepath.Join(src, "twice.tmpl.tmpl"):  "twice",
+				filepath.Join(src, "d.tmpl", "inside"): "inside",
+				filepath.Join(dst, "foo.tmpl"):         "stale",
+			} {
+				if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := os.Symlink("d.tmpl", filepath.Join(src, "l.tmpl")); err != nil {
+				t.Fatal(err)
+			}
+			if err := Ensure(dst, append([]DirOption{WithSource(src), WithPrune}, opts...)...); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Lstat(filepath.Join(dst, "foo.tmpl")); !os.IsNotExist(err) {
+				t.Errorf("the stale foo.tmpl was kept (err %v)", err)
+			}
+			for _, kept := range []string{"foo", "twice.tmpl", "d.tmpl/inside", "l.tmpl"} {
+				if _, err := os.Lstat(filepath.Join(dst, kept)); err != nil {
+					t.Errorf("%s: %v", kept, err)
+				}
+			}
+		})
+	}
+}

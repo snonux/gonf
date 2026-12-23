@@ -2,7 +2,8 @@ package resource
 
 import (
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 )
 
 // draftAmender is the record-mode sink for amended drafts (see
@@ -42,11 +43,12 @@ func RegisteredWatchTargets(watch ...string) []string {
 	r := getRepository()
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	ids := make([]string, 0, len(r.registered))
-	for id := range r.registered {
-		ids = append(ids, id)
+	// Only a watched directory needs every registered id: listing and sorting
+	// them for each composition made a recipe with many SystemdUnits quadratic.
+	var ids []string
+	if slices.ContainsFunc(watch, func(w string) bool { _, isDir := directoryNotePath(w); return isDir }) {
+		ids = slices.Sorted(maps.Keys(r.registered))
 	}
-	sort.Strings(ids)
 	seen := map[string]bool{}
 	var out []string
 	add := func(id string) {

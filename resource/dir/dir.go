@@ -13,11 +13,13 @@ import (
 	"strconv"
 	"syscall"
 
+	"git.buetow.org/gonf/internal/atomicfile"
 	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/internal/sourceexclude"
 	"git.buetow.org/gonf/plan"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/embed"
+	"git.buetow.org/gonf/resource/file"
 	opt "git.buetow.org/gonf/resource/options"
 )
 
@@ -49,17 +51,22 @@ type Dir struct {
 	// planFacts are the plan apply's destination facts
 	// (plan.ApplyContext.Facts), set only by the sync_dir handler via
 	// ensureWithPlanFacts. Non-nil, every copied file renders
-	// {{.Gonf.*}} from them (file.EnsureWithPlanFacts), exactly like a
-	// single-file op of the same apply; nil on the direct path, where
-	// file.Ensure detects facts locally as before.
+	// {{.Gonf.*}} from them (file.NewBatch), exactly like a single-file op
+	// of the same apply; nil on the direct path, where the batch detects
+	// facts locally.
 	planFacts *plan.Facts
-	user      string
-	group     string
-	userSet   bool        // WithOwner was called explicitly (build()'s default does not count)
-	groupSet  bool        // WithGroup was called explicitly (build()'s default does not count)
-	mode      os.FileMode // this directory's own mode, default 0o750
-	fileMode  os.FileMode // mode for regular files copied from source, default 0o640
-	prune     bool        // reconciles extra dest files during a source copy, and recursive-remove during IsAbsent()
+	// files writes the entries copied by the running apply.
+	files *file.Batch
+	// ids are the resolved owner and group of the running apply, shared by
+	// the root and every directory below it; nil until first needed.
+	ids      *atomicfile.Owner
+	user     string
+	group    string
+	userSet  bool        // WithOwner was called explicitly (build()'s default does not count)
+	groupSet bool        // WithGroup was called explicitly (build()'s default does not count)
+	mode     os.FileMode // this directory's own mode, default 0o750
+	fileMode os.FileMode // mode for regular files copied from source, default 0o640
+	prune    bool        // reconciles extra dest files during a source copy, and recursive-remove during IsAbsent()
 }
 
 // SetSource implements opt.Sourced.
@@ -149,6 +156,7 @@ func build(path string, opts ...opt.DirOption) (*Dir, error) {
 // apply performs the idempotent OS work for d without registering a
 // resource.
 func (d *Dir) apply() error {
+	d.ids = nil // ids resolved by an earlier apply may be stale
 	if d.Absent {
 		return ensureAbsent(d)
 	}
@@ -157,13 +165,20 @@ func (d *Dir) apply() error {
 		return err
 	}
 
+	d.files = file.NewBatch(d.planFacts)
+	defer d.files.Close()
+
 	switch {
 	case d.sourceGlob != "":
-		if err := copySourceGlob(d); err != nil {
+		matches, err := countingGlobMatches(d)
+		if err != nil {
+			return err
+		}
+		if err := copySourceGlob(d, matches); err != nil {
 			return err
 		}
 		if d.prune {
-			return pruneGlob(d)
+			return pruneGlob(d, matches)
 		}
 	case d.source != "":
 		if err := copySourceTree(d); err != nil {
@@ -230,7 +245,7 @@ func ensureDirectorySelf(d *Dir) error {
 		return fmt.Errorf("failed to stat %s: %w", d.path, err)
 	}
 
-	return applyAttributesTo(d.path, d.mode, d.user, d.group)
+	return d.applyAttributes(d.path)
 }
 
 // ensureAbsent removes d.path if it exists. It is idempotent: a missing path
@@ -299,6 +314,31 @@ func ensureAbsent(d *Dir) error {
 // the group-inheritance setgid bit alone on chown, but the chmod-last order
 // keeps both packages correct regardless.
 func applyAttributesTo(path string, mode os.FileMode, usr, group string) error {
+	return applyAttributesWith(path, mode, usr, group, ownerIDs)
+}
+
+// applyAttributes is applyAttributesTo with d's mode and ownership, looking
+// the owner and group up only once per apply.
+func (d *Dir) applyAttributes(path string) error {
+	return applyAttributesWith(path, d.mode, d.user, d.group, d.ownerIDs)
+}
+
+// ownerIDs is the package's ownerIDs, cached in d.ids for the running apply.
+func (d *Dir) ownerIDs(usr, group string) (uid, gid int, err error) {
+	if d.ids == nil {
+		if uid, gid, err = ownerIDs(usr, group); err != nil {
+			return -1, -1, err
+		}
+		d.ids = &atomicfile.Owner{UID: uid, GID: gid}
+	}
+	return d.ids.UID, d.ids.GID, nil
+}
+
+// resolver maps a configured user and group to numeric ids (see ownerIDs).
+type resolver func(usr, group string) (uid, gid int, err error)
+
+// applyAttributesWith is applyAttributesTo with the id lookup as a parameter.
+func applyAttributesWith(path string, mode os.FileMode, usr, group string, resolve resolver) error {
 	fd, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_DIRECTORY, 0)
 	if err != nil {
 		// POSIX denies the owner O_RDONLY on a directory whose mode lacks
@@ -308,13 +348,13 @@ func applyAttributesTo(path string, mode os.FileMode, usr, group string) error {
 		// this open does not, so fall back to the path (still refusing
 		// symlinks; see applyAttributesViaPath).
 		if errors.Is(err, fs.ErrPermission) {
-			return applyAttributesViaPath(path, mode, usr, group, err)
+			return applyAttributesViaPath(path, mode, usr, group, resolve, err)
 		}
 		return fmt.Errorf("failed to open %s for attribute changes: %w", path, err)
 	}
 	defer func() { _ = fd.Close() }()
 
-	uid, gid, err := ownerIDs(usr, group)
+	uid, gid, err := resolve(usr, group)
 	if err != nil {
 		return err
 	}
@@ -383,7 +423,7 @@ func ownerIDs(usr, group string) (uid, gid int, err error) {
 //
 // Chown runs before chmod, mirroring the fd-based path: the special bits
 // must survive the chown, and the chmod is the final state.
-func applyAttributesViaPath(path string, mode os.FileMode, usr, group string, openErr error) error {
+func applyAttributesViaPath(path string, mode os.FileMode, usr, group string, resolve resolver, openErr error) error {
 	info, err := os.Lstat(path)
 	if err != nil {
 		// The entry is gone or unstatable since the open failed: surface
@@ -397,7 +437,7 @@ func applyAttributesViaPath(path string, mode os.FileMode, usr, group string, op
 		return fmt.Errorf("failed to open %s for attribute changes: %w", path, openErr)
 	}
 
-	uid, gid, err := ownerIDs(usr, group)
+	uid, gid, err := resolve(usr, group)
 	if err != nil {
 		return err
 	}

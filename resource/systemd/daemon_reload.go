@@ -106,8 +106,8 @@ func Ensure(opts ...opt.DaemonReloadOption) error {
 // composition, instead of a process-global internal/testseam fake.
 // Exported (unlike resource/cmd's unexported ensureWith) because, unlike
 // Cmd, DaemonReload is composed by another resource package (SystemdTimer),
-// the same reason resource/dir's file composition exports
-// file.EnsureWithPlanFacts.
+// the same reason resource/dir's file composition uses the exported
+// file.Batch.
 func EnsureWith(sr *runners.SystemdRunners, opts ...opt.DaemonReloadOption) error {
 	d := newReloadWith(sr, opts)
 	if err := d.MisuseErr(); err != nil {
