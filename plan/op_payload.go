@@ -511,6 +511,9 @@ type FilePayload struct {
 	// ValidationBin.
 	ValidationBin  string   `json:"validation_bin,omitempty"`
 	ValidationArgs []string `json:"validation_args,omitempty"`
+	// LiveValidation (schema v33, WithLiveValidation) is run with the file in
+	// place; when it fails, the previous file is put back.
+	LiveValidation *Argv `json:"live_validation,omitempty"`
 	// AddLines appends lines to a file when missing (line-in-file), in order.
 	AddLines []string `json:"add_lines,omitempty"`
 	// RemoveLines removes matching lines from a file, in order.
@@ -575,6 +578,7 @@ func (p FilePayload) applyToWire(w *wireOp) {
 	w.TemplateData = p.TemplateData
 	w.ValidationBin = p.ValidationBin
 	w.ValidationArgs = p.ValidationArgs
+	w.LiveValidation = p.LiveValidation
 	w.AddLines = p.AddLines
 	w.RemoveLines = p.RemoveLines
 	w.KeyedLines = p.KeyedLines
@@ -828,6 +832,7 @@ var payloadConstructors = map[Kind]func(wireOp) OpPayload{
 			TemplateData:   w.TemplateData,
 			ValidationBin:  w.ValidationBin,
 			ValidationArgs: w.ValidationArgs,
+			LiveValidation: w.LiveValidation,
 			AddLines:       w.AddLines,
 			RemoveLines:    w.RemoveLines,
 			KeyedLines:     w.KeyedLines,

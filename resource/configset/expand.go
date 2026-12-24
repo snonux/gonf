@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/resource"
 )
 
 // expanded returns a copy of s whose member paths, chroot and staging
@@ -16,8 +17,9 @@ import (
 // controller's home only to validate the shape; the destination
 // (setHandler.Apply) re-expands and re-validates with its own.
 //
-// Member contents and validator arguments are not expanded: they are
-// payload, and member paths reach them through gonf's own member tokens
+// The validators' arguments are expanded as a command's are, so only at their
+// start (plan.ExpandCommand). Member contents are not expanded: they are
+// payload. Member paths reach both through gonf's own member tokens
 // (MemberPath), which already render the expanded paths.
 func (s *spec) expanded() (*spec, error) {
 	out := *s
@@ -34,6 +36,13 @@ func (s *spec) expanded() (*spec, error) {
 			return nil, fmt.Errorf("config set %s: member %s: %w", s.name, m.key, err)
 		}
 		out.members[i] = m
+	}
+	out.validators = make([]resource.PlanArgv, len(s.validators))
+	for i, v := range s.validators {
+		if v.Bin, v.Args, err = plan.ExpandCommand(v.Bin, v.Args); err != nil {
+			return nil, fmt.Errorf("config set %s: validator: %w", s.name, err)
+		}
+		out.validators[i] = v
 	}
 	return &out, nil
 }

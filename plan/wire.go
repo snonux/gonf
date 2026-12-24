@@ -173,6 +173,9 @@ type wireOp struct {
 
 	// IfExists is core (schema v33): the file and directory kinds share it.
 	IfExists bool `json:"if_exists,omitempty"`
+
+	// File-exclusive (plan.FilePayload, schema v33).
+	LiveValidation *Argv `json:"live_validation,omitempty"`
 }
 
 // normalizeWire trims every wireOp slice from empty-but-non-nil to nil, so
@@ -261,6 +264,9 @@ func normalizeWire(w *wireOp) {
 		g := *w.Check
 		normalizeGuard(&g)
 		w.Check = &g
+	}
+	if w.LiveValidation != nil && len(w.LiveValidation.Args) == 0 {
+		w.LiveValidation = &Argv{Bin: w.LiveValidation.Bin}
 	}
 }
 

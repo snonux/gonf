@@ -37,6 +37,7 @@ import (
 	"strings"
 
 	"git.buetow.org/gonf/internal/atomicfile"
+	"git.buetow.org/gonf/internal/pathtoken"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/embed"
 	opt "git.buetow.org/gonf/resource/options"
@@ -119,6 +120,8 @@ type File struct {
 	validationBin   string
 	validationArgs  []string
 	validationSet   bool
+	// live is the WithLiveValidation check (live.go), nil without one.
+	live *resource.PlanArgv
 }
 
 // SetName implements opt.Named. It overrides this resource's identity but
@@ -242,6 +245,8 @@ var (
 	_ opt.Templateable      = (*File)(nil)
 	_ opt.TemplateDataable  = (*File)(nil)
 	_ opt.Validatable       = (*File)(nil)
+	_ opt.LiveValidatable   = (*File)(nil)
+	_ opt.Existable         = (*File)(nil)
 	_ opt.Sensitivable      = (*File)(nil)
 	_ opt.MisuseReporter    = (*File)(nil)
 )
@@ -280,6 +285,9 @@ func build(path string, opts ...opt.FileOption) (*File, error) {
 	if err := f.validateBlocks(path); err != nil {
 		return nil, err
 	}
+	if err := f.checkLiveValidation(path); err != nil {
+		return nil, err
+	}
 	if err := f.validateConfiguration(path); err != nil {
 		return nil, err
 	}
@@ -287,6 +295,9 @@ func build(path string, opts ...opt.FileOption) (*File, error) {
 	return f, nil
 }
 
+// validateConfiguration refuses a WithValidation that cannot work: there must
+// be new content to stage (a content-managed or a line-edited file), and one
+// place to put the candidate's path.
 func (f *File) validateConfiguration(path string) error {
 	if !f.validationSet {
 		return nil
@@ -297,13 +308,12 @@ func (f *File) validateConfiguration(path string) error {
 	if f.Absent {
 		return fmt.Errorf("file %s: WithValidation cannot combine with IsAbsent", path)
 	}
-	if f.lineEdit() {
-		return fmt.Errorf("file %s: WithValidation cannot combine with WithLine(s)/WithoutLine(s)/WithKeyedLine/WithBlock", path)
+	if !f.contentSet && !f.lineEdit() {
+		return fmt.Errorf("file %s: WithValidation requires WithContent, WithSource or a line edit", path)
 	}
-	if !f.contentSet {
-		return fmt.Errorf("file %s: WithValidation requires WithContent or WithSource", path)
-	}
-	if !filepath.IsAbs(f.targetPath()) {
+	// A path below ${HOME} (DestHome) is absolute once the destination has
+	// expanded it, which it does before it builds the file.
+	if !filepath.IsAbs(f.targetPath()) && !pathtoken.LeadsWithHome(f.targetPath()) {
 		return fmt.Errorf("file %s: WithValidation requires an absolute target path", path)
 	}
 	if _, err := validationPathComponents(f.targetPath()); err != nil {
@@ -317,6 +327,16 @@ func (f *File) validateConfiguration(path string) error {
 	}
 	if count != 1 {
 		return fmt.Errorf("file %s: WithValidation arguments must contain CandidatePath exactly once", path)
+	}
+	return nil
+}
+
+// checkPreserving refuses the options that contradict EnsureFile, which never
+// writes the content of an existing file.
+func (f *File) checkPreserving(path string) error {
+	if f.contentSet || f.lineEdit() || f.Absent || f.validationSet || f.live != nil {
+		return fmt.Errorf("file %s: EnsureFile cannot combine WithContent/WithSource, WithLine(s)/WithoutLine(s)/WithKeyedLine/WithBlock, "+
+			"WithValidation/WithLiveValidation, or IsAbsent", path)
 	}
 	return nil
 }
@@ -344,22 +364,27 @@ func (f *File) resourceName() string {
 // apply performs the idempotent OS work for f without registering a
 // resource.
 func (f *File) apply() error {
-	if f.Absent {
-		return ensureAbsentWithID(f.targetPath(), f.reportID(f.targetPath()))
-	}
-	if f.IfExists {
+	if f.IfExists && !f.Absent {
 		path := f.targetPath()
 		if missing, err := resource.SkipMissing(f.reportID(path), path); missing || err != nil {
 			return err
 		}
 	}
+	if f.live != nil && !resource.DryRun() {
+		return f.convergeLive()
+	}
+	return f.converge()
+}
+
+// converge brings the file into the declared state, whichever way its content
+// comes about.
+func (f *File) converge() error {
+	if f.Absent {
+		return ensureAbsentWithID(f.targetPath(), f.reportID(f.targetPath()))
+	}
 	if f.preserveContent {
-		if f.validationSet {
-			return fmt.Errorf("file %s: WithValidation cannot combine with EnsureFile", f.path)
-		}
 		return f.ensurePresent()
 	}
-
 	if f.lineEdit() {
 		return f.applyLineEdit()
 	}
@@ -403,8 +428,8 @@ func EnsurePresent(path string, opts ...opt.FileOption) error {
 	if err != nil {
 		return err
 	}
-	if f.contentSet || f.lineEdit() || f.Absent || f.validationSet {
-		return fmt.Errorf("file %s: EnsureFile cannot combine WithContent/WithSource, WithLine(s)/WithoutLine(s)/WithKeyedLine/WithBlock, or IsAbsent", path)
+	if err := f.checkPreserving(path); err != nil {
+		return err
 	}
 	f.preserveContent = true
 	return f.apply()
@@ -507,9 +532,8 @@ func PresentEnsure(path string, opts ...opt.FileOption) resource.Resource {
 	if err != nil {
 		return resource.Refuse("EnsureFile", path, err)
 	}
-	if f.contentSet || f.lineEdit() || f.Absent || f.validationSet {
-		return resource.Refuse("EnsureFile", path, fmt.Errorf(
-			"file %s: EnsureFile cannot combine WithContent/WithSource, WithLine(s)/WithoutLine(s)/WithKeyedLine/WithBlock, or IsAbsent", path))
+	if err := f.checkPreserving(path); err != nil {
+		return resource.Refuse("EnsureFile", path, err)
 	}
 	f.preserveContent = true
 	r, ok := resource.Register("EnsureFile", f.resourceName(), f, f.DependsOn.IDs...)

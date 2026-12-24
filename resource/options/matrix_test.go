@@ -118,6 +118,7 @@ var optionCases = []optionCase{
 	{"WithTemplate", WithTemplate, []string{"File"}, one("SetTemplate", nil)},
 	{"WithTemplateData", WithTemplateData(map[string]any{"k": 1}), []string{"File"}, one("SetTemplateData", map[string]any{"k": 1})},
 	{"WithValidation", WithValidation("nginx", []string{"-t", CandidatePath}), []string{"File"}, one("SetValidation", []any{"nginx", []string{"-t", CandidatePath}})},
+	{"WithLiveValidation", WithLiveValidation("sshd", []string{"-t"}), []string{"File"}, one("SetLiveValidation", []any{"sshd", []string{"-t"}})},
 	{"WithSourceBase", WithSourceBase("assets"), []string{"Dir"}, one("SetSourceBase", "assets")},
 	{"WithContent", WithContent("hello"), []string{"File"}, one("SetContent", "hello")},
 	{"WithContentFrom", WithContentFrom("hello", nil), []string{"File"}, one("SetContent", "hello")},

@@ -45,6 +45,9 @@ func (planHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 		KeyedLines:     wireKeyedLines(p.KeyedLines),
 		Blocks:         wireBlocks(p.Blocks),
 	}
+	if p.LiveValidation != nil {
+		fp.LiveValidation = &plan.Argv{Bin: p.LiveValidation.Bin, Args: slices.Clone(p.LiveValidation.Args)}
+	}
 	if p.TemplateDataSet {
 		if p.TemplateDataErr != nil {
 			return plan.Op{}, fmt.Errorf("file: template data must be JSON-compatible: %w", p.TemplateDataErr)
@@ -98,13 +101,18 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 		return fmt.Errorf("file: missing path")
 	}
 	p := plan.PayloadOf[plan.FilePayload](op)
-	if err := validatePlanValidation(path, op, p); err != nil {
+	validation, err := validationOptions(p)
+	if err != nil {
 		return err
 	}
 	if op.Absent {
-		opts := []opt.FileOption{opt.IsAbsent}
+		// Ensure refuses a candidate validation next to IsAbsent.
+		opts := append(validation, opt.IsAbsent)
 		if op.Name != "" {
 			opts = append(opts, opt.WithName(op.Name))
+		}
+		if op.Sensitive {
+			opts = append(opts, opt.WithSensitive)
 		}
 		return Ensure(path, opts...)
 	}
@@ -113,6 +121,7 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 	if err != nil {
 		return err
 	}
+	shared = append(shared, validation...)
 	if p.EditsLines() {
 		return applyFileLines(path, op, p, shared)
 	}
@@ -142,28 +151,33 @@ func sharedOptions(op plan.Op) ([]opt.FileOption, error) {
 	return opts, nil
 }
 
-// validatePlanValidation rejects malformed validation-bearing file ops before
-// the absent or line-edit branches could mutate while ignoring their validator
-// fields. Normal File recording cannot produce these combinations because
-// build validates them first; the explicit check protects hand-authored plans.
-func validatePlanValidation(path string, op plan.Op, p plan.FilePayload) error {
-	if p.ValidationBin == "" && len(p.ValidationArgs) == 0 {
+// validationOptions rebuilds the validators of a file op, expanding a leading
+// ${HOME} in their arguments as for a command. Ensure checks them before it
+// touches anything, which also covers a hand-authored plan that recording
+// could not have produced.
+func validationOptions(p plan.FilePayload) ([]opt.FileOption, error) {
+	var opts []opt.FileOption
+	add := func(option func(string, []string) opt.FileOption, bin string, args []string) error {
+		bin, args, err := plan.ExpandCommand(bin, args)
+		if err != nil {
+			return fmt.Errorf("file: validator: %w", err)
+		}
+		opts = append(opts, option(bin, args))
 		return nil
 	}
-	addLines, removeLines := planLines(p)
-	f := File{
-		path:           path,
-		contentSet:     p.HasContent,
-		validationBin:  p.ValidationBin,
-		validationArgs: slices.Clone(p.ValidationArgs),
-		validationSet:  true,
-		addLines:       newLineSet(addLines),
-		removeLines:    newLineSet(removeLines),
-		keyedLines:     draftKeyedLines(p.KeyedLines),
-		blocks:         draftBlocks(p.Blocks),
+	if p.ValidationBin != "" || len(p.ValidationArgs) != 0 {
+		candidate := func(bin string, args []string) opt.FileOption { return opt.WithValidation(bin, args) }
+		if err := add(candidate, p.ValidationBin, p.ValidationArgs); err != nil {
+			return nil, err
+		}
 	}
-	f.Absent = op.Absent
-	return f.validateConfiguration(path)
+	if p.LiveValidation != nil {
+		live := func(bin string, args []string) opt.FileOption { return opt.WithLiveValidation(bin, args) }
+		if err := add(live, p.LiveValidation.Bin, p.LiveValidation.Args); err != nil {
+			return nil, err
+		}
+	}
+	return opts, nil
 }
 
 // Apply creates an empty regular file only when it is absent. Existing files
@@ -272,9 +286,6 @@ func fileContentOptions(p plan.FilePayload, content []byte) ([]opt.FileOption, e
 			opts = append(opts, opt.WithParam(p.TemplateParam))
 		}
 	}
-	if p.ValidationBin != "" || len(p.ValidationArgs) != 0 {
-		opts = append(opts, opt.WithValidation(p.ValidationBin, slices.Clone(p.ValidationArgs)))
-	}
 	if len(p.TemplateData) != 0 {
 		data, err := decodeTemplateData(p.TemplateData)
 		if err != nil {
@@ -357,6 +368,7 @@ func (f *File) planDraft() resource.PlanDraft {
 		Blocks:         cloneBlocks(f.blocks),
 		ValidationBin:  f.validationBin,
 		ValidationArgs: slices.Clone(f.validationArgs),
+		LiveValidation: f.live,
 	}
 	f.contentDraft(&p)
 	f.templateDraft(&p)

@@ -35,6 +35,12 @@ func TestRequiredVersionNativePatterns(t *testing.T) {
 		{"absent cron", Op{Op: KindCron, Absent: true, Payload: CronPayload{}}, VersionConfigSet},
 		{"directory, if it exists", Op{Op: KindDir, Path: "/d", IfExists: true}, VersionNativePatterns},
 		{"file, if it exists", Op{Op: KindEnsureFile, Path: "/f", IfExists: true}, VersionNativePatterns},
+		{"live validation", owned(FilePayload{HasContent: true, LiveValidation: &Argv{Bin: "x"}}), VersionNativePatterns},
+		{"validated content", owned(FilePayload{HasContent: true, ValidationBin: "x"}), VersionConfigSet},
+		{"validated line edit", owned(FilePayload{AddLines: []string{"a"}, ValidationBin: "x"}), VersionNativePatterns},
+		{"validator below home", owned(FilePayload{HasContent: true, ValidationBin: "x", ValidationArgs: []string{"${HOME}/x"}}), VersionNativePatterns},
+		{"config set", Op{Op: KindConfigSet, Payload: ConfigSetPayload{Validators: []Argv{{Bin: "x"}}}}, VersionConfigSet},
+		{"config set validator below home", Op{Op: KindConfigSet, Payload: ConfigSetPayload{Validators: []Argv{{Bin: "x", Args: []string{"${HOME}/x"}}}}}, VersionNativePatterns},
 		{"line payload on another kind", Op{Op: KindDir, Path: "/d", Payload: lines}, VersionConfigSet},
 	} {
 		if got := RequiredVersion([]Op{tc.op}); got != tc.want {

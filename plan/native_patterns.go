@@ -19,7 +19,9 @@ func requiresNativePatterns(op Op) bool {
 	}
 	switch op.Op {
 	case KindFile:
-		return keepsAttributes(op)
+		return keepsAttributes(op) || validationNeedsNative(PayloadOf[FilePayload](op))
+	case KindConfigSet:
+		return slices.ContainsFunc(PayloadOf[ConfigSetPayload](op).Validators, func(v Argv) bool { return startsWithHome(v.Bin, v.Args) })
 	case KindCommand:
 		return commandNeedsNative(PayloadOf[CommandPayload](op))
 	case KindRequire:
@@ -39,6 +41,13 @@ func commandNeedsNative(p CommandPayload) bool {
 		return g != nil && (g.StdoutLine || g.StdoutEmpty || startsWithHome(g.Bin, g.Args))
 	}
 	return startsWithHome(p.Bin, p.Args) || native(p.Unless) || native(p.OnlyIf)
+}
+
+// validationNeedsNative reports whether a file is validated in a way that
+// older destinations do not know: live, or a candidate made by line edits, or
+// by an argument starting with ${HOME}.
+func validationNeedsNative(p FilePayload) bool {
+	return p.LiveValidation != nil || p.ValidationBin != "" && p.EditsLines() || startsWithHome(p.ValidationBin, p.ValidationArgs)
 }
 
 func startsWithHome(bin string, args []string) bool {

@@ -30,7 +30,10 @@ func (r *recorder) SetMode(v os.FileMode) { r.record("SetMode", v) }
 func (r *recorder) SetSource(v string)    { r.record("SetSource", v) }
 func (r *recorder) SetExclude(v []string) { r.record("SetExclude", v) }
 
-func (r *recorder) SetSourceGlob(v string)        { r.record("SetSourceGlob", v) }
+func (r *recorder) SetSourceGlob(v string) { r.record("SetSourceGlob", v) }
+func (r *recorder) SetLiveValidation(b string, a []string) {
+	r.record("SetLiveValidation", []any{b, a})
+}
 func (r *recorder) SetSourceBase(v string)        { r.record("SetSourceBase", v) }
 func (r *recorder) SetParam(v string)             { r.record("SetParam", v) }
 func (r *recorder) SetTemplate()                  { r.record("SetTemplate", nil) }

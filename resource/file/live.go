@@ -1,0 +1,144 @@
+package file
+
+// WithLiveValidation: checking the real configuration with the changed file
+// in place, and undoing the change when it is refused. It covers what a
+// candidate (validation.go) cannot: a fragment that only makes sense together
+// with the file including it.
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"slices"
+
+	"git.buetow.org/gonf/internal/atomicfile"
+	"git.buetow.org/gonf/internal/selinux"
+	"git.buetow.org/gonf/resource"
+	opt "git.buetow.org/gonf/resource/options"
+)
+
+// SetLiveValidation implements opt.LiveValidatable.
+func (f *File) SetLiveValidation(bin string, args []string) {
+	f.live = &resource.PlanArgv{Bin: bin, Args: slices.Clone(args)}
+}
+
+// checkLiveValidation refuses a WithLiveValidation that cannot work.
+func (f *File) checkLiveValidation(path string) error {
+	switch {
+	case f.live == nil:
+		return nil
+	case f.live.Bin == "":
+		return fmt.Errorf("file %s: WithLiveValidation requires a validator binary", path)
+	case slices.Contains(f.live.Args, opt.CandidatePath):
+		return fmt.Errorf("file %s: WithLiveValidation checks the live files; CandidatePath belongs to WithValidation", path)
+	}
+	return nil
+}
+
+// convergeLive converges f and then runs its live validation. It does so on
+// every apply, whether or not the file changed: an apply that was killed in
+// between left the file in place unchecked, and nothing else would tell. If
+// either step fails, what this apply did to the file is undone.
+func (f *File) convergeLive() error {
+	before, err := rememberFile(f.targetPath())
+	if err != nil {
+		return fmt.Errorf("WithLiveValidation has to be able to undo a change: %w", err)
+	}
+	if err = f.converge(); err == nil {
+		err = f.runValidator("live validation", f.live.Bin, f.live.Args)
+	}
+	if err != nil {
+		return before.undo(err)
+	}
+	return nil
+}
+
+// previousFile is what a path held before an apply touched it: nothing (info
+// is nil), a regular file, or a symlink (with its target).
+type previousFile struct {
+	path    string
+	info    os.FileInfo
+	content []byte
+	target  string
+}
+
+// rememberFile reads what is at path. Anything but a regular file or a
+// symlink could not be put back and is refused.
+func rememberFile(path string) (previousFile, error) {
+	p := previousFile{path: path}
+	info, err := os.Lstat(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return p, nil
+	case err != nil:
+		return p, err
+	case info.Mode()&os.ModeSymlink != 0:
+		p.info = info
+		p.target, err = os.Readlink(path)
+	case info.Mode().IsRegular():
+		// The info of the file that was read, not of the entry seen above.
+		p.content, p.info, err = readFollowNonBlocking(path)
+	default:
+		err = fmt.Errorf("%s is a %s", path, entryTypeName(info.Mode()))
+	}
+	return p, err
+}
+
+// undo puts the remembered file back and returns cause, saying in which state
+// the path is now.
+func (p previousFile) undo(cause error) error {
+	if p.untouched() {
+		return fmt.Errorf("%w; this apply had not changed %s", cause, p.path)
+	}
+	if err := p.restore(); err != nil {
+		return fmt.Errorf("%w; the change of %s is still in place, undoing it failed: %v", cause, p.path, err)
+	}
+	if p.info == nil {
+		return fmt.Errorf("%w; the new %s was removed again", cause, p.path)
+	}
+	return fmt.Errorf("%w; the previous %s is back in place", cause, p.path)
+}
+
+// untouched reports whether path still holds the very file that was there.
+// Content is always replaced by renaming a new file over the old one, so only
+// the attributes can change on the same inode.
+func (p previousFile) untouched() bool {
+	now, err := os.Lstat(p.path)
+	if err != nil || p.info == nil {
+		return p.info == nil && errors.Is(err, os.ErrNotExist)
+	}
+	was, _ := atomicfile.OwnerOf(p.info)
+	is, _ := atomicfile.OwnerOf(now)
+	return os.SameFile(p.info, now) && p.info.Mode() == now.Mode() && was == is
+}
+
+// restore writes the remembered file back with its mode and ownership, or
+// removes the path when nothing had been there.
+func (p previousFile) restore() error {
+	switch {
+	case p.info == nil:
+		return os.Remove(p.path)
+	case p.info.Mode()&os.ModeSymlink != 0:
+		return replaceBySymlink(p.path, p.target)
+	}
+	owner, _ := atomicfile.OwnerOf(p.info)
+	return atomicfile.Write(p.path, p.content, p.info.Mode(), atomicfile.WithOwner(owner))
+}
+
+// replaceBySymlink renames a new symlink over path, so that path is never
+// missing.
+func replaceBySymlink(path, target string) error {
+	tmp := path + ".gonfundo"
+	if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err // left by an undo that was killed
+	}
+	if err := os.Symlink(target, tmp); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	selinux.Created(path)
+	return nil
+}

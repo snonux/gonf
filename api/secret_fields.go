@@ -55,7 +55,7 @@ var opFieldClasses = map[string]fieldClass{
 	"target": classIdentity, "hardlink": classIdentity, "member": classIdentity,
 	"deps[]": classIdentity, "watch[]": classIdentity, "after[]": classIdentity, "wants[]": classIdentity,
 	"bin": classIdentity, "dir": classIdentity, "creates": classIdentity, "home": classIdentity,
-	"validation_bin": classIdentity, "validators[].bin": classIdentity,
+	"validation_bin": classIdentity, "live_validation.bin": classIdentity, "validators[].bin": classIdentity,
 	"unless.bin": classIdentity, "only_if.bin": classIdentity, "check.bin": classIdentity,
 	// The message of a Require is printed wherever the requirement fails.
 	"message":    classIdentity,
@@ -81,7 +81,7 @@ var opFieldClasses = map[string]fieldClass{
 	// template_param is the {{.Param}} value: the literal content itself for
 	// a template without a source file.
 	"template_param":    classPayload,
-	"validation_args[]": classPayload, "validators[].args[]": classPayload,
+	"validation_args[]": classPayload, "live_validation.args[]": classPayload, "validators[].args[]": classPayload,
 	"unless.args[]": classPayload, "unless.expect_stdout": classPayload,
 	"only_if.args[]": classPayload, "only_if.expect_stdout": classPayload,
 	"check.args[]": classPayload, "check.expect_stdout": classPayload,

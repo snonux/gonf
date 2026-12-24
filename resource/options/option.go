@@ -133,6 +133,7 @@ type (
 	Templateable      interface{ SetTemplate() }
 	TemplateDataable  interface{ SetTemplateData(any) }
 	Validatable       interface{ SetValidation(string, []string) }
+	LiveValidatable   interface{ SetLiveValidation(string, []string) }
 	Contented         interface{ SetContent(string) }
 	LineAddable       interface{ SetAddLine(string) }
 	LineRemovable     interface{ SetRemoveLine(string) }
@@ -685,11 +686,36 @@ func WithTemplateData(data any) fileOption {
 // WithValidation validates a rendered File candidate with bin and args before
 // publishing it at the resource's live path. args must contain CandidatePath
 // exactly once; the validator is invoked directly with argv, never through a
-// shell. Validation is supported only for content-managed absolute files, not
-// line edits, absence, or preserve-content resources.
+// shell. The file needs an absolute path and new content to check: from
+// WithContent, WithSource, or line edits (the candidate is then the edited
+// file). IsAbsent and EnsureFile have none.
+//
+// The candidate is checked alone. For a fragment that is only valid together
+// with the file including it, see WithLiveValidation.
 func WithValidation(bin string, args []string) fileOption {
 	return fileOption(func(target any) {
 		requires(target, "WithValidation", func(r Validatable) { r.SetValidation(bin, args) })
+	})
+}
+
+// WithLiveValidation checks the live configuration once the file is in place:
+//
+//	File("/etc/ssh/sshd_config.d/10-gonf.conf", WithSource(conf), RootOwned,
+//		WithLiveValidation("sshd", List("-t")))
+//
+// When bin exits non-zero, the file is put back as it was (a new one is
+// removed) and the apply stops, so that a restart gated on the file never sees
+// a configuration the check refuses. It fits every way to manage a file,
+// NoFile included, but not EnsureFile, which writes no content.
+//
+// The check runs on every apply, also when the file did not change, because
+// an earlier apply may have been killed before it got there. It must
+// therefore only read. A dry run changes nothing and skips it. Like the
+// arguments of a Command, a leading ${HOME} (DestHome) is the destination's.
+func WithLiveValidation(bin string, args []string) fileOption {
+	args = slices.Clone(args)
+	return fileOption(func(target any) {
+		requires(target, "WithLiveValidation", func(r LiveValidatable) { r.SetLiveValidation(bin, args) })
 	})
 }
 
@@ -770,7 +796,7 @@ func WithoutLine(content string) fileOption {
 // the same line), must not be a prefix of another key, and must not prefix a
 // WithLine/WithoutLine line: those overlaps are ownership conflicts and fail
 // when the resource is declared. Like the other line edits it cannot combine
-// with WithContent/WithSource or WithValidation.
+// with WithContent/WithSource.
 //
 // key must be narrow enough to match only the one line it is meant to own in
 // the ACTUAL target file: declaration-time checks validate that key/line are
@@ -870,8 +896,7 @@ func validShellVarName(key string) bool {
 // block or marker line, or a WithKeyedLine key that prefixes one. The
 // markers are "#" comments, so the option suits files that treat "#" lines
 // as comments (/etc/hosts, shell, most configuration files). Like the other
-// line edits it cannot combine with WithContent/WithSource or
-// WithValidation.
+// line edits it cannot combine with WithContent/WithSource.
 func WithBlock(name string, lines ...string) fileOption {
 	return fileOption(func(target any) {
 		requires(target, "WithBlock", func(r BlockSettable) { r.SetBlock(name, slices.Clone(lines)) })

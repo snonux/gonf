@@ -122,12 +122,15 @@ const CurrentVersion = 33
 //   - the require kind (Require), unknown to an older destination.
 //   - stdout_line and stdout_empty on a guard (ExpectStdoutLine,
 //     ExpectNoStdout). An older destination would accept any output.
-//   - ${HOME} at the start of a command's binary or argument, its guards'
-//     included. An older destination would pass it on literally.
+//   - ${HOME} at the start of the binary or an argument of a command, a guard
+//     or a validator. An older destination would pass it on literally.
 //   - an absent cron op with legacy_command (NoCron with WithLegacyCommand).
 //     An older destination would refuse it halfway through the apply.
 //   - if_exists on a file or directory op (IfExists). An older destination
 //     would create the missing path.
+//   - live_validation on a file op (WithLiveValidation), and a candidate
+//     validation of line edits. An older destination would skip the one and
+//     refuse the other halfway through the apply.
 const VersionNativePatterns = 33
 
 // VersionGuardStdoutFields introduced field-wise command guard stdout.

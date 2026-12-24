@@ -121,6 +121,37 @@ func TestHomeInCommands(t *testing.T) {
 	log.want(t, "/h/bin/check /h/state", "test -d /h", "/h/bin/tool --in /h/in --out=${HOME}/out", "sh -c echo ${HOME}/x")
 }
 
+// TestHomeInValidators: the same holds for the programs that check files.
+func TestHomeInValidators(t *testing.T) {
+	home := t.TempDir()
+	if err := os.Chmod(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	script := "#!/bin/sh\necho \"$@\" >> " + home + "/log\ntest -e \"$1\"\n"
+	if err := os.WriteFile(filepath.Join(home, "check"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	body := func() {
+		File(DestHome("a"), WithContent("x"),
+			WithValidation(DestHome("check"), List(CandidatePath, DestHome("1"))),
+			WithLiveValidation(DestHome("check"), List(DestHome("a"), DestHome("2"))))
+		ConfigSet("set", ConfigFile("b", DestHome("b"), WithContent("x")),
+			WithSetValidation(DestHome("check"), List(DestHome("a"), DestHome("3"))))
+	}
+	requireHeaderVersion(t, plan.VersionNativePatterns, body)
+	recordApplyOption(t, "validators", body)
+	log, err := os.ReadFile(filepath.Join(home, "log"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range List(home+"/1\n", home+"/a "+home+"/2\n", home+"/a "+home+"/3\n") {
+		if !strings.Contains(string(log), want) {
+			t.Errorf("checks ran with\n%s\nwant %q", log, want)
+		}
+	}
+}
+
 // TestGuardStdoutPlan pins the two new answers a guard can want, and that
 // ExpectStdout("") is one of them instead of no condition at all.
 func TestGuardStdoutPlan(t *testing.T) {

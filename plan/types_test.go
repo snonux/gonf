@@ -279,6 +279,13 @@ func TestOpJSONTagsMatchPlanExamples(t *testing.T) {
 			want: `{"op":"ensure_file","path":"/f","mode":"0600","if_exists":true}`,
 		},
 		{
+			name: "file with a live validation",
+			op: Op{Op: KindFile, Path: "/f", Absent: true, Payload: FilePayload{
+				LiveValidation: &Argv{Bin: "sshd", Args: []string{"-t"}},
+			}},
+			want: `{"op":"file","path":"/f","absent":true,"live_validation":{"bin":"sshd","args":["-t"]}}`,
+		},
+		{
 			name: "require",
 			op: Op{Op: KindRequire, Name: "n", ID: "Require[n]", Payload: RequirePayload{
 				Message: "m",

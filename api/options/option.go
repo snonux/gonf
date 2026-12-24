@@ -38,6 +38,7 @@ type (
 	Templateable           = resourceoptions.Templateable
 	TemplateDataable       = resourceoptions.TemplateDataable
 	Validatable            = resourceoptions.Validatable
+	LiveValidatable        = resourceoptions.LiveValidatable
 	Contented              = resourceoptions.Contented
 	LineAddable            = resourceoptions.LineAddable
 	LineRemovable          = resourceoptions.LineRemovable
@@ -151,31 +152,32 @@ var (
 // File and directory content options: mode, sources, templates, validation,
 // inline content, line edits and directory pruning.
 var (
-	WithMode         = resourceoptions.WithMode
-	Perm             = resourceoptions.Perm
-	WithSource       = resourceoptions.WithSource
-	WithSourceGlob   = resourceoptions.WithSourceGlob
-	WithParam        = resourceoptions.WithParam
-	WithTemplate     = resourceoptions.WithTemplate
-	WithTemplateData = resourceoptions.WithTemplateData
-	WithValidation   = resourceoptions.WithValidation
-	WithSourceBase   = resourceoptions.WithSourceBase
-	WithContent      = resourceoptions.WithContent
-	WithContentFrom  = resourceoptions.WithContentFrom
-	WithShellVar     = resourceoptions.WithShellVar
-	WithShellVars    = resourceoptions.WithShellVars
-	WithExclude      = resourceoptions.WithExclude
-	RootOwned        = resourceoptions.RootOwned
-	RootExec         = resourceoptions.RootExec
-	RootPrivate      = resourceoptions.RootPrivate
-	WithLines        = resourceoptions.WithLines
-	WithoutLines     = resourceoptions.WithoutLines
-	WithLine         = resourceoptions.WithLine
-	WithoutLine      = resourceoptions.WithoutLine
-	WithKeyedLine    = resourceoptions.WithKeyedLine
-	WithBlock        = resourceoptions.WithBlock
-	WithFileMode     = resourceoptions.WithFileMode
-	WithPrune        = resourceoptions.WithPrune
+	WithMode           = resourceoptions.WithMode
+	Perm               = resourceoptions.Perm
+	WithSource         = resourceoptions.WithSource
+	WithSourceGlob     = resourceoptions.WithSourceGlob
+	WithParam          = resourceoptions.WithParam
+	WithTemplate       = resourceoptions.WithTemplate
+	WithTemplateData   = resourceoptions.WithTemplateData
+	WithValidation     = resourceoptions.WithValidation
+	WithLiveValidation = resourceoptions.WithLiveValidation
+	WithSourceBase     = resourceoptions.WithSourceBase
+	WithContent        = resourceoptions.WithContent
+	WithContentFrom    = resourceoptions.WithContentFrom
+	WithShellVar       = resourceoptions.WithShellVar
+	WithShellVars      = resourceoptions.WithShellVars
+	WithExclude        = resourceoptions.WithExclude
+	RootOwned          = resourceoptions.RootOwned
+	RootExec           = resourceoptions.RootExec
+	RootPrivate        = resourceoptions.RootPrivate
+	WithLines          = resourceoptions.WithLines
+	WithoutLines       = resourceoptions.WithoutLines
+	WithLine           = resourceoptions.WithLine
+	WithoutLine        = resourceoptions.WithoutLine
+	WithKeyedLine      = resourceoptions.WithKeyedLine
+	WithBlock          = resourceoptions.WithBlock
+	WithFileMode       = resourceoptions.WithFileMode
+	WithPrune          = resourceoptions.WithPrune
 )
 
 // State options (absence, latest package), service/timer behaviour and the
