@@ -145,18 +145,23 @@ func ApplyWithContext(ctx context.Context, ops []Op, facts Facts, planDir string
 // runners, if any (internal/runners.WithSet), which applyLine reads back out
 // (internal/runners.FromContext) to populate each op's ApplyContext.Runners
 // — a value scoped to this one call, never a package-global. The change gates
-// it fires, or stops short of, are remembered across applies (owed.go).
+// it fires, or stops short of, are remembered across applies (owed.go), and
+// what an op creates gets its SELinux label (labels.go).
 func applyBody(ctx context.Context, body []planLine, facts Facts, planDir string) error {
 	owed := trackOwed(ctx, body, facts)
 	completed := false // stays false when an op fails or panics
 	defer func() { owed.finish(completed) }()
+	relabel := trackLabels(ctx)
+	defer relabel.finish()
 
 	var stack []bool
 	for i, l := range body {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("plan: apply %s before line %d: %w", stopCause(err), l.line, err)
 		}
-		step := func() error { return applyLine(ctx, l.op, facts, planDir, &stack) }
+		step := func() error {
+			return relabel.during(func() error { return applyLine(ctx, l.op, facts, planDir, &stack) })
+		}
 		apply := step
 		if whenActive(stack) {
 			apply = func() error { return owed.during(ctx, i, step) }

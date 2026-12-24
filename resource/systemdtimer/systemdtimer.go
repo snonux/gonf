@@ -13,6 +13,7 @@ import (
 
 	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/internal/runners"
+	"git.buetow.org/gonf/internal/selinux"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/embed"
 	"git.buetow.org/gonf/resource/file"
@@ -311,7 +312,7 @@ func (t *SystemdTimer) daemonReloadOpts(svcID, timerFileID string) []opt.DaemonR
 func (t *SystemdTimer) applyPresent(dir, svcPath, timerPath, svcID, timerFileID string) error {
 	if resource.DryRun() {
 		logger.Info("dry-run: would ensure unit dir %s", dir)
-	} else if err := os.MkdirAll(dir, 0o755); err != nil {
+	} else if err := selinux.MkdirAll(dir, 0o755); err != nil {
 		return fmt.Errorf("mkdir %s: %w", dir, err)
 	}
 

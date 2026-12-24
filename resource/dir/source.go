@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/selinux"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/link"
 	opt "git.buetow.org/gonf/resource/options"
@@ -132,7 +133,7 @@ func createSourceDir(d *Dir, id, target string) error {
 	if !existed {
 		resource.Changing(id)
 	}
-	if err := os.MkdirAll(target, d.mode); err != nil {
+	if err := selinux.MkdirAll(target, d.mode); err != nil {
 		return fmt.Errorf("failed to create directory %s: %w", target, err)
 	}
 	if err := d.applyAttributes(target); err != nil {

@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/selinux"
 )
 
 // Owner is a numeric file ownership. A -1 id leaves that id as the
@@ -196,6 +197,7 @@ func Write(path string, content []byte, mode os.FileMode, opts ...Option) (err e
 	if err = os.Rename(tmpPath, path); err != nil {
 		return fmt.Errorf("failed to move temporary file %s into place at %s: %w", tmpPath, path, err)
 	}
+	selinux.Created(path) // it carries the directory's label so far
 	if o.deferSyncTo != nil {
 		o.deferSyncTo.add(filepath.Dir(path))
 		return nil

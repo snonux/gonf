@@ -15,6 +15,7 @@ import (
 
 	"git.buetow.org/gonf/internal/atomicfile"
 	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/selinux"
 	"git.buetow.org/gonf/internal/sourceexclude"
 	"git.buetow.org/gonf/plan"
 	"git.buetow.org/gonf/resource"
@@ -236,7 +237,7 @@ func ensureDirectorySelf(d *Dir) error {
 		// (ELOOP) instead of followed.
 		logger.Debug("creating directory %s with mode %v", d.path, d.mode)
 		resource.Changing(id)
-		if err := os.MkdirAll(d.path, d.mode); err != nil {
+		if err := selinux.MkdirAll(d.path, d.mode); err != nil {
 			return fmt.Errorf("failed to create directory %s: %w", d.path, err)
 		}
 		resource.Note(id, resource.StatusChanged)
