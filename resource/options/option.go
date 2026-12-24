@@ -140,6 +140,7 @@ type (
 	LinesAddable      interface{ AddLines(...string) }
 	LinesRemovable    interface{ RemoveLines(...string) }
 	KeyedLineSettable interface{ SetKeyedLine(key, line string) }
+	KeyedRowSettable  interface{ SetKeyedRow(row string) }
 	BlockSettable     interface {
 		SetBlock(name string, lines []string)
 	}
@@ -878,6 +879,22 @@ func validShellVarName(key string) bool {
 		}
 	}
 	return true
+}
+
+// WithKeyedRow is WithKeyedLine for a file that is a table of
+// whitespace-separated columns, such as /etc/newsyslog.conf (see
+// api.Newsyslog) or /etc/crypttab. The row owns the file's row with the same
+// first column:
+//
+//	File("/etc/crypttab", WithKeyedRow("data UUID=… /etc/keys/data luks"))
+//
+// The whole first column has to match, so a row for /var/log/auth never
+// touches the one for /var/log/authlog. An existing row with the same columns
+// stays as it is, however they are aligned.
+func WithKeyedRow(row string) fileOption {
+	return fileOption(func(target any) {
+		requires(target, "WithKeyedRow", func(r KeyedRowSettable) { r.SetKeyedRow(row) })
+	})
 }
 
 // WithBlock owns a managed block of a shared file: the lines between the

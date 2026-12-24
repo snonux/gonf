@@ -19,7 +19,9 @@ func requiresNativePatterns(op Op) bool {
 	}
 	switch op.Op {
 	case KindFile:
-		return keepsAttributes(op) || validationNeedsNative(PayloadOf[FilePayload](op))
+		p := PayloadOf[FilePayload](op)
+		return keepsAttributes(op) || validationNeedsNative(p) ||
+			slices.ContainsFunc(p.KeyedLines, func(edit KeyedLine) bool { return edit.Columns })
 	case KindConfigSet:
 		return slices.ContainsFunc(PayloadOf[ConfigSetPayload](op).Validators, func(v Argv) bool { return startsWithHome(v.Bin, v.Args) })
 	case KindCommand:

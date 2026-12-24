@@ -194,7 +194,15 @@ func (f *File) RemoveLines(lines ...string) {
 // already declared key and line is dropped; any other overlap is left for
 // build (validateKeyedLines) to refuse, naming the path.
 func (f *File) SetKeyedLine(key, line string) {
-	edit := resource.KeyedLine{Key: key, Line: line}
+	f.addKeyedLine(resource.KeyedLine{Key: key, Line: line})
+}
+
+// SetKeyedRow implements opt.KeyedRowSettable.
+func (f *File) SetKeyedRow(row string) {
+	f.addKeyedLine(resource.KeyedLine{Key: resource.FirstColumn(row), Line: row, Columns: true})
+}
+
+func (f *File) addKeyedLine(edit resource.KeyedLine) {
 	if !slices.Contains(f.keyedLines, edit) {
 		f.keyedLines = append(f.keyedLines, edit)
 	}
@@ -239,6 +247,7 @@ var (
 	_ opt.LinesAddable      = (*File)(nil)
 	_ opt.LinesRemovable    = (*File)(nil)
 	_ opt.KeyedLineSettable = (*File)(nil)
+	_ opt.KeyedRowSettable  = (*File)(nil)
 	_ opt.BlockSettable     = (*File)(nil)
 	_ opt.Named             = (*File)(nil)
 	_ opt.Paramable         = (*File)(nil)

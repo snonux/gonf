@@ -2,6 +2,7 @@ package resource
 
 import (
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -47,9 +48,32 @@ func ClonePlanGuardDraft(g *PlanGuardDraft) *PlanGuardDraft {
 // KeyedLine is one WithKeyedLine edit in a plan draft: Line owns the file's
 // one line starting with the literal prefix Key. plan.KeyedLine is its wire
 // twin (plan imports this package, so the draft cannot use the wire type).
+//
+// With Columns (WithKeyedRow) the file is a table: Line is a row, Key its first
+// whitespace-separated column, and rows are compared column by column.
 type KeyedLine struct {
-	Key  string
-	Line string
+	Key     string
+	Line    string
+	Columns bool
+}
+
+// Owns reports whether line is one k replaces: a line starting with Key or,
+// with Columns, a row whose first column is Key. Indentation does not count.
+func (k KeyedLine) Owns(line string) bool {
+	if k.Columns {
+		return FirstColumn(line) == k.Key
+	}
+	return strings.HasPrefix(strings.TrimLeft(line, " \t"), k.Key)
+}
+
+// FirstColumn is the first whitespace-separated column of row, "" for a blank
+// one.
+func FirstColumn(row string) string {
+	row = strings.TrimLeft(row, " \t")
+	if end := strings.IndexAny(row, " \t"); end >= 0 {
+		return row[:end]
+	}
+	return row
 }
 
 // Block is one WithBlock managed block in a plan draft: Lines own the file's

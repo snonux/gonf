@@ -64,22 +64,34 @@ func Sysctls(path string, kv []string, opts ...options.FileOption) Resource {
 }
 
 func sysctlPairs(kv []string) ([][2]string, error) {
+	return settingPairs("Sysctls", kv, func(key, value string) error {
+		if !validSysctlKey(key) {
+			return fmt.Errorf("invalid key %q", key)
+		}
+		if value == "" || value != strings.TrimSpace(value) || strings.ContainsAny(value, "\r\n\x00#") {
+			return fmt.Errorf("value for %q must be non-empty, single-line, without # or NUL, and without surrounding whitespace", key)
+		}
+		return nil
+	})
+}
+
+// settingPairs splits the alternating keys and values of the helper what into
+// pairs, all of which pass check. An exact repeat counts once; one key with
+// two values is an error.
+func settingPairs(what string, kv []string, check func(key, value string) error) ([][2]string, error) {
 	pairs, err := ParseKV(kv)
 	if err != nil {
-		return nil, fmt.Errorf("Sysctls: %w", err)
+		return nil, fmt.Errorf("%s: %w", what, err)
 	}
 	seen := make(map[string]string, len(pairs))
 	out := make([][2]string, 0, len(pairs))
 	for _, p := range pairs {
-		if !validSysctlKey(p[0]) {
-			return nil, fmt.Errorf("Sysctls: invalid key %q", p[0])
-		}
-		if p[1] == "" || p[1] != strings.TrimSpace(p[1]) || strings.ContainsAny(p[1], "\r\n\x00#") {
-			return nil, fmt.Errorf("Sysctls: value for %q must be non-empty, single-line, without # or NUL, and without surrounding whitespace", p[0])
+		if err := check(p[0], p[1]); err != nil {
+			return nil, fmt.Errorf("%s: %w", what, err)
 		}
 		if old, ok := seen[p[0]]; ok {
 			if old != p[1] {
-				return nil, fmt.Errorf("Sysctls: conflicting values for %q", p[0])
+				return nil, fmt.Errorf("%s: conflicting values for %q", what, p[0])
 			}
 			continue
 		}

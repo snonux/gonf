@@ -131,6 +131,8 @@ const CurrentVersion = 33
 //   - live_validation on a file op (WithLiveValidation), and a candidate
 //     validation of line edits. An older destination would skip the one and
 //     refuse the other halfway through the apply.
+//   - columns on a keyed line (WithKeyedRow). An older destination would
+//     replace every line that merely starts with the key.
 const VersionNativePatterns = 33
 
 // VersionGuardStdoutFields introduced field-wise command guard stdout.
@@ -202,6 +204,9 @@ const VersionWhenRequire = 20
 type KeyedLine struct {
 	Key  string `json:"key"`
 	Line string `json:"line"`
+	// Columns (schema v33, WithKeyedRow) makes Line a row of a table and Key
+	// its first column.
+	Columns bool `json:"columns,omitempty"`
 }
 
 // Block is one file-op managed block on the wire (WithBlock): Lines are the

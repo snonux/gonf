@@ -226,6 +226,10 @@ func applyFileLines(path string, op plan.Op, p plan.FilePayload, opts []opt.File
 		opts = append(opts, opt.WithoutLines(removeLines...))
 	}
 	for _, edit := range p.KeyedLines {
+		if edit.Columns {
+			opts = append(opts, opt.WithKeyedRow(edit.Line))
+			continue
+		}
 		opts = append(opts, opt.WithKeyedLine(edit.Key, edit.Line))
 	}
 	if len(addLines) != 0 {
@@ -296,27 +300,16 @@ func fileContentOptions(p plan.FilePayload, content []byte) ([]opt.FileOption, e
 	return opts, nil
 }
 
-// wireKeyedLines and draftKeyedLines convert keyed line edits between the
-// draft and wire types (plan imports resource, so neither can be the other).
-// Both keep nil for no edits, so an op without keyed lines encodes as before.
+// wireKeyedLines converts keyed line edits from the draft to the wire type
+// (plan imports resource, so neither can be the other). It keeps nil for no
+// edits, so an op without keyed lines encodes as before.
 func wireKeyedLines(edits []resource.KeyedLine) []plan.KeyedLine {
 	if len(edits) == 0 {
 		return nil
 	}
 	out := make([]plan.KeyedLine, len(edits))
 	for i, edit := range edits {
-		out[i] = plan.KeyedLine{Key: edit.Key, Line: edit.Line}
-	}
-	return out
-}
-
-func draftKeyedLines(edits []plan.KeyedLine) []resource.KeyedLine {
-	if len(edits) == 0 {
-		return nil
-	}
-	out := make([]resource.KeyedLine, len(edits))
-	for i, edit := range edits {
-		out[i] = resource.KeyedLine{Key: edit.Key, Line: edit.Line}
+		out[i] = plan.KeyedLine(edit)
 	}
 	return out
 }

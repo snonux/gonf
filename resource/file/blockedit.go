@@ -184,8 +184,8 @@ func (f *File) validateBlockOverlap(path string, markers map[string]string) erro
 	}
 	for _, edit := range f.keyedLines {
 		for line, name := range owned {
-			if strings.HasPrefix(strings.TrimLeft(line, " \t"), edit.Key) {
-				return fmt.Errorf("file %s: WithKeyedLine key %q prefixes line %q of WithBlock %q", path, edit.Key, line, name)
+			if edit.Owns(line) {
+				return fmt.Errorf("file %s: %s key %q prefixes line %q of WithBlock %q", path, keyedOption(edit), edit.Key, line, name)
 			}
 		}
 	}

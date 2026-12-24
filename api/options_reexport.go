@@ -51,6 +51,7 @@ type (
 	LinesAddable           = resourceoptions.LinesAddable
 	LinesRemovable         = resourceoptions.LinesRemovable
 	KeyedLineSettable      = resourceoptions.KeyedLineSettable
+	KeyedRowSettable       = resourceoptions.KeyedRowSettable
 	BlockSettable          = resourceoptions.BlockSettable
 	FileModed              = resourceoptions.FileModed
 	Prunable               = resourceoptions.Prunable
@@ -181,6 +182,7 @@ var (
 	WithLine           = resourceoptions.WithLine
 	WithoutLine        = resourceoptions.WithoutLine
 	WithKeyedLine      = resourceoptions.WithKeyedLine
+	WithKeyedRow       = resourceoptions.WithKeyedRow
 	WithBlock          = resourceoptions.WithBlock
 	WithFileMode       = resourceoptions.WithFileMode
 	WithPrune          = resourceoptions.WithPrune

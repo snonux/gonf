@@ -257,6 +257,10 @@ func dominantTerminator(raw []byte) string {
 // which is how it reaches the apply summary ("N changed") that an operator
 // reviewing output actually reads, rather than only the log.
 //
+// A row of a table (WithKeyedRow) works the same, except that it owns the rows
+// whose first column is its Key, and that an owned row which only differs in
+// the spacing of its columns stays as it is.
+//
 // All edits share one pass over lines. That is the same as one pass per
 // edit, because validateKeyedLines guarantees that no key prefixes another
 // and that every Line starts with its own key: no line has two owners, and
@@ -269,7 +273,7 @@ func applyKeyedLines(path string, lines []string, edits []resource.KeyedLine) []
 	results := make([]keyedResult, len(edits))
 	out := make([]string, 0, len(lines)+len(edits))
 	for _, line := range lines {
-		i, owned := owners.find(strings.TrimLeft(line, " \t"))
+		i, owned := owners.find(line)
 		if !owned {
 			out = append(out, line)
 			continue
@@ -280,9 +284,11 @@ func applyKeyedLines(path string, lines []string, edits []resource.KeyedLine) []
 			continue
 		}
 		r.found = true
-		if line != edits[i].Line {
-			r.replaced++
+		if converged(edits[i], line) {
+			out = append(out, line)
+			continue
 		}
+		r.replaced++
 		out = append(out, edits[i].Line)
 	}
 	for i, r := range results {
@@ -294,6 +300,15 @@ func applyKeyedLines(path string, lines []string, edits []resource.KeyedLine) []
 	return out
 }
 
+// converged reports whether the file's line already says what edit wants. A
+// row does when its columns do: how they are aligned is the file's business.
+func converged(edit resource.KeyedLine, line string) bool {
+	if edit.Columns {
+		return slices.Equal(strings.Fields(line), strings.Fields(edit.Line))
+	}
+	return line == edit.Line
+}
+
 // keyedResult is what applyKeyedLines did for one edit.
 type keyedResult struct {
 	found    bool
@@ -301,27 +316,37 @@ type keyedResult struct {
 	dropped  []string
 }
 
-// keyOwners finds the edit owning a line by binary search: the edits'
-// indexes sorted by key.
+// keyOwners finds the edit owning a line (resource.KeyedLine.Owns) without
+// asking each: rows by their first column, the others by binary search in the
+// edits' indexes sorted by key.
 type keyOwners struct {
 	edits []resource.KeyedLine
+	rows  map[string]int
 	order []int
 }
 
 func newKeyOwners(edits []resource.KeyedLine) keyOwners {
-	order := make([]int, len(edits))
-	for i := range order {
-		order[i] = i
+	o := keyOwners{edits: edits, rows: map[string]int{}}
+	for i, edit := range edits {
+		if edit.Columns {
+			o.rows[edit.Key] = i
+		} else {
+			o.order = append(o.order, i)
+		}
 	}
-	slices.SortFunc(order, func(a, b int) int { return strings.Compare(edits[a].Key, edits[b].Key) })
-	return keyOwners{edits: edits, order: order}
+	slices.SortFunc(o.order, func(a, b int) int { return strings.Compare(edits[a].Key, edits[b].Key) })
+	return o
 }
 
-// find returns the index of the edit whose key prefixes trimmed. Only the
-// greatest key not above trimmed can: every string between a prefix of
-// trimmed and trimmed itself starts with that prefix, and no key prefixes
-// another (validateKeyedLines).
-func (o keyOwners) find(trimmed string) (int, bool) {
+// find returns the index of the edit owning line. Of the keys that are
+// prefixes only the greatest one not above the line can match: every string
+// between a prefix of the line and the line itself starts with that prefix,
+// and no key prefixes another (validateKeyedLines).
+func (o keyOwners) find(line string) (int, bool) {
+	if i, ok := o.rows[resource.FirstColumn(line)]; ok {
+		return i, true
+	}
+	trimmed := strings.TrimLeft(line, " \t")
 	at, exact := slices.BinarySearchFunc(o.order, trimmed, func(i int, s string) int {
 		return strings.Compare(o.edits[i].Key, s)
 	})
@@ -382,39 +407,32 @@ func (f *File) validateLines(path string) error {
 // spanning lines, one key declared with two different lines or prefixing
 // another key, and a WithLine/WithoutLine line the key would also own.
 func (f *File) validateKeyedLines(path string) error {
-	var whole, trimmed []string
-	if len(f.keyedLines) != 0 {
-		// Trimmed once for all keys.
-		whole = slices.Concat(f.addLines.list, f.removeLines.list)
-		trimmed = make([]string, len(whole))
-		for i, line := range whole {
-			trimmed[i] = strings.TrimLeft(line, " \t")
-		}
-	}
+	whole := slices.Concat(f.addLines.list, f.removeLines.list)
 	for i, edit := range f.keyedLines {
 		if err := validateKeyedLine(edit); err != nil {
 			return fmt.Errorf("file %s: %w", path, err)
 		}
 		for _, other := range f.keyedLines[i+1:] {
 			if other.Key == edit.Key {
-				return fmt.Errorf("file %s: WithKeyedLine %q is declared with two different lines", path, edit.Key)
+				return fmt.Errorf("file %s: %s %q is declared with two different lines", path, keyedOption(edit), edit.Key)
+			}
+			if edit.Columns && other.Columns {
+				continue // another first column is another row, whatever its start
 			}
 			if strings.HasPrefix(other.Key, edit.Key) || strings.HasPrefix(edit.Key, other.Key) {
 				return fmt.Errorf("file %s: WithKeyedLine keys %q and %q overlap; one line must have one owner", path, edit.Key, other.Key)
 			}
 		}
-		for i, line := range trimmed {
-			// Trimmed the same way applyKeyedLines' own match is (task
-			// ld2): an indented WithLine/WithoutLine still starts with
-			// the key once its own leading whitespace no longer counts,
-			// exactly the shape the keyed line would recognize and own
-			// as an existing line to replace. Without this, the two
-			// edits were not caught as conflicting — WithKeyedLine
-			// silently dropped the indented line as an "unowned" one
-			// every apply (a permanent Warn false alarm, since content
-			// converges), rather than being refused at declaration time.
-			if strings.HasPrefix(line, edit.Key) {
-				return fmt.Errorf("file %s: WithLine/WithoutLine %q starts with WithKeyedLine key %q, which already owns it", path, whole[i], edit.Key)
+		for _, line := range whole {
+			// Owns ignores indentation, as applyKeyedLines' own match does
+			// (task ld2): the keyed line would take an indented
+			// WithLine/WithoutLine for its own. Without this, the two edits
+			// were not caught as conflicting — WithKeyedLine silently dropped
+			// the indented line as an "unowned" one every apply (a permanent
+			// Warn false alarm, since content converges), rather than being
+			// refused at declaration time.
+			if edit.Owns(line) {
+				return fmt.Errorf("file %s: WithLine/WithoutLine %q starts with %s key %q, which already owns it", path, line, keyedOption(edit), edit.Key)
 			}
 		}
 	}
@@ -423,6 +441,8 @@ func (f *File) validateKeyedLines(path string) error {
 
 func validateKeyedLine(edit resource.KeyedLine) error {
 	switch {
+	case edit.Key == "" && edit.Columns:
+		return fmt.Errorf("WithKeyedRow requires a row with a first column")
 	case edit.Key == "":
 		return fmt.Errorf("WithKeyedLine requires a non-empty key")
 	case edit.Key != strings.TrimLeft(edit.Key, " \t"):
@@ -437,9 +457,17 @@ func validateKeyedLine(edit resource.KeyedLine) error {
 		// apply time, matching every other WithKeyedLine convergence rule.
 		return fmt.Errorf("WithKeyedLine %q: the key must not start with whitespace; the match strips a line's own leading whitespace, so an indented key can never match and the edit never converges", edit.Key)
 	case strings.ContainsAny(edit.Line, "\r\n"):
-		return fmt.Errorf("WithKeyedLine %q: the line must not contain a line break", edit.Key)
+		return fmt.Errorf("%s %q: the line must not contain a line break", keyedOption(edit), edit.Key)
 	case !strings.HasPrefix(edit.Line, edit.Key):
-		return fmt.Errorf("WithKeyedLine %q: the line must start with its key, or the edit never converges", edit.Key)
+		return fmt.Errorf("%s %q: the line must start with its key, or the edit never converges", keyedOption(edit), edit.Key)
 	}
 	return nil
+}
+
+// keyedOption names the option edit came from.
+func keyedOption(edit resource.KeyedLine) string {
+	if edit.Columns {
+		return "WithKeyedRow"
+	}
+	return "WithKeyedLine"
 }
