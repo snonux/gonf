@@ -68,7 +68,7 @@ A plan directory holds:
   content travels inline, base64-encoded, as `content_b64`.
 
 `./gonf -plan-version` prints the newest schema version a gonf can apply
-(31 in v0.25.2; v0.24.2 supports 27). The header
+(33 in v0.28.0; v0.24.2 supports 27). The header
 above says 21 because gonf writes the lowest version that can carry the
 plan, so older gonf binaries can still apply it.
 
@@ -80,12 +80,18 @@ The newer DSL additions raise that minimum only when the plan uses them:
 | Service `WithEnableOnly` | 29 | [Boot policy](07-system-resources.md#leaving-runtime-state-to-gonfy) |
 | User `WithManageShell` | 30 | [Gonfy's login shell](07-system-resources.md#managing-gonfys-existing-login-shell) |
 | `WhenNotOS` | 31 | [Exclude macOS](09-guards.md#excluding-an-os) |
+| `ExpectStdoutFields` and `Sysctls` | 32 | [Kernel settings](07-system-resources.md#persistent-and-live-kernel-settings) |
+| `Script`, `WithParents`, `WithSyntaxCheck`, `IfExists` | 33 | [Installing a script](03-files.md#installing-a-script) |
+| `WithKeyedRow`, `Newsyslog`, `WithLiveValidation`, `WithValidation` of a line edit, a line edit that names no mode, owner or group | 33 | [A row of a table](04-editing-files.md#owning-a-row-of-a-table), [a fragment](04-editing-files.md#check-a-fragment-where-it-lives) |
+| `Require`, `ExpectStdoutLine`, `ExpectNoStdout`, `DestHome` in a command's arguments | 33 | [Commands](06-commands.md) |
+| `UnitFile` and its relatives, `NoCron` with `WithLegacyCommand` | 33 | [More options](07-system-resources.md#more-options-previewed) |
 
-`WithShellVars`, `RegisterGroup`, `Sysctls` and the controller source checks
-compose existing operations and add no schema requirement of their own.
+`WithShellVars`, `RegisterGroup`, `RcConf`, `LoaderConf` and the controller
+source checks compose existing operations and add no schema requirement of
+their own.
 The reference lists [every schema floor](../reference.md#plan-format).
 For a saved plan, use an applying binary that supports its header's version;
-a v0.24.2 applying binary cannot apply schemas 28–31. Remote push handles
+a v0.24.2 applying binary cannot apply schema 28 or later. Remote push handles
 this check as described in
 [chapter 12](12-remote.md#push-to-one-host).
 

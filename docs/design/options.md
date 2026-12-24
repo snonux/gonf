@@ -32,13 +32,15 @@ contract".
 |--------|---------|
 | `DependsOn(res…)` | Topological apply order via the plan engine (deps are carried on the wire since plan schema 5) |
 | `IsAbsent` | Ensure a resource family that supports absence is gone (`NoFile` / `NoService` / …) |
-| `WithSensitive` | Declare the payload secret material the secret scan cannot recognise (transformed values, synced trees): the op is recorded `"sensitive": true` (plan schema 22). File, Dir/SyncDir, ConfigSet and its `ConfigFile` members, Command (with `WithName`, else refused), Package, Cron and SystemdTimer only; Link, Service, Timer, DaemonReload and User carry no payload and refuse it at compile time. See [secrets.md](secrets.md#explicit-sensitivity-withsensitive) |
+| `IfExists` | File, EnsureFile, Dir: manage the path only when it is there (schema 33). `EnsureDir` refuses it: creating a missing directory is all it does. |
+| `WithSensitive` | Declare the payload secret material the secret scan cannot recognise (transformed values, synced trees): the op is recorded `"sensitive": true` (plan schema 22). File, Dir/SyncDir, ConfigSet and its `ConfigFile` members, Command (with `WithName`, else refused), Require, Package, Cron and SystemdTimer only; Link, Service, Timer, DaemonReload and User carry no payload and refuse it at compile time. See [secrets.md](secrets.md#explicit-sensitivity-withsensitive) |
 
 ## Filesystem
 
 See [file-dir-link.md](file-dir-link.md): `WithContent`, `WithSource`,
-`WithSourceGlob`, `WithExclude`, `WithLine`, `WithoutLine`, `WithKeyedLine`, `WithShellVar`,
-`WithShellVars`, `WithOwner`,
+`WithSourceGlob`, `WithExclude`, `WithLine`, `WithoutLine`, `WithKeyedLine`, `WithKeyedRow`,
+`WithShellVar`, `WithShellVars`, `WithBlock`, `WithValidation`, `WithLiveValidation`,
+`WithSyntaxCheck`, `WithParents`, `WithOwner`,
 `WithGroup`, `WithMode`, `WithFileMode`, `WithPrune`, `WithSymlink`, `WithHardlink`, and
 `WithName`. A named File keeps its target path but gets the explicit
 `File[name]` identity needed when several declarations edit one path.
@@ -77,7 +79,7 @@ and backend limits.
 | `WithReload` | Reload once when already active (**Service only**; no restart fallback) |
 | `WithUser` | `systemctl --user` (systemd Service/Timer/DaemonReload/SystemdTimer) |
 | `WithEnableOnly` | Service/Timer/SystemdTimer: enable/disable only (skip runtime actions). Service refuses restart, reload and change gates; BSD flags may still converge for a future start. |
-| `OnChange(res…)` | Command: run only when watched resources changed; Service/Timer: still converge state, but fire `WithRestart`/`WithReload` only on a watched change; DaemonReload: reload only on a watched change. It also records ordering dependencies. |
+| `OnChange(res…)` | Command: run only when watched resources changed; Service/Timer: still converge state, but fire `WithRestart`/`WithReload` only on a watched change; DaemonReload: reload only on a watched change; Require: check only then. It also records ordering dependencies. A change counts until the action succeeded, see [change-gates.md](change-gates.md). |
 | `WatchChanges(ids…)` | The ids-level `OnChange` (same gate, no ordering dependencies); used by plan handlers and compositions |
 | `IfChanged` | Legacy DaemonReload spelling: arms the gate, watching the reload's `DependsOn` ids unless ids are named; prefer `OnChange(res…)` in recipes |
 | `WithWatch(ids…)` | Legacy DaemonReload watch ids for `IfChanged` (does not arm; a later `WithWatch` replaces earlier ids, `WithWatch()` clears them); recorded after the `OnChange`/`WatchChanges` ids. `IfChanged, WithWatch(ids…)` records the same op as `WatchChanges(ids…)` |
@@ -219,9 +221,10 @@ registered value untyped; its only real consumer,
 | `WithCronUser` | Crontab owner (default `root`) |
 | `WithMinute` / `WithHour` / `WithMonthday` / `WithMonth` / `WithWeekday` | Schedule |
 | `WithCronEnv` | `KEY=VAL` line above the job |
-| `WithLegacyCommand` | Remove one exact unmanaged command from a valid cron entry before creating the managed job |
+| `WithLegacyCommand` | Remove one exact unmanaged command from a valid cron entry before creating the managed job, or with `NoCron` along with it |
 
 ## Command
 
 See [command.md](command.md): `Creates`, `Unless`, `OnlyIf`, `WithName`,
-`WithDir`, `WithEnv`, plus `ExpectExit` / `ExpectStdout` / `ExpectStdoutFields` on guards.
+`WithDir`, `WithEnv`, plus `ExpectExit` / `ExpectStdout` / `ExpectStdoutFields` /
+`ExpectStdoutLine` / `ExpectNoStdout` on guards. `Require` takes the guard options directly.

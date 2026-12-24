@@ -15,6 +15,7 @@ func main() {
 	Task("account", "A service account for Gonfy", account, Privileged())
 	Task("extras", "More system options, for a plan preview", extras, Privileged(), WhenLinux())
 	Task("daemon", "An OpenBSD daemon account in its own login class", daemon, Privileged(), WhenOpenBSD())
+	Task("bsd-files", "Gonfy's entries in FreeBSD's shared files", bsdFiles, Privileged(), WhenFreeBSD())
 	Task("boot-policy", "Boot enablement while Gonfy owns runtime state", bootPolicy, Privileged())
 	Task("shell-command", "Gonfy chooses fish through a guarded command", shellCommand, Privileged(), WhenLinux())
 	Task("shell-account", "Gonfy chooses fish through his account", shellAccount, Privileged(), WhenLinux())
@@ -57,8 +58,7 @@ func extras() {
 
 	// Your own unit file, one daemon-reload after it changes, then the
 	// service that uses it, restarted only when the unit changed.
-	unit := File("/etc/systemd/system/gonfy-web.service", WithContent(webUnit), RootOwned)
-	SystemdUnits(FanIn(unit), ActivateService("gonfy-web", WithRestart))
+	SystemdUnits(UnitContent("gonfy-web.service", webUnit), ActivateService("gonfy-web", WithRestart))
 
 	// Enabled for the next boot, but not started now.
 	Timer("fstrim", WithEnableOnly)
@@ -90,6 +90,14 @@ func daemon() {
 	class := LoginClass("gonfyd", "", WithContent("gonfyd:\\\n\t:openfiles=4096:\\\n\t:tc=daemon:\n"))
 	// The account is created in that class (BSD only).
 	User("_gonfyd", WithLoginClass("gonfyd"), WithShell("/sbin/nologin"), DependsOn(class))
+}
+
+func bsdFiles() {
+	// Each owns the entries it names, and nothing else in the file.
+	rc := RcConf(List("gonfy_enable", "YES", "gonfy_dir", "/srv/gonfy"))
+	LoaderConf(List("autoboot_delay", "3"))
+	Newsyslog(List("/var/log/gonfy.log gonfy:gonfy 640 7 1024 * CZ"))
+	Service("gonfy", WithRestart, OnChange(rc))
 }
 
 func bootPolicy() {

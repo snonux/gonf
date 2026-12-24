@@ -115,14 +115,19 @@ embedded rather than redeclared:
 - `embed.DependsOn` — dependency IDs (`IDs` field) plus the `AddDependency` method.
 - `embed.Absence` — the `Absent` field plus the `SetAbsent` method (implements
   `opt.Absentable`).
+- `embed.Existing` — the `IfExists` field plus the `SetIfExists` method
+  (implements `opt.Existable`, the `IfExists` option), embedded by File and
+  Dir. A new kind with a path embeds it, notes `StatusSkipped` for a missing
+  path before anything else, and gets the option back through
+  `plan.PathOptions`.
 - `embed.Sensitivity` — the `Sensitive` field plus the `SetSensitive` method
   (implements `opt.Sensitivable`, the `WithSensitive` option), embedded only
-  by the payload-carrying kinds (File, Dir, ConfigSet, Command, Package, Cron,
-  SystemdTimer; a ConfigSet member implements `SetSensitive` itself and marks
-  its set). The resource copies it to `PlanDraft.Sensitive`, which
-  `api`'s `draftToOp` ORs into `plan.Op.Sensitive`; its plan handler passes
-  `WithSensitive` back for a sensitive op, and its apply reads the field to
-  withhold secret-bearing details. The option family is
+  by the payload-carrying kinds (File, Dir, ConfigSet, Command, Require,
+  Package, Cron, SystemdTimer; a ConfigSet member implements `SetSensitive`
+  itself and marks its set). The resource copies it to `PlanDraft.Sensitive`,
+  which `api`'s `draftToOp` ORs into `plan.Op.Sensitive`; its plan handler
+  passes `WithSensitive` back for a sensitive op, and its apply reads the
+  field to withhold secret-bearing details. The option family is
   `opt.SensitiveOption`; a new payload kind adds its marker there.
 - `embed.Misuse` — collects option misuse (`ReportMisuse`, implements
   `opt.MisuseReporter`; `MisuseErr`). Every concrete resource type embeds it
@@ -162,6 +167,28 @@ embedded rather than redeclared:
 
 When adding a field or capability shared by every resource type, prefer a new
 embed type here instead of duplicating the field and its setter in each resource.
+
+## Mutating the destination
+What an apply changes has to be known to more than the summary: change gates
+survive a failed apply (`docs/design/change-gates.md`), and new files get their
+SELinux label. Both only work when every kind takes part:
+- `resource.Changing(id)` runs before the first mutating call, with the ID the
+  resource notes later. `resource.Mutate` and `resource.Converge` do it for
+  their callers; only a kind that mutates by hand calls it. Add a case to
+  `TestChangesAreAnnouncedFirst` (`resource/announce_fitness_test.go`) for
+  every new way to change a path.
+- A resource that puts back what it changed calls `resource.Undone(id)`, so
+  that nobody restarts for it (`WithLiveValidation`).
+- A composite kind that holds back one of its own steps until one of its parts
+  changed implements `plan.PartWatcher` on its handler (`systemd_timer`).
+- Whatever creates a file, directory or symlink calls `selinux.Created(path)`
+  or uses `selinux.MkdirAll`. Never run `restorecon` from a kind.
+- In `resource/file` every write of content goes through
+  `ensureValidatedFile`: syntax check, parent directories, candidate
+  validation, then the write. Do not call `ensureFile` beside it.
+- A command a recipe decides by (a guard, a requirement) runs through
+  `internal/probe`, so that the `Expect*` options and a missing program mean
+  the same everywhere.
 
 ## Registration-time contract
 Library code never ends the process: there is no `logger.Fatal`, and no
@@ -377,6 +404,11 @@ kinds that funnel through `resource/systemd`'s shared systemctl client —
 `cron` and `package` (task fg2). `internal/runners.Set` has one field per
 kind (one shared field for the systemd-4 slice; see that type's own doc
 comment); a new kind with such a touch point adds its own field there.
+`require` shares `Command.Probe` with the guards. Two fields belong to the
+engine, not to a kind: `Pending` (where change gates remember what they owe)
+and `Labels` (what restores SELinux labels). Without them a test binary
+remembers and labels nothing, so no test can touch the state directory of the
+account it runs as; `plan/owed_test.go` and `plan/labels_test.go` inject them.
 
 `cron` (`*runners.CronRunners`: `Read`, `Write`) folds its lock strategy
 into the same injection instead of keeping a global lock seam: a non-nil

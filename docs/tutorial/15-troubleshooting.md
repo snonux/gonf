@@ -143,6 +143,11 @@ stderr:
 [exit status 1]
 ```
 
+Fix the cause and run the same tasks again. What was applied is `ok` now,
+and restarts or commands that were waiting for a change of this run are not
+lost: gonf says `still to be done, by the next apply that gets there` and
+catches up on them ([chapter 6](06-commands.md#when-the-command-fails)).
+
 ## Interrupting a run
 
 > 🦫 **Gonfy says:** Tap me once and I finish the stick in my paws and stop. Tap me twice and I drop everything.
@@ -222,9 +227,10 @@ exit 0
 
 A few things that often surprise:
 
-- A `File` without `WithMode` is `0640`, even when the file was `0644`.
-- `${HOME}` (from `DestHome`) expands in paths, not in command arguments or
-  file content.
+- A `File` without `WithMode` is `0640`, even when the file was `0644`. Only
+  a line edit keeps the mode the file has.
+- `${HOME}` (from `DestHome`) expands in paths and at the start of a command
+  argument, not in file content.
 - An `if` in a task body runs on the controller; use a guard (chapter 9).
 - `Home` is the controller's home; for targets use `DestHome`.
 

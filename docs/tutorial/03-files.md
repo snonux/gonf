@@ -336,6 +336,99 @@ Your own helpers can take pairs the same way: `EachKV(list, fn)` calls
 
 Reference: [Body-level guards and helpers](../reference.md#body-level-guards-and-helpers).
 
+## Installing a script
+
+> 🦫 **Gonfy says:** I knock on every stick before I carry it home. A hollow one stays on the riverbank.
+
+An executable needs the same things every time: mode `0755`, a directory to
+live in, and no typo in it. `Script(path, src)` takes care of all three. It
+has a recipe of its own, with a second task for a file that may not exist:
+
+```go
+// Command gonf installs scripts, and looks after files that may not be there
+// (tutorial chapter 3).
+package main
+
+import (
+	"os"
+
+	//lint:ignore ST1001 recipes use the unqualified gonf DSL.
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
+)
+
+func scripts() {
+	src := "assets/bin/disk"
+	if other := os.Getenv("DISK_SCRIPT"); other != "" {
+		src = other
+	}
+	// Mode 0755, the missing directories above it created, and the syntax
+	// checked by the shell named in its first line.
+	Script(DestHome("gonf-tutorial/scripts/disk"), src)
+}
+
+func diary() {
+	// Nobody else reads Gonfy's diary. A lodge without one does not get one.
+	EnsureFile(DestHome("gonf-tutorial/diary.txt"), WithMode(0o600), IfExists)
+}
+
+func main() {
+	Task("scripts", "Install Gonfy's disk script", scripts)
+	Task("diary", "Keep Gonfy's diary private, where there is one", diary)
+	cli.Main()
+}
+```
+
+Build it from `docs/tutorial/examples` with `go build -o gonf ./ch03-scripts`
+and install the script. Then try a broken one:
+
+```text
+$ ./gonf scripts
+2026/12/24 20:56:49 created directory /home/paul/gonf-tutorial
+2026/12/24 20:56:49 created directory /home/paul/gonf-tutorial/scripts
+2026/12/24 20:56:49 updated /home/paul/gonf-tutorial/scripts/disk
+summary: 0 ok, 1 changed, 0 skipped, 0 would-change
+$ ls -l ~/gonf-tutorial/scripts
+total 4
+-rwxr-xr-x 1 paul paul 18 Dec 24 20:56 disk
+$ printf '#!/bin/sh\nif df -h /\n' > /tmp/disk; DISK_SCRIPT=/tmp/disk ./gonf -n scripts
+summary: 0 ok, 0 changed, 0 skipped, 0 would-change
+error: chunk 0: plan: apply line 2: file /home/paul/gonf-tutorial/scripts/disk: syntax check by /bin/sh failed: exit status 2: validator output: /bin/sh: line 3: syntax error: unexpected end of file from `if' command on line 2
+[exit status 1]
+```
+
+`Script` is `File` with `WithSource`, `WithMode(0o755)` and two options that
+work on every `File`:
+
+- `WithParents` creates the missing directories above the file, with mode
+  `0755`. Declare a `Dir` when a directory needs other permissions.
+- `WithSyntaxCheck` has the interpreter named in the first line parse the
+  script, without running it. One that does not parse is not installed, and
+  the old one stays. The check also runs in a dry run, as above.
+
+For a script that is not a file in your repository, combine them yourself:
+`File(path, WithContent(s), WithMode(0o755), WithParents, WithSyntaxCheck)`.
+
+The `diary` task uses `IfExists`. It manages the file only when it is
+already there, which the destination finds out:
+
+```text
+$ ./gonf diary
+summary: 0 ok, 0 changed, 1 skipped, 0 would-change
+$ echo "Dear diary, the river rose." > ~/gonf-tutorial/diary.txt
+$ ./gonf diary
+2026/12/24 20:56:49 updated attributes of /home/paul/gonf-tutorial/diary.txt
+summary: 0 ok, 1 changed, 0 skipped, 0 would-change
+$ stat -c '%a %n' ~/gonf-tutorial/diary.txt
+600 /home/paul/gonf-tutorial/diary.txt
+```
+
+`IfExists` works on `File`, `EnsureFile` and `Dir`. When several resources
+depend on one path, use `WhenPathExists` ([chapter 9](09-guards.md)).
+
+Reference: [File](../reference.md#file),
+[Shared options](../reference.md#shared-options).
+
 ## The resources in this chapter
 
 | Call | What it converges |
@@ -350,14 +443,17 @@ Reference: [Body-level guards and helpers](../reference.md#body-level-guards-and
 | `Link(path, WithHardlink(target))` | a hard link to `target` |
 | `LinkIfExists(path, target)` | a symlink while the target exists; when it does not, any link at `path` is removed |
 | `EnsureDir`, `EnsureFile` | created when missing, never overwritten |
+| `Script(path, src)` | an executable with mode `0755`, its directories created and its syntax checked first |
+| `WithParents`, `WithSyntaxCheck` on a `File` | the same two extras for any other file |
+| `IfExists` on a `File`, `EnsureFile` or `Dir` | managed only when the path is already there |
 | `NoFile`, `NoDir`, `NoLink` | the path is gone |
 | `Files`, `Dirs`, `Links`, `InstallFile`, `SymlinkMap`, `GitGlobal` | the shorthand helpers of the `toolbox` and `git` tasks |
 | `WithMode`, `WithOwner`, `WithGroup`, `Perm(mode, owner)` | permissions (default file mode `0640`, directory `0750`); `WithOwner("paul:staff")` sets the owner and the group |
 | `RootOwned`, `RootExec`, `RootPrivate` | owned by root with mode `0644`, `0755` or `0600` (directories `0755`, `0755`, `0700`); changing an owner needs root (chapter 10) |
 | `WithName(n)` on a `File` | the ID becomes `File[n]`, so two declarations can edit one file (chapter 4) |
 
-Two defaults worth knowing: a `File` without `WithMode` still gets `0640`,
-and a `List(...)` path declares several files with the same options at once
+Two defaults worth knowing: a `File` without `WithMode` still gets `0640`
+(unless it only edits lines, chapter 4), and a `List(...)` path declares several files with the same options at once
 (`File(List("/a", "/b"), ...)`). For source paths, `Expand("~/x")` turns a
 leading `~` into the controller's home, like `Home("x")`.
 

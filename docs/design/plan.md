@@ -574,7 +574,10 @@ class of bug that motivated task j5.
    `resource/pkg/planwire.go` for the shape), registered via
    `plan.RegisterHandler` from an `init()`. `Apply` validates required fields
    (e.g. `name`, `path`, `schedule`) before any mutation, then delegates to
-   the resource `Ensure`; `plan.PathOptions`/`plan.GuardOptions`/
+   the resource `Ensure`, which calls `resource.Changing(id)` before its first
+   mutating call unless it goes through `resource.Mutate` or `Converge` (see
+   [change-gates.md](change-gates.md#what-a-resource-kind-has-to-do));
+   `plan.PathOptions`/`plan.GuardOptions`/
    `plan.ParseMode` are shared wire-decoding helpers worth reusing instead of
    re-deriving `opt.Option`s from `Op` fields by hand. `ToOp` copies every
    slice, map and pointer it takes from the draft (`slices.Clone`,
@@ -2293,3 +2296,31 @@ only when an `unless` or `only_if` guard carries the flag: an older
 destination would ignore it and compare exactly, which re-runs an `Unless`
 command on every apply and silently skips an `OnlyIf` one. Schemas 1–31
 remain supported.
+
+## Native patterns (schema 33)
+
+Plan schema **version 33** (v0.28.0) covers the features that recipes had built
+from shell scripts before. They share one version, `VersionNativePatterns`,
+because they were released together. As always it is declared on demand:
+`requiresNativePatterns` (`plan/native_patterns.go`) decides per op, and a plan
+that uses none of them keeps its earlier version. What an older destination
+would do with each of them:
+
+| On the wire | Written by | An older destination would |
+|-------------|------------|----------------------------|
+| `require` op with `message` and `check` | `Require` | refuse the unknown kind |
+| `if_exists` on file and directory ops | `IfExists` | create the path |
+| `parents` on file ops | `WithParents`, `Script`, `UnitFile` | fail on the missing directory |
+| `live_validation`, `syntax_check` | `WithLiveValidation`, `WithSyntaxCheck` | install the file unchecked |
+| `columns` in `keyed_lines` | `WithKeyedRow`, `Newsyslog` | match the first column as a prefix |
+| a validator together with line edits | `WithValidation` | refuse the op |
+| line edits without `mode`, `owner` or `group` | any line edit | reset the file to `0640` or the applying account |
+| `stdout_line`, `stdout_empty` on a guard | `ExpectStdoutLine`, `ExpectNoStdout` | ignore the expectation |
+| a program or argument starting with `${HOME}` | `DestHome` in an argument | pass it on literally |
+| `legacy_command` on an absent cron op | `NoCron` with `WithLegacyCommand` | leave the unmanaged entry |
+
+Three more changes of this release need no wire field, because the destination
+decides them alone: [what a change still owes](change-gates.md),
+[SELinux labels](file-dir-link.md#selinux-labels), and a
+[missing guard program](command.md#guards) that is an answer instead of an
+error.

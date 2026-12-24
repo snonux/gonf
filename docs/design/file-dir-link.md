@@ -28,12 +28,17 @@ NoLink("/tmp/stale-link")
 |--------|------------|---------|
 | `WithContent` | File | Inline body (templates: env + `.Param` via source `.tmpl`) |
 | `WithTemplateData` | File | JSON-compatible map, slice, or struct made available to destination-side templates; also enables rendering |
-| `WithValidation` | File | Validate one rendered candidate before publishing it; see below |
+| `WithValidation` | File | Validate one candidate before publishing it; see below |
+| `WithLiveValidation` | File | Validate the real configuration with the file in place, and undo the change when it is refused; see below |
+| `WithSyntaxCheck` | File | Have the interpreter named in the `#!` line parse the script before it is published; see below |
+| `WithParents` | File | Create missing directories above the file |
+| `IfExists` | File / Dir | Manage the path only when it is already there |
 | `WithSource` | File / Dir | Copy from path or template |
 | `WithSourceGlob` | Dir | Install glob matches into the directory by basename |
 | `WithExclude` | Dir | Filter source paths before copying/packaging and preserve matching destination paths during prune |
 | `WithLines` / `WithoutLines` | File | Ensure / remove lines in declaration order (duplicates are ignored); singular `WithLine` / `WithoutLine` remain compatibility wrappers |
 | `WithKeyedLine(key, line)` | File | Own the one line starting with the literal prefix `key` in a shared file; see below |
+| `WithKeyedRow(row)` | File | Own the row with the same first column in a file that is a table; see below |
 | `WithBlock(name, lines...)` | File | Own the marked region between `# BEGIN GONF <name>` and `# END GONF <name>` of a shared file; see below |
 | `WithName` | File / Command | Explicit resource identity. A named File keeps managing its supplied path but is registered and reported as `File[name]`, allowing separate line edits to one file and precise `DependsOn` / `OnChange` wiring. Without it, file IDs remain `File[path]` and duplicate registrations still fail. |
 | `WithOwner` / `WithGroup` / `WithMode` | File / Dir | Ownership and mode. Recorded in plan ops (`owner`/`group`, schema v4) and enforced on apply; owner is a user name, group is a numeric gid or group name (resolved via `os/user`). Only explicitly set ownership is recorded — the build-time default (current user) is not pushed to remote hosts, and absent files carry no ownership. `WithMode` accepts setuid/setgid/sticky: either raw octal (e.g. `0o4755`) or Go flag form (`0o755\|os.ModeSetuid`); both normalize to the flag form, lower to a four-digit plan wire mode (`"04755"`), and land on disk (apply chowns before it chmods so unprivileged chown cannot clear the special bits; a changed file's temporary file already gets the configured owner, group and mode before the rename, so a set-id file never appears owned by the writer). Bits above `0o7777` are rejected. Modes without owner-read (e.g. `0o000`) are applied on non-root runs too: the attribute step falls back to path-based `chmod`/`chown` when the descriptor-based open is denied (never through a symlink at the target). |
@@ -127,16 +132,14 @@ refused at declaration time; write the key without its indentation (e.g.
 owned line is written back unindented regardless, per "What counts as a
 match" above.
 
-This safety is about the *lines only*: like every other `File`, a keyed edit
-does **not** preserve a shared file's existing mode or ownership. `build()`
-defaults an unset mode to `0640` and applies that default unconditionally —
-mode is not gated by whether `WithMode` was called (see the
-`WithOwner`/`WithGroup`/`WithMode` row above for the ownership default's own,
-narrower rule) — so a root-owned `/root/.profile` at `0644` silently becomes
-`0640` under a bare `WithKeyedLine`, the same trap `WithLine` and
-`WithContent` already have. Pass `WithMode`/`WithOwner`/`WithGroup` explicitly
-(as in the example above) whenever the file's existing mode or ownership must
-survive.
+**Mode and ownership survive, too.** A recipe that edits lines owns those
+lines, not the file. So a mode, owner or group that it does not name is
+recorded as empty, and the destination keeps what the file has. Only a file
+that does not exist yet gets the defaults (`0640`, the applying account). Up to
+v0.27.0 the defaults applied to every edit, and a bare `WithKeyedLine` turned a
+`0644` `/root/.profile` into `0640`. An older destination would still do that,
+so a line edit that leaves one of the three unnamed requires schema 33. A
+`File` that owns the whole content still sets `0640` when no mode is named.
 
 **Pick `key` as narrow as the setting itself** (e.g. `"export PKG_PATH="`,
 not `"export "`): declaration-time checks (below) validate that `key` and
@@ -160,7 +163,7 @@ Rules, checked when the resource is declared (misuse fails fast):
 - no `WithLine`/`WithoutLine` line may start with a key: the keyed edit
   already owns it;
 - like the other line edits it cannot combine with `WithContent`,
-  `WithSource`, `WithValidation`, `EnsureFile` or `SecretFile`.
+  `WithSource`, `EnsureFile` or `SecretFile`.
 
 Edits apply in a fixed order: `WithoutLine(s)`, then `WithKeyedLine`, then
 `WithLine(s)`. Two separate File declarations of one path that key the same
@@ -170,10 +173,22 @@ Only a plan containing a keyed edit declares v23, so older destinations
 refuse it at the header gate instead of silently ignoring the edit, while
 plans without one keep their earlier header.
 
+### Keyed rows in tables
+
+`WithKeyedRow(row)` is the keyed line for files like `/etc/newsyslog.conf` and
+`/etc/crypttab`: one row per object, whitespace between the columns. The key is
+the whole first column, so `/var/log/auth` does not own the row of
+`/var/log/authlog`, which a prefix would. Rows compare column by column. An
+existing row that only is aligned differently stays as it is, because the
+alignment belongs to the file and rewriting it would report a change that is
+none. On the wire a row is a `keyed_lines` entry with `columns` set, and
+requires schema 33: an older destination would take the first column for a
+prefix.
+
 ### Single-file candidate validation
 
-`WithValidation` makes an absolute `File` with explicit `WithContent` or
-`WithSource` render once, write a fresh `0600` candidate next to the live
+`WithValidation` makes an absolute `File` with new content (`WithContent`,
+`WithSource` or line edits) render once, write a fresh `0600` candidate next to the live
 target, run a validator using argv, and only then publish through the normal
 atomic single-file rename. Put
 `CandidatePath` exactly once in the argument list; it is supplied by Gonf, so
@@ -260,13 +275,65 @@ every ancestor must also be readable by the applying user (a non-root apply
 below another user's `0711` directory fails there with `permission denied`;
 root is not affected).
 It cannot safely validate a configuration whose includes, chroot, or companion
-files must move together. Use a future multi-file configuration resource for
-those cases.
+files must move together. Use a [ConfigSet](config-set.md) for those cases.
+With line edits the candidate is the edited file, and such a plan requires
+schema 33.
 Concurrent validations use separate candidates, but concurrent publishes to
 the same target are not serialized: each is atomic individually and the last
 successful rename wins. Several files are likewise not an atomic transaction;
 a failure after one publication requires a later apply or explicit recovery to
 converge the set.
+
+### Live validation
+
+A fragment such as `sshd_config.d/10-gonf.conf` cannot be checked as a
+candidate: `sshd -t` reads the main file, which includes only what is in the
+directory. `WithLiveValidation(bin, args)` therefore checks after publishing,
+and makes up for that order by undoing the change when the check fails.
+
+- The previous file is read before the change and written back with its mode
+  and owner; a symlink is linked again, a new file removed. Anything else at
+  the path (a FIFO, a directory) could not be put back and is refused.
+- The check runs on every apply, whether or not the file changed. An apply
+  killed between the two steps leaves an unchecked file, and nothing would
+  tell the next one.
+- An undone change is no change: nothing gated on it runs, now or later
+  (`resource.Undone`, [change-gates.md](change-gates.md)).
+- For a moment the refused file is live. That is the price, and the reason
+  why `WithValidation` stays the better choice wherever a candidate works.
+- A dry run cannot do it, because it does not write the file.
+
+### Scripts: syntax check and parent directories
+
+`WithSyntaxCheck` replaces `WithValidation("sh", List("-n", CandidatePath))`.
+It reads the interpreter from the `#!` line, which a recipe would otherwise
+repeat, and pipes the script to it instead of staging a candidate. So it works
+in a dry run and below directories that others may write to.
+
+Only interpreters that can parse without running anything are used
+(`resource/file/script.go`). `perl -c` is not: it runs `BEGIN` blocks. An
+unknown interpreter means no check, not a refusal, and one that is not
+installed yet means a warning, because the same plan may install it. A file
+without a `#!` line is refused, since the kernel could not run it as a script.
+
+`WithParents` creates the directories above the file with mode `0755`,
+whatever the umask. They are not resources: nothing manages them afterwards,
+and an existing one is never touched. It is for `/usr/local/sbin` on a fresh
+host, not for a directory whose permissions matter.
+
+### SELinux labels
+
+gonf replaces a file by renaming a new one over it, and a new file inherits
+the type of its directory. A rewritten `/etc/hosts` would be `etc_t` instead of
+`net_conf_t`, and a confined daemon could not read it any more. Every way to
+create something reports the path (`selinux.Created`), and the plan engine runs
+`restorecon` on those paths after each op (`plan/labels.go`). It does so before
+the next op, because that may be the restart of the daemon that reads the file.
+
+`restorecon` runs without `-F`: it corrects the type and leaves the types that
+the policy calls customizable alone, such as `container_file_t` on a volume.
+Only what gonf created is labelled. Correcting drift on unchanged files would
+hide what an administrator did on purpose with `chcon`.
 
 ### Pruning a synced directory
 

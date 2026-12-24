@@ -261,6 +261,9 @@ really are about the controller.
 | `WhenPathExists(path, func() {...})` | task body | the resources inside |
 | `When(func(Facts) bool)` | task option | whole task, controller only |
 
+For a single file or directory, the option `IfExists` is shorter than
+`WhenPathExists` ([chapter 3](03-files.md#installing-a-script)).
+
 Every task-level guard can also come from a `WhenX` companion method
 (chapter 8). The helpers `ProfileIs(...)`, `And(...)` and `Or(...)` build
 predicates for `When`, so they are controller-only too.
