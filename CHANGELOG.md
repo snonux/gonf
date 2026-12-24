@@ -3,7 +3,7 @@
 Release notes for gonf. Each release is also an annotated `v*` tag; for
 releases before v0.17.0 the tag message and the git log are the notes.
 
-## Unreleased
+## v0.28.0 (2026-12-24)
 
 This release makes patterns native that recipes had to build from shell
 scripts, checksum files and wrappers. Plans that use one of the new features

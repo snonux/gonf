@@ -490,9 +490,12 @@ if err := ApplyPlan(ops, planDir); err != nil { /* … */ }
   paths, link symlink/hardlink and link_if_exists targets, command
   dir/creates, the path_exists predicate and, since schema 26
   (`VersionHomeToken`, declared on demand by `RequiredVersion`),
-  config_set member paths, chroot and staging_dir. Argv and content never
-  expand. Unknown `${…}`, and an empty or relative home, are hard errors.
-  Controller-side sources refuse the token at declaration.
+  config_set member paths, chroot and staging_dir. Since schema 33 a program
+  or argument that starts with the token expands too
+  ([command.md](command.md#home-in-arguments)); elsewhere in an argument, and
+  in content, it stays as written. In a path, an unknown `${…}`, and an empty or
+  relative home, are hard errors. Controller-side sources refuse the token at
+  declaration.
 - Maps ops to existing resource `Ensure` helpers (`file`, `dir`, `link`,
   `cmd`, `pkg`, …) — same semantics as direct resource APIs.
 
@@ -1933,6 +1936,18 @@ Like v22–v24 it is declared on demand: only a plan with a flags-managing
 other plan keeps its older header and encodes exactly as before (a
 `service` op without `WithFlags` carries neither field). This binary keeps
 applying v1–24 plans.
+
+Plan schema **version 26** expands `${HOME}` in the `config_set` member paths,
+`chroot` and `staging_dir` (`VersionHomeToken`); every other destination path
+has expanded it since v1. An older binary would refuse the path as not absolute
+only when it reached the op, after earlier ops had mutated the host. Only a plan
+whose `config_set` carries the token declares v26.
+
+Plan schema **version 27** adds `blocks` to `file` operations
+(`WithBlock(name, lines...)`, see
+[file-dir-link.md](file-dir-link.md#managed-blocks-in-shared-files)). An older
+binary would ignore the field and report the file converged without the block.
+Only a plan with a block declares v27.
 
 ### Secret material
 
