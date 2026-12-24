@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/selinux"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/link"
 	opt "git.buetow.org/gonf/resource/options"
@@ -129,7 +130,10 @@ func createSourceDir(d *Dir, id, target string) error {
 	// admin's configured path); the FINAL component is what
 	// applyAttributesTo's O_NOFOLLOW|O_DIRECTORY open protects, so a
 	// symlink planted at target is refused (ELOOP) instead of followed.
-	if err := os.MkdirAll(target, d.mode); err != nil {
+	if !existed {
+		resource.Changing(id)
+	}
+	if err := selinux.MkdirAll(target, d.mode); err != nil {
 		return fmt.Errorf("failed to create directory %s: %w", target, err)
 	}
 	if err := d.applyAttributes(target); err != nil {
@@ -368,6 +372,7 @@ func pruneTree(d *Dir) error {
 		}
 
 		logger.Debug("pruning %s", path)
+		resource.Changing(resource.FormatID("File", path))
 		if err := os.RemoveAll(path); err != nil {
 			return fmt.Errorf("failed to prune %s: %w", path, err)
 		}
@@ -500,6 +505,7 @@ func pruneGlob(d *Dir, matches []string) error {
 			continue
 		}
 		logger.Debug("pruning %s", path)
+		resource.Changing(resource.FormatID("File", path))
 		if err := os.Remove(path); err != nil {
 			return fmt.Errorf("failed to prune %s: %w", path, err)
 		}

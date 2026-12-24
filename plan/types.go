@@ -108,7 +108,35 @@ import "encoding/json"
 // VersionGuardStdoutFields): an older destination would compare exactly, so
 // an OnlyIf guard would silently skip its command. Only plans using it
 // declare v32.
-const CurrentVersion = 32
+// Version 33 adds the native patterns of gonf v0.28.0 (VersionNativePatterns
+// lists them, native_patterns.go decides which op needs them). Only plans
+// using one of them declare v33.
+const CurrentVersion = 33
+
+// VersionNativePatterns introduced, together, what gonf v0.28.0 made
+// expressible without a shell script or a wrapper around the resource:
+//
+//   - a file op with line edits that leaves out mode, owner or group keeps
+//     the edited file's own. An older destination would reset them to 0640
+//     and the applying account.
+//   - the require kind (Require), unknown to an older destination.
+//   - stdout_line and stdout_empty on a guard (ExpectStdoutLine,
+//     ExpectNoStdout). An older destination would accept any output.
+//   - ${HOME} at the start of the binary or an argument of a command, a guard
+//     or a validator. An older destination would pass it on literally.
+//   - an absent cron op with legacy_command (NoCron with WithLegacyCommand).
+//     An older destination would refuse it halfway through the apply.
+//   - if_exists on a file or directory op (IfExists). An older destination
+//     would create the missing path.
+//   - live_validation on a file op (WithLiveValidation), and a candidate
+//     validation of line edits. An older destination would skip the one and
+//     refuse the other halfway through the apply.
+//   - columns on a keyed line (WithKeyedRow). An older destination would
+//     replace every line that merely starts with the key.
+//   - parents on a file or ensure_file op (WithParents), and syntax_check on
+//     a file op (WithSyntaxCheck). An older destination would fail on the
+//     missing directory and install the broken script.
+const VersionNativePatterns = 33
 
 // VersionGuardStdoutFields introduced field-wise command guard stdout.
 const VersionGuardStdoutFields = 32
@@ -179,6 +207,9 @@ const VersionWhenRequire = 20
 type KeyedLine struct {
 	Key  string `json:"key"`
 	Line string `json:"line"`
+	// Columns (schema v33, WithKeyedRow) makes Line a row of a table and Key
+	// its first column.
+	Columns bool `json:"columns,omitempty"`
 }
 
 // Block is one file-op managed block on the wire (WithBlock): Lines are the
@@ -223,6 +254,7 @@ var supportedVersions = map[int]struct{}{
 	29:             {},
 	30:             {},
 	31:             {},
+	32:             {},
 	CurrentVersion: {},
 }
 
@@ -266,6 +298,9 @@ const (
 	// KindNoop is a named op that changes nothing and always reports ok
 	// (api.Noop), e.g. to verify the push pipeline to a host.
 	KindNoop Kind = "noop"
+	// KindRequire checks a condition the host must meet (api.Require) and
+	// stops the apply, or its dry run, when it does not.
+	KindRequire Kind = "require"
 )
 
 // allKinds lists every Kind constant in stable declaration order.
@@ -291,6 +326,7 @@ var allKinds = []Kind{
 	KindConfigSet,
 	KindConfigSetMember,
 	KindNoop,
+	KindRequire,
 }
 
 // AllKinds returns a copy of every Kind constant in stable declaration order.
@@ -348,7 +384,8 @@ type Predicate struct {
 	PathExists string `json:"path_exists,omitempty"`
 }
 
-// Guard is a command probe used by unless / only_if on KindCommand lines.
+// Guard is a command probe: unless and only_if of a KindCommand line, check
+// of a KindRequire line.
 type Guard struct {
 	Bin          string   `json:"bin"`
 	Args         []string `json:"args,omitempty"`
@@ -356,6 +393,11 @@ type Guard struct {
 	// StdoutFields compares ExpectStdout field-wise (ExpectStdoutFields,
 	// schema 32) instead of trimmed and exact.
 	StdoutFields bool `json:"stdout_fields,omitempty"`
+	// StdoutLine looks for ExpectStdout among the lines of stdout
+	// (ExpectStdoutLine, schema 33).
+	StdoutLine bool `json:"stdout_line,omitempty"`
+	// StdoutEmpty wants no output (ExpectNoStdout, schema 33).
+	StdoutEmpty bool `json:"stdout_empty,omitempty"`
 	// ExpectExit is the exit code that makes the probe succeed. Nil means 0.
 	ExpectExit *int `json:"expect_exit,omitempty"`
 }
@@ -502,6 +544,13 @@ type Op struct {
 	Prune bool `json:"prune,omitempty"`
 	// Absent marks NoFile / NoDir / NoLink / NoPackage style removal.
 	Absent bool `json:"absent,omitempty"`
+	// IfExists (schema v33, the IfExists option) skips a KindFile,
+	// KindEnsureFile, KindDir or KindSyncDir op when the destination has
+	// nothing at Path.
+	IfExists bool `json:"if_exists,omitempty"`
+	// Parents (schema v33, WithParents) creates the missing directories above
+	// the Path of a KindFile or KindEnsureFile op.
+	Parents bool `json:"parents,omitempty"`
 	// Latest (KindPackage-exclusive, schema v10) moved onto PackagePayload
 	// (task 5e2, "Layer 2" of the PlanDraft/Op god-struct split — see
 	// docs/design/plan.md, "The PlanDraft/Op split"). Field doc (unchanged):

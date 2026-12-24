@@ -2,8 +2,9 @@ package file
 
 // Mode and ownership: resolving the configured owner and group to ids,
 // applying them to the managed regular file through an O_NOFOLLOW descriptor
-// (with a guarded path-based fallback), and detecting explicitly requested
-// metadata drift for EnsureFile.
+// (with a guarded path-based fallback), keeping those of a file whose lines
+// are edited, and detecting explicitly requested metadata drift for
+// EnsureFile.
 
 import (
 	"errors"
@@ -210,30 +211,107 @@ func resolveGroupID(group string) (int, error) {
 	return gidInt, nil
 }
 
-// explicitMetadataChanged reports whether an explicitly configured mode,
-// owner, or group differs from the existing regular file. Defaults selected
-// by build() deliberately do not count: EnsureFile preserves pre-existing
-// metadata unless the recipe requested a value.
-func (f *File) explicitMetadataChanged(info fs.FileInfo) (bool, error) {
-	if f.modeSet {
-		const modeBits = os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky
-		if info.Mode()&modeBits != f.mode&modeBits {
-			return true, nil
-		}
-	}
-	if !f.userSet && !f.groupSet {
-		return false, nil
-	}
+// settableMode are the mode bits chmod(2) sets, in Go's FileMode form.
+const settableMode = os.ModePerm | os.ModeSetuid | os.ModeSetgid | os.ModeSticky
 
+// explicitAttributes returns a copy of f that applies only the attributes the
+// recipe named to the existing file info describes: its mode stands in for
+// an unset one, and an unset owner or group is left as it is.
+func (f *File) explicitAttributes(info fs.FileInfo) *File {
 	attrs := *f
 	attrs.ids = nil // resolved for f's user and group, not the narrowed ones
+	if !attrs.modeSet {
+		attrs.mode = info.Mode() & settableMode
+	}
 	if !attrs.userSet {
 		attrs.user = ""
 	}
 	if !attrs.groupSet {
 		attrs.group = ""
 	}
-	uid, gid, err := attrs.ownerIDs()
+	return &attrs
+}
+
+// repairAttributes re-applies f's attributes to the file at path, whose
+// content is already the wanted one. A line edit owns lines of a file that
+// belongs to somebody else, so it touches only the attributes the recipe
+// named and, when there are none, not even the file's ctime; every other
+// File also enforces build's defaults.
+func (f *File) repairAttributes(path string, info fs.FileInfo) error {
+	if !f.lineEdit() || f.resetsAttributes {
+		return f.applyAttributesTo(path)
+	}
+	if !f.modeSet && !f.userSet && !f.groupSet {
+		return nil
+	}
+	return f.explicitAttributes(info).applyAttributesTo(path)
+}
+
+// keepAttributes gives every attribute the recipe did not name the value the
+// edited file has. The edit replaces the file with a new one, which would
+// otherwise get build's defaults: a bare WithLine on a root-owned 0644
+// /etc/rc.conf used to leave it 0640 and owned by the applying account.
+func (f *File) keepAttributes(current fs.FileInfo) error {
+	owner, ok := atomicfile.OwnerOf(current)
+	if !ok {
+		return fmt.Errorf("file %s: failed to inspect its ownership", f.path)
+	}
+	explicit := f.explicitAttributes(current)
+	uid, gid, err := explicit.ownerIDs()
+	if err != nil {
+		return err
+	}
+	if uid == -1 {
+		uid = owner.UID
+		f.user = strconv.Itoa(uid) // only named in messages: ids holds it
+	}
+	if gid == -1 {
+		gid = owner.GID
+		f.group = strconv.Itoa(gid)
+	}
+	f.mode = explicit.mode
+	f.ids = &atomicfile.Owner{UID: uid, GID: gid}
+	return nil
+}
+
+// resetAttributes makes a line edit give the file build's default for every
+// attribute it does not name. That is what plans from before
+// plan.VersionNativePatterns mean.
+func resetAttributes(target any) {
+	if f, ok := target.(*File); ok {
+		f.resetsAttributes = true
+	}
+}
+
+// keptOwnerHint explains a line edit that failed because the applying
+// account may not give the new file the edited file's owner or group. That
+// is an error, not a fallback to the account's own: a silently changed owner
+// is what keepAttributes exists to prevent.
+func (f *File) keptOwnerHint(current fs.FileInfo, err error) error {
+	if f.userSet && f.groupSet || !errors.Is(err, fs.ErrPermission) {
+		return err
+	}
+	owner, ok := atomicfile.OwnerOf(current)
+	if !ok || owner.UID == os.Geteuid() && owner.GID == os.Getegid() {
+		return err
+	}
+	return fmt.Errorf("%w (a line edit keeps the file's owner %d:%d; run the task privileged, or name another with WithOwner and WithGroup)",
+		err, owner.UID, owner.GID)
+}
+
+// explicitMetadataChanged reports whether an explicitly configured mode,
+// owner, or group differs from the existing regular file. Defaults selected
+// by build() deliberately do not count: EnsureFile preserves pre-existing
+// metadata unless the recipe requested a value.
+func (f *File) explicitMetadataChanged(info fs.FileInfo) (bool, error) {
+	if f.modeSet && info.Mode()&settableMode != f.mode&settableMode {
+		return true, nil
+	}
+	if !f.userSet && !f.groupSet {
+		return false, nil
+	}
+
+	uid, gid, err := f.explicitAttributes(info).ownerIDs()
 	if err != nil {
 		return false, err
 	}

@@ -166,6 +166,20 @@ type wireOp struct {
 	// field docs. Appended last, like every field added after the split.
 	Flags    string `json:"flags,omitempty"`
 	HasFlags bool   `json:"has_flags,omitempty"`
+
+	// Require-exclusive (plan.RequirePayload, schema v33).
+	Message string `json:"message,omitempty"`
+	Check   *Guard `json:"check,omitempty"`
+
+	// IfExists is core (schema v33): the file and directory kinds share it.
+	IfExists bool `json:"if_exists,omitempty"`
+
+	// File-exclusive (plan.FilePayload, schema v33).
+	LiveValidation *Argv `json:"live_validation,omitempty"`
+	SyntaxCheck    bool  `json:"syntax_check,omitempty"`
+
+	// Parents is core (schema v33): the file and ensure_file kinds share it.
+	Parents bool `json:"parents,omitempty"`
 }
 
 // normalizeWire trims every wireOp slice from empty-but-non-nil to nil, so
@@ -249,6 +263,14 @@ func normalizeWire(w *wireOp) {
 		g := *w.OnlyIf
 		normalizeGuard(&g)
 		w.OnlyIf = &g
+	}
+	if w.Check != nil {
+		g := *w.Check
+		normalizeGuard(&g)
+		w.Check = &g
+	}
+	if w.LiveValidation != nil && len(w.LiveValidation.Args) == 0 {
+		w.LiveValidation = &Argv{Bin: w.LiveValidation.Bin}
 	}
 }
 

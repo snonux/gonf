@@ -204,7 +204,7 @@ func TestApplyResolvesSealedRefsToPrivateDir(t *testing.T) {
 	t.Cleanup(func() { delete(handlers, kind) })
 	ctx := sealeddir.With(context.Background(), "/private", []string{"blobs/sec.txt"})
 	for _, ref := range []string{"blobs/sec.txt", "blobs/pub.txt", ""} {
-		if err := applyActiveWithFacts(ctx, Op{Op: kind, Blob: ref}, "/sticky", Facts{}); err != nil {
+		if err := applyActive(ctx, Op{Op: kind, Blob: ref}, ApplyContext{PlanDir: "/sticky"}); err != nil {
 			t.Fatal(err)
 		}
 	}

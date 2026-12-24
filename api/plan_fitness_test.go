@@ -16,6 +16,7 @@ import (
 	"git.buetow.org/gonf/resource/link"
 	"git.buetow.org/gonf/resource/options"
 	"git.buetow.org/gonf/resource/pkg"
+	"git.buetow.org/gonf/resource/require"
 	"git.buetow.org/gonf/resource/service"
 	"git.buetow.org/gonf/resource/systemdtimer"
 	"git.buetow.org/gonf/resource/user"
@@ -146,6 +147,12 @@ func kindFitnessTable() map[plan.Kind]kindFixture {
 			ID:   "Noop[fit-ping]",
 			Name: "fit-ping",
 			Deps: []string{"Package[fit-base]"},
+		}},
+		plan.KindRequire: {draft: &resource.PlanDraft{
+			Kind:    "require",
+			ID:      "Require[fit]",
+			Name:    "fit",
+			Payload: require.Payload{Message: "fit", Check: &resource.PlanGuardDraft{Bin: "true"}},
 		}},
 		plan.KindSystemdTimer: {draft: &resource.PlanDraft{
 			Kind:    "systemd_timer",
@@ -318,6 +325,7 @@ func sourcePayloadFitnessTable() []sourcePayloadFitness {
 		{payload: user.Payload{}},
 		{payload: configset.SetPayload{}},
 		{payload: configset.MemberPayload{}},
+		{payload: require.Payload{}},
 	}
 }
 

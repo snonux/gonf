@@ -16,6 +16,10 @@ type ApplyContext struct {
 	PlanDir string
 	// Facts are detected on the destination and exposed to template handlers.
 	Facts Facts
+	// Version is the schema version in the header of the plan being applied. A
+	// handler asks Predates when an older plan means something else by the
+	// same op. It is 0 where no plan is applied, which counts as current.
+	Version int
 	// Runners overrides the backend runners a migrated kind's Handler.Apply
 	// uses in place of the real ones (internal/exec), for this apply only.
 	// It is nil in a real apply (every handler then falls back to its real
@@ -25,6 +29,12 @@ type ApplyContext struct {
 	// type lives under internal/, so an external recipe module can read
 	// this field but can never populate one with anything but nil.
 	Runners *runners.Set
+}
+
+// Predates reports whether the plan being applied was recorded before schema
+// version, when op fields may have had another meaning.
+func (c ApplyContext) Predates(version int) bool {
+	return c.Version != 0 && c.Version < version
 }
 
 // Handler is a resource kind's ownership of its plan wire form: converting a
@@ -37,7 +47,7 @@ type ApplyContext struct {
 // resource-KIND imports: applyActive only ever calls through this interface,
 // never a concrete resource kind. The packages are layered, not cyclic:
 // plan imports only the kind-neutral core, resource (PlanDraft, the apply
-// report) and resource/options (the option constructors OwnerGroupOptions
+// report) and resource/options (the option constructors PathOptions
 // and GuardOptions build), while every resource/<kind> backend imports plan
 // to register its Handler, so plan must never import a resource/<kind>
 // package (that would be an import cycle; TestPlanImportsOnlyResourceCore

@@ -1,14 +1,16 @@
 // Package validator runs configuration validators: one argv command (never a
 // shell) bounded by the process-wide command timeout of internal/exec
 // (api.SetCommandTimeout, CLI -cmd-timeout), which kills it together with
-// the processes it started, with stdin from /dev/null and a bounded,
-// sanitized copy of its combined output appended to the error (only the
-// output's size for a candidate holding secret material, RunInWithheld). It is shared
-// by the File resource's WithValidation and the ConfigSet resource's
-// WithSetValidation, so both bound and report their validators identically.
+// the processes it started, with stdin from /dev/null (or from memory, for a
+// script whose syntax is checked) and a bounded, sanitized copy of its
+// combined output appended to the error (only the output's size for a
+// candidate holding secret material, RunInWithheld). It is shared by the
+// validations of the File resource and the ConfigSet resource's
+// WithSetValidation, so all bound and report their validators identically.
 package validator
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -23,14 +25,15 @@ import (
 	gexec "git.buetow.org/gonf/internal/exec"
 )
 
-// Run is RunIn in gonf's own working directory.
-func Run(bin string, args []string) error {
-	return RunIn("", bin, args)
+// Run is RunIn in gonf's own working directory. A non-nil stdin is what the
+// validator reads there, instead of /dev/null.
+func Run(stdin []byte, bin string, args []string) error {
+	return run(command{bin: bin, args: args, stdin: stdin})
 }
 
-// RunWithheld is RunInWithheld in gonf's own working directory.
-func RunWithheld(bin string, args []string) error {
-	return RunInWithheld("", bin, args)
+// RunWithheld is Run with the output handling of RunInWithheld.
+func RunWithheld(stdin []byte, bin string, args []string) error {
+	return run(command{bin: bin, args: args, stdin: stdin, withhold: true})
 }
 
 const (
@@ -50,7 +53,7 @@ const (
 	WaitDelay = 2 * time.Second
 )
 
-// running counts the validators runIn is executing right now, so an
+// running counts the validators run is executing right now, so an
 // interrupted apply can tell the operator it is waiting for one (Running).
 var running atomic.Int32
 
@@ -71,7 +74,8 @@ func Running() bool {
 // default timeout (api.SetCommandTimeout, CLI -cmd-timeout, 5m by default),
 // but does not use exec.RunWith because that keeps unbounded output. The
 // validator:
-//   - gets stdin from /dev/null, so it never reads gonf's plan stream;
+//   - gets stdin from /dev/null (or what Run was given), so it never reads
+//     gonf's plan stream;
 //   - stays in gonf's process group, so signals sent to that group (a
 //     terminal's Ctrl-C, hangup and Ctrl-Z, or a SIGKILL of the whole group)
 //     reach it exactly as they reach gonf;
@@ -96,7 +100,7 @@ func Running() bool {
 // content, but a validator that echoes its input will leak it — for a
 // candidate holding secret material use RunInWithheld instead.
 func RunIn(dir, bin string, args []string) error {
-	return runIn(dir, bin, args, false)
+	return run(command{dir: dir, bin: bin, args: args})
 }
 
 // RunInWithheld is RunIn for a candidate that holds secret material (a
@@ -105,11 +109,20 @@ func RunIn(dir, bin string, args []string) error {
 // validator that quotes the offending line (a parse error, say) would put
 // the secret into the error, the logs and the controller's terminal.
 func RunInWithheld(dir, bin string, args []string) error {
-	return runIn(dir, bin, args, true)
+	return run(command{dir: dir, bin: bin, args: args, withhold: true})
 }
 
-// runIn is RunIn and RunInWithheld; withhold selects how a failure reports
-// the captured output (withValidatorOutput).
+// command is one validator run.
+type command struct {
+	dir, bin string
+	args     []string
+	stdin    []byte // nil: /dev/null
+	// withhold selects how a failure reports the captured output
+	// (withValidatorOutput).
+	withhold bool
+}
+
+// run is what the exported functions share.
 //
 // A validator is not stopped by an interrupt (it is bound only by the
 // command timeout), but its verdict must not publish a candidate after one:
@@ -117,31 +130,34 @@ func RunInWithheld(dir, bin string, args []string) error {
 // validator starts, and a validator that finishes afterwards fails whatever
 // its exit status, so File and ConfigSet abort the op instead of writing
 // the live file after the operator interrupted the apply.
-func runIn(dir, bin string, args []string, withhold bool) error {
+func run(c command) error {
 	if err := gexec.BoundErr(); err != nil {
 		return fmt.Errorf("apply stopped before the validator started (%w); candidate not published", err)
 	}
-	err := execValidator(dir, bin, args, withhold)
+	err := execValidator(c)
 	if ctxErr := gexec.BoundErr(); ctxErr != nil {
 		return fmt.Errorf("apply stopped while validating (%w); verdict discarded, candidate not published", ctxErr)
 	}
 	return err
 }
 
-// execValidator runs one validator process for runIn.
-func execValidator(dir, bin string, args []string, withhold bool) error {
+// execValidator runs one validator process for run.
+func execValidator(c command) error {
 	running.Add(1)
 	defer running.Add(-1)
 	timeout := gexec.DefaultTimeout()
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	output := &cappedOutput{limit: OutputLimit}
-	// Stdin stays nil (/dev/null). Stdout and stderr share one writer, which
+	// A nil Stdin is /dev/null. Stdout and stderr share one writer, which
 	// exec turns into one pipe, so their relative order is preserved.
-	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd := exec.CommandContext(ctx, c.bin, c.args...)
+	if c.stdin != nil {
+		cmd.Stdin = bytes.NewReader(c.stdin)
+	}
 	cmd.Stdout = output
 	cmd.Stderr = output
-	cmd.Dir = dir
+	cmd.Dir = c.dir
 	cmd.WaitDelay = WaitDelay
 	// exec calls Cancel at most once, from its context watcher, and only if
 	// the deadline wins the race against Wait reaping the validator; a
@@ -159,7 +175,7 @@ func execValidator(dir, bin string, args []string, withhold bool) error {
 		return killForTimeout(func() error { return killTree(cmd.Process) }, &killedByTimeout)
 	}
 	err := cmd.Run()
-	return withValidatorOutput(validatorRunError(cmd.ProcessState, killedByTimeout.Load(), timeout, err), output, withhold)
+	return withValidatorOutput(validatorRunError(cmd.ProcessState, killedByTimeout.Load(), timeout, err), output, c.withhold)
 }
 
 // killForTimeout is the validator's exec.Cmd.Cancel: it runs kill (killTree

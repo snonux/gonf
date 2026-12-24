@@ -490,9 +490,12 @@ if err := ApplyPlan(ops, planDir); err != nil { /* … */ }
   paths, link symlink/hardlink and link_if_exists targets, command
   dir/creates, the path_exists predicate and, since schema 26
   (`VersionHomeToken`, declared on demand by `RequiredVersion`),
-  config_set member paths, chroot and staging_dir. Argv and content never
-  expand. Unknown `${…}`, and an empty or relative home, are hard errors.
-  Controller-side sources refuse the token at declaration.
+  config_set member paths, chroot and staging_dir. Since schema 33 a program
+  or argument that starts with the token expands too
+  ([command.md](command.md#home-in-arguments)); elsewhere in an argument, and
+  in content, it stays as written. In a path, an unknown `${…}`, and an empty or
+  relative home, are hard errors. Controller-side sources refuse the token at
+  declaration.
 - Maps ops to existing resource `Ensure` helpers (`file`, `dir`, `link`,
   `cmd`, `pkg`, …) — same semantics as direct resource APIs.
 
@@ -548,7 +551,7 @@ fallback switch cases and no `resource/<kind>` imports of their own — this is
 also what lets `plan` be a pure types/codec/split/pushwire/blob-store
 package. The packages are layered, not mutually dependent: `plan` imports
 only the kind-neutral core (`resource` for `PlanDraft` and the apply report,
-`resource/options` for the option constructors behind `OwnerGroupOptions`
+`resource/options` for the option constructors behind `PathOptions`
 and `GuardOptions`), and every `resource/<kind>` backend imports `plan` to
 register its `Handler`, so `plan` must never import a `resource/<kind>`
 package. `TestPlanImportsOnlyResourceCore` (`plan/layering_test.go`) pins
@@ -574,7 +577,10 @@ class of bug that motivated task j5.
    `resource/pkg/planwire.go` for the shape), registered via
    `plan.RegisterHandler` from an `init()`. `Apply` validates required fields
    (e.g. `name`, `path`, `schedule`) before any mutation, then delegates to
-   the resource `Ensure`; `plan.OwnerGroupOptions`/`plan.GuardOptions`/
+   the resource `Ensure`, which calls `resource.Changing(id)` before its first
+   mutating call unless it goes through `resource.Mutate` or `Converge` (see
+   [change-gates.md](change-gates.md#what-a-resource-kind-has-to-do));
+   `plan.PathOptions`/`plan.GuardOptions`/
    `plan.ParseMode` are shared wire-decoding helpers worth reusing instead of
    re-deriving `opt.Option`s from `Op` fields by hand. `ToOp` copies every
    slice, map and pointer it takes from the draft (`slices.Clone`,
@@ -1127,8 +1133,8 @@ passing in that second case, confirming they would not have caught this
 regression on their own.
 
 `resource/file/planwire.go`'s `planHandler.ToOp`/`Apply` and every helper
-(`validatePlanValidation`, `planLines`, `applyFileLines`, `applyFileContent`,
-`fileContentOptions`, `fileContent`) now build or take a `plan.FilePayload`
+(`planLines`, `applyFileLines`, `applyFileContent`, `fileContentOptions`,
+`fileContent`) now build or take a `plan.FilePayload`
 instead of reading/writing the twelve fields on `Op` directly, following the
 same comma-ok-in-`Apply` contract every earlier slice established.
 `plan.OpPayloadExamples()` gained a `KindFile` entry (not `KindEnsureFile`);
@@ -1931,6 +1937,18 @@ other plan keeps its older header and encodes exactly as before (a
 `service` op without `WithFlags` carries neither field). This binary keeps
 applying v1–24 plans.
 
+Plan schema **version 26** expands `${HOME}` in the `config_set` member paths,
+`chroot` and `staging_dir` (`VersionHomeToken`); every other destination path
+has expanded it since v1. An older binary would refuse the path as not absolute
+only when it reached the op, after earlier ops had mutated the host. Only a plan
+whose `config_set` carries the token declares v26.
+
+Plan schema **version 27** adds `blocks` to `file` operations
+(`WithBlock(name, lines...)`, see
+[file-dir-link.md](file-dir-link.md#managed-blocks-in-shared-files)). An older
+binary would ignore the field and report the file converged without the block.
+Only a plan with a block declares v27.
+
 ### Secret material
 
 `MustSecret(path)` reads a required non-empty file below the controller
@@ -2134,6 +2152,9 @@ cycle, before any chunk applies.
 
 Schema version is the wire format version (not the gonf app version). Bump it
 when ops/fields change meaning; old apply binaries reject newer plans cleanly.
+The other direction needs code: a plan that declares an earlier version keeps
+its meaning, so a handler asks `ctx.Predates(version)` before it reads such a
+field in the new way.
 
 ## Low-level `Apply()`
 
@@ -2293,3 +2314,36 @@ only when an `unless` or `only_if` guard carries the flag: an older
 destination would ignore it and compare exactly, which re-runs an `Unless`
 command on every apply and silently skips an `OnlyIf` one. Schemas 1–31
 remain supported.
+
+## Native patterns (schema 33)
+
+Plan schema **version 33** (v0.28.0) covers the features that recipes had built
+from shell scripts before. They share one version, `VersionNativePatterns`,
+because they were released together. As always it is declared on demand:
+`requiresNativePatterns` (`plan/native_patterns.go`) decides per op, and a plan
+that uses none of them keeps its earlier version. What an older destination
+would do with each of them:
+
+| On the wire | Written by | An older destination would |
+|-------------|------------|----------------------------|
+| `require` op with `message` and `check` | `Require` | refuse the unknown kind |
+| `if_exists` on file and directory ops | `IfExists` | create the path |
+| `parents` on file ops | `WithParents`, `Script`, `UnitFile` | fail on the missing directory |
+| `live_validation`, `syntax_check` | `WithLiveValidation`, `WithSyntaxCheck` | install the file unchecked |
+| `columns` in `keyed_lines` | `WithKeyedRow`, `Newsyslog` | match the first column as a prefix |
+| a validator together with line edits | `WithValidation` | refuse the op |
+| line edits without `mode`, `owner` or `group` | any line edit | reset the file to `0640` or the applying account |
+| `stdout_line`, `stdout_empty` on a guard | `ExpectStdoutLine`, `ExpectNoStdout` | ignore the expectation |
+| a program or argument starting with `${HOME}` | `DestHome` in an argument | pass it on literally |
+| `legacy_command` on an absent cron op | `NoCron` with `WithLegacyCommand` | refuse the op, after it applied those before it |
+
+Two of them changed what earlier plans say. The destination therefore looks at
+the declared schema (`ApplyContext.Predates`): in a plan below 33, an argument
+`${HOME}/x` stays literal, and a line edit resets the attributes it does not
+name.
+
+Three more changes of this release need no wire field, because the destination
+decides them alone: [what a change still owes](change-gates.md),
+[SELinux labels](file-dir-link.md#selinux-labels), and a
+[missing guard program](command.md#guards) that is an answer instead of an
+error.

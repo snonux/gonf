@@ -24,24 +24,24 @@ func EnsureFile(path string, opts ...options.FileOption) Resource {
 // returns an empty Multi so DependsOn remains safe.
 //
 // In plan-record mode, emits an ensure_dir recipe instead of probing the
-// controller filesystem (destination apply interprets the recipe). A draft
-// build failure (invalid options) is reported as a declaration error
-// (internal/declerr), which fails the record, and nothing is recorded.
+// controller filesystem (destination apply interprets the recipe). Invalid
+// options, IfExists among them, are reported as a declaration error
+// (internal/declerr) in both modes, whether or not the directory is missing,
+// and nothing is recorded or registered.
 func EnsureDir(path string, opts ...options.DirOption) Resource {
 	p := Expand(path)
+	draft, err := dir.EnsurePlanDraft(p, opts...)
+	if err != nil {
+		declerr.Reportf("EnsureDir %s: %w", p, err)
+		return resource.Multi(nil)
+	}
 	if resource.PlanDraftRecording() {
-		draft, err := dir.EnsurePlanDraft(p, opts...)
-		if err != nil {
-			declerr.Reportf("EnsureDir %s: %w", p, err)
-			return resource.Multi(nil)
-		}
 		resource.RecordPlanDraft(draft)
 		return resource.Multi(nil)
 	}
 	// Direct mode: this host is the destination, so its home resolves a
 	// ${HOME} token (DestHome) here.
-	info, err := os.Stat(localPath(p))
-	if err == nil && info.IsDir() {
+	if info, err := os.Stat(localPath(p)); err == nil && info.IsDir() {
 		return resource.Multi(nil)
 	}
 	return Dir(p, opts...)

@@ -29,17 +29,18 @@ func TestSupportsVersion(t *testing.T) {
 // echoing its validator's output, silently ignore a keyed line edit, or
 // tree-prune a glob sync_dir and delete unmanaged subdirectories, or skip a
 // service's WithFlags (or a noop op it does not know), or reach a literal
-// ${HOME} in a config_set mid-apply, or skip a managed block. Every
+// ${HOME} in a config_set mid-apply, or skip a managed block, or
+// misinterpret one of the v33 native patterns. Every
 // version 1..CurrentVersion staying supported is pinned by
 // TestWhenRequireVersionPinned (require_test.go).
 func TestSchemaBumpsArePinned(t *testing.T) {
 	t.Parallel()
 	if VersionUserManageHome != 19 || VersionWhenRequire != 20 || VersionConfigSet != 21 ||
 		VersionSensitive != 22 || VersionKeyedLines != 23 || VersionSyncDirGlob != 24 ||
-		VersionServiceFlags != 25 || VersionHomeToken != 26 || VersionBlocks != 27 || VersionSyncDirExclude != 28 || VersionServiceEnableOnly != 29 || VersionUserManageShell != 30 || VersionWhenNotOS != 31 || VersionGuardStdoutFields != 32 || CurrentVersion != VersionGuardStdoutFields {
-		t.Fatalf("versions: manage_home=%d require=%d config_set=%d sensitive=%d keyed_lines=%d sync_dir_glob=%d service_flags=%d home_token=%d blocks=%d exclude=%d service_enable_only=%d manage_shell=%d when_not_os=%d guard_stdout_fields=%d current=%d, want 19/20/21/22/23/24/25/26/27/28/29/30/31/32/32",
+		VersionServiceFlags != 25 || VersionHomeToken != 26 || VersionBlocks != 27 || VersionSyncDirExclude != 28 || VersionServiceEnableOnly != 29 || VersionUserManageShell != 30 || VersionWhenNotOS != 31 || VersionGuardStdoutFields != 32 || VersionNativePatterns != 33 || CurrentVersion != VersionNativePatterns {
+		t.Fatalf("versions: manage_home=%d require=%d config_set=%d sensitive=%d keyed_lines=%d sync_dir_glob=%d service_flags=%d home_token=%d blocks=%d exclude=%d service_enable_only=%d manage_shell=%d when_not_os=%d guard_stdout_fields=%d native_patterns=%d current=%d, want 19/20/21/22/23/24/25/26/27/28/29/30/31/32/33/33",
 			VersionUserManageHome, VersionWhenRequire, VersionConfigSet, VersionSensitive, VersionKeyedLines, VersionSyncDirGlob,
-			VersionServiceFlags, VersionHomeToken, VersionBlocks, VersionSyncDirExclude, VersionServiceEnableOnly, VersionUserManageShell, VersionWhenNotOS, VersionGuardStdoutFields, CurrentVersion)
+			VersionServiceFlags, VersionHomeToken, VersionBlocks, VersionSyncDirExclude, VersionServiceEnableOnly, VersionUserManageShell, VersionWhenNotOS, VersionGuardStdoutFields, VersionNativePatterns, CurrentVersion)
 	}
 }
 
@@ -68,7 +69,8 @@ func TestAllKindsExhaustiveAndUnique(t *testing.T) {
 		KindConfigSet:       "config_set",
 		KindConfigSetMember: "config_set_member",
 		// Schema v25 (VersionServiceFlags).
-		KindNoop: "noop",
+		KindNoop:    "noop",
+		KindRequire: "require",
 	}
 	kinds := AllKinds()
 	if len(kinds) != len(want) {
@@ -270,6 +272,31 @@ func TestOpJSONTagsMatchPlanExamples(t *testing.T) {
 			name: "noop",
 			op:   Op{Op: KindNoop, Name: "ping", ID: "Noop[ping]"},
 			want: `{"op":"noop","id":"Noop[ping]","name":"ping"}`,
+		},
+		{
+			name: "ensure_file if it exists",
+			op:   Op{Op: KindEnsureFile, Path: "/f", Mode: "0600", IfExists: true},
+			want: `{"op":"ensure_file","path":"/f","mode":"0600","if_exists":true}`,
+		},
+		{
+			name: "script with its parents",
+			op:   Op{Op: KindFile, Path: "/f", Parents: true, Payload: FilePayload{HasContent: true, SyntaxCheck: true}},
+			want: `{"op":"file","path":"/f","has_content":true,"syntax_check":true,"parents":true}`,
+		},
+		{
+			name: "file with a live validation",
+			op: Op{Op: KindFile, Path: "/f", Absent: true, Payload: FilePayload{
+				LiveValidation: &Argv{Bin: "sshd", Args: []string{"-t"}},
+			}},
+			want: `{"op":"file","path":"/f","absent":true,"live_validation":{"bin":"sshd","args":["-t"]}}`,
+		},
+		{
+			name: "require",
+			op: Op{Op: KindRequire, Name: "n", ID: "Require[n]", Payload: RequirePayload{
+				Message: "m",
+				Check:   &Guard{Bin: "grep", Args: []string{"x"}, ExpectStdout: "y", StdoutLine: true},
+			}},
+			want: `{"op":"require","id":"Require[n]","name":"n","message":"m","check":{"bin":"grep","args":["x"],"expect_stdout":"y","stdout_line":true}}`,
 		},
 		{
 			name: "timer restart",

@@ -12,6 +12,7 @@ import (
 	"git.buetow.org/gonf/resource/link"
 	"git.buetow.org/gonf/resource/options"
 	"git.buetow.org/gonf/resource/pkg"
+	"git.buetow.org/gonf/resource/require"
 	"git.buetow.org/gonf/resource/service"
 	"git.buetow.org/gonf/resource/systemd"
 	"git.buetow.org/gonf/resource/systemdtimer"
@@ -35,6 +36,7 @@ var realResources = map[string]any{
 	"DaemonReload": &systemd.DaemonReloadResource{},
 	"Command":      &cmd.Cmd{},
 	"LocalUser":    &user.User{},
+	"Require":      &require.Require{},
 	"ConfigSet":    &configset.ConfigSet{},
 }
 

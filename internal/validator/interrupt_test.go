@@ -25,7 +25,7 @@ func TestValidatorNotStartedAfterInterrupt(t *testing.T) {
 	bindCtx(t, ctx)
 	marker := filepath.Join(t.TempDir(), "ran")
 
-	err := Run("touch", []string{marker})
+	err := Run(nil, "touch", []string{marker})
 	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "before the validator started") {
 		t.Fatalf("err = %v, want canceled before start", err)
 	}
@@ -41,7 +41,7 @@ func TestValidatorVerdictDiscardedAfterInterrupt(t *testing.T) {
 	bindCtx(t, ctx)
 	time.AfterFunc(100*time.Millisecond, cancel)
 
-	err := Run("sh", []string{"-c", "sleep 0.5; exit 0"})
+	err := Run(nil, "sh", []string{"-c", "sleep 0.5; exit 0"})
 	if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), "verdict discarded") {
 		t.Fatalf("err = %v, want the verdict discarded", err)
 	}
@@ -52,10 +52,10 @@ func TestValidatorVerdictKeptWithLiveContext(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	bindCtx(t, ctx)
-	if err := Run("true", nil); err != nil {
+	if err := Run(nil, "true", nil); err != nil {
 		t.Fatalf("passing validator: %v", err)
 	}
-	if err := Run("false", nil); err == nil || errors.Is(err, context.Canceled) {
+	if err := Run(nil, "false", nil); err == nil || errors.Is(err, context.Canceled) {
 		t.Fatalf("failing validator: err = %v, want its own failure", err)
 	}
 }

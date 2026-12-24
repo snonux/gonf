@@ -21,12 +21,25 @@ import (
 // A candidate is created beside the target, so validators that resolve simple
 // relative paths from the configuration's parent keep that context. This
 // deliberately does not try to model chroots or multi-file include sets.
+//
+// It is the one way to a write, so it also checks a script's syntax, before
+// anything is touched, and creates missing parents, which even a candidate
+// needs.
 func (f *File) ensureValidatedFile(path string, content []byte) error {
-	if !f.validationSet || resource.DryRun() {
-		return f.ensureFile(path, content)
+	if f.syntaxCheck {
+		if err := f.checkSyntax(content); err != nil {
+			return err
+		}
 	}
-	if err := f.validateCandidate(path, content); err != nil {
-		return err
+	if f.parents {
+		if err := makeParents(filepath.Dir(path)); err != nil {
+			return fmt.Errorf("file %s: %w", path, err)
+		}
+	}
+	if f.validationSet && !resource.DryRun() {
+		if err := f.validateCandidate(path, content); err != nil {
+			return err
+		}
 	}
 	return f.ensureFile(path, content)
 }
@@ -56,7 +69,7 @@ func (f *File) validateCandidate(path string, content []byte) (err error) {
 		return err
 	}
 	closed = true
-	return f.runValidation(path, candidatePath)
+	return f.runValidator("validation", nil, f.validationBin, substituteCandidatePath(f.validationArgs, candidatePath))
 }
 
 // validationCandidateFile is the part of *os.File that staging a candidate
@@ -128,20 +141,20 @@ func removeValidationCandidate(path, candidatePath string, err error) error {
 	return fmt.Errorf("%w; %v", err, cleanupErr)
 }
 
-// runValidation executes the validator directly (no shell) with the
-// CandidatePath placeholder replaced by the staged candidate's path. See
+// runValidator executes a validator directly (no shell). See
 // internal/validator.Run for how the process is bounded and what the error
-// carries; the "file <path>: validation by <bin> failed: " prefix is stable.
-// For sensitive content the validator's output is withheld from the error
-// (validator.RunWithheld): it may quote the secret-bearing candidate.
-func (f *File) runValidation(path, candidatePath string) error {
-	args := substituteCandidatePath(f.validationArgs, candidatePath)
+// carries; the "file <path>: validation by <bin> failed: " prefix ("live
+// validation" for that of WithLiveValidation, "syntax check" for that of
+// WithSyntaxCheck) is stable. For sensitive content the validator's output is
+// withheld from the error (validator.RunWithheld): it may quote the
+// secret-bearing file.
+func (f *File) runValidator(what string, stdin []byte, bin string, args []string) error {
 	run := validator.Run
 	if f.Sensitive {
 		run = validator.RunWithheld
 	}
-	if err := run(f.validationBin, args); err != nil {
-		return fmt.Errorf("file %s: validation by %s failed: %w", path, f.validationBin, err)
+	if err := run(stdin, bin, args); err != nil {
+		return fmt.Errorf("file %s: %s by %s failed: %w", f.targetPath(), what, bin, err)
 	}
 	return nil
 }

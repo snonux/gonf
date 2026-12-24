@@ -42,6 +42,13 @@ type Opts struct {
 // being killed outright.
 const CancelGrace = 10 * time.Second
 
+// Signaled is the exit code reported for a command that a signal ended, and
+// ErrSignaled marks an error made of it.
+const Signaled = -1
+
+// ErrSignaled is described at Signaled.
+var ErrSignaled = errors.New("ended by a signal")
+
 // BuiltinDefaultTimeout is the process-wide default timeout a gonf process
 // starts with (DefaultTimeout before any SetDefaultTimeout). A parent gonf
 // forwards its -cmd-timeout to a child gonf apply (the elevated re-exec in
@@ -243,8 +250,9 @@ func RunWithStdin(stdin string, name string, args ...string) (stdout, stderr str
 // (SetGracefulCancel), collects stdout and stderr, and maps errors to the
 // shared contract: a deadline or cancellation stop (ctx.Err() != nil after
 // cmd.Run) surfaces as an error with exit code -1, a completed non-zero exit
-// is reported via exitCode with a nil error, and any other failure returns
-// exit code -1 with the error.
+// is reported via exitCode with a nil error, a command that a signal ended as
+// Signaled with a nil error, and any other failure returns exit code -1 with
+// the error.
 func runCollecting(parent, ctx context.Context, timeout time.Duration, cmd *exec.Cmd) (stdout, stderr string, exitCode int, err error) {
 	var stdoutBuf, stderrBuf bytes.Buffer
 	cmd.Stdout = &stdoutBuf

@@ -13,6 +13,9 @@ func main() {
 }
 
 func commands() {
+	// The run stops here, before it touches anything, unless the check succeeds.
+	Require("Gonfy needs git", "git", List("--version"))
+
 	dir := DestHome("gonf-tutorial/commands")
 	Dir(dir, WithMode(0o755))
 
@@ -21,10 +24,8 @@ func commands() {
 		WithName("git-init"))
 
 	// Guards run on the destination: Unless skips when the check succeeds,
-	// OnlyIf runs only when it succeeds. Like any argv, guard arguments are
-	// not ${HOME}-expanded, so this uses Home (the controller's home, the
-	// same machine for a local run).
-	repo := Home("gonf-tutorial/commands/repo")
+	// OnlyIf runs only when it succeeds.
+	repo := dir + "/repo"
 	Command("git", List("-C", repo, "config", "user.name", "gonfy"), WithName("git-user"),
 		OnlyIf("test", List("-d", repo)),
 		Unless("git", List("-C", repo, "config", "user.name"), ExpectStdout("gonfy")))
@@ -32,9 +33,10 @@ func commands() {
 	// Sh splits a command line like a shell would, but runs no shell.
 	Sh("echo 'hello from Gonfy'", WithName("echo"))
 
-	// A change gate: the command runs only when the file changed.
+	// A change gate: the command runs only when the file changed. Create a
+	// file named broken next to app.conf to see the command fail.
 	conf := File(dir+"/app.conf", WithContent("workers=4\n"), WithMode(0o644))
-	Command("sh", List("-c", "echo reloading app; wc -l app.conf"), WithDir(dir),
+	Command("sh", List("-c", "echo reloading app; test ! -e broken"), WithDir(dir),
 		WithName("reload-app"), OnChange(conf))
 
 	// DependsOn orders resources without gating them.

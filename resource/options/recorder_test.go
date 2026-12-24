@@ -30,7 +30,10 @@ func (r *recorder) SetMode(v os.FileMode) { r.record("SetMode", v) }
 func (r *recorder) SetSource(v string)    { r.record("SetSource", v) }
 func (r *recorder) SetExclude(v []string) { r.record("SetExclude", v) }
 
-func (r *recorder) SetSourceGlob(v string)        { r.record("SetSourceGlob", v) }
+func (r *recorder) SetSourceGlob(v string) { r.record("SetSourceGlob", v) }
+func (r *recorder) SetLiveValidation(b string, a []string) {
+	r.record("SetLiveValidation", []any{b, a})
+}
 func (r *recorder) SetSourceBase(v string)        { r.record("SetSourceBase", v) }
 func (r *recorder) SetParam(v string)             { r.record("SetParam", v) }
 func (r *recorder) SetTemplate()                  { r.record("SetTemplate", nil) }
@@ -41,9 +44,13 @@ func (r *recorder) SetRemoveLine(v string)        { r.record("SetRemoveLine", v)
 func (r *recorder) AddLines(v ...string)          { r.record("AddLines", v) }
 func (r *recorder) RemoveLines(v ...string)       { r.record("RemoveLines", v) }
 func (r *recorder) SetKeyedLine(k, v string)      { r.record("SetKeyedLine", []any{k, v}) }
+func (r *recorder) SetKeyedRow(v string)          { r.record("SetKeyedRow", v) }
 func (r *recorder) SetBlock(n string, l []string) { r.record("SetBlock", []any{n, l}) }
 func (r *recorder) SetFileMode(v os.FileMode)     { r.record("SetFileMode", v) }
 func (r *recorder) SetPrune()                     { r.record("SetPrune", nil) }
+func (r *recorder) SetSyntaxCheck()               { r.record("SetSyntaxCheck", nil) }
+func (r *recorder) SetParents()                   { r.record("SetParents", nil) }
+func (r *recorder) SetIfExists()                  { r.record("SetIfExists", nil) }
 func (r *recorder) SetAbsent()                    { r.record("SetAbsent", nil) }
 func (r *recorder) ReportMisuse(err error)        { r.record("ReportMisuse", err.Error()) }
 func (r *recorder) SetLatest()                    { r.record("SetLatest", nil) }
@@ -54,6 +61,7 @@ func (r *recorder) SetEnv(v map[string]string)    { r.record("SetEnv", v) }
 func (r *recorder) SetCreates(v string)           { r.record("SetCreates", v) }
 func (r *recorder) SetUnless(v *Guard)            { r.record("SetUnless", v) }
 func (r *recorder) SetOnlyIf(v *Guard)            { r.record("SetOnlyIf", v) }
+func (r *recorder) SetExpectation(o GuardOption)  { r.record("SetExpectation", expecting(o)) }
 func (r *recorder) SetSymlink(v string)           { r.record("SetSymlink", v) }
 func (r *recorder) SetHardlink(v string)          { r.record("SetHardlink", v) }
 func (r *recorder) SetRestart()                   { r.record("SetRestart", nil) }
@@ -180,3 +188,10 @@ var (
 	_ Wantsable              = (*recorder)(nil)
 	_ Sensitivable           = (*recorder)(nil)
 )
+
+// expecting is a guard that o was applied to: functions cannot be compared.
+func expecting(o GuardOption) Guard {
+	var g Guard
+	o(&g)
+	return g
+}

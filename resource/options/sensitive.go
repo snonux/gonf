@@ -8,8 +8,8 @@ type Sensitivable interface{ SetSensitive() }
 // SensitiveOption is the family set WithSensitive belongs to: the resource
 // kinds whose recorded op carries a payload that can hold secret material
 // (file content, a synced directory tree, config-set members, a command's
-// argv and environment, a package operation's environment, a cron line, a
-// systemd timer's ExecStart command). The kinds whose ops carry only
+// argv and environment, the argv of a requirement's check, a package
+// operation's environment, a cron line, a systemd timer's ExecStart command). The kinds whose ops carry only
 // identities and metadata (Link, Service, Timer, DaemonReload, LocalUser)
 // deliberately do not accept it, so marking one of them is a compile-time
 // error rather than a no-op.
@@ -20,6 +20,7 @@ type SensitiveOption interface {
 	CronOption
 	SystemdTimerOption
 	CommandOption
+	RequireOption
 	ConfigSetOption
 }
 
@@ -60,4 +61,5 @@ func (sensitiveOption) packageOption()      {}
 func (sensitiveOption) cronOption()         {}
 func (sensitiveOption) systemdTimerOption() {}
 func (sensitiveOption) commandOption()      {}
+func (sensitiveOption) requireOption()      {}
 func (sensitiveOption) configSetOption()    {}

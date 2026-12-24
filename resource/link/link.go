@@ -154,6 +154,7 @@ func ensureAbsent(path string) error {
 		return nil
 	}
 
+	resource.Changing(id)
 	if err := os.Remove(path); err != nil {
 		if os.IsNotExist(err) {
 			resource.Note(id, resource.StatusOK)

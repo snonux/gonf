@@ -128,7 +128,8 @@ func TestAdoptIdenticalRefusesMalformedMarkers(t *testing.T) {
 
 // TestCronAdoptionSelection pins which jobs adopt identical lines by
 // default: a present job without WithCronEnv. A job with WithCronEnv runs
-// with extra variables (not the same job), and an absent job never adopts.
+// with extra variables (not the same job), and an absent job only takes the
+// line of its WithLegacyCommand, to remove it.
 func TestCronAdoptionSelection(t *testing.T) {
 	plain := newCron("j", []opt.CronOption{opt.WithSchedule("10 6 * * *"), opt.WithCommand("/usr/local/bin/x")})
 	if a := plain.adoption(); a.identical == nil || *a.identical != *identical.identical || a.legacy != "" ||
@@ -142,6 +143,41 @@ func TestCronAdoptionSelection(t *testing.T) {
 	absent := newCron("j", []opt.CronOption{opt.WithCommand("/usr/local/bin/x"), opt.IsAbsent})
 	if a := absent.adoption(); a.identical != nil || a.legacy != "" {
 		t.Fatalf("an absent job must adopt nothing: %+v", a)
+	}
+	retired := newCron("j", []opt.CronOption{opt.WithLegacyCommand("/usr/local/bin/x"), opt.IsAbsent})
+	if a := retired.adoption(); a.identical != nil || a.legacy != "/usr/local/bin/x" {
+		t.Fatalf("an absent job takes over its legacy line only: %+v", a)
+	}
+}
+
+// TestAbsentJobRemovesItsLegacyLine retires a job that ran under an unmanaged
+// line, or already under a Gonf block, or both.
+func TestAbsentJobRemovesItsLegacyLine(t *testing.T) {
+	const other = "0 3 * * * /usr/local/bin/keep\n"
+	const line = "*/5 * * * * /usr/local/bin/old >/dev/null\n"
+	const block = "# BEGIN GONF Cron[j]\n*/5 * * * * /usr/local/bin/old\n# END GONF Cron[j]\n"
+	for name, tab := range map[string]string{"line": line + other, "block": other + block, "both": line + other + block, "gone": other} {
+		writes := 0
+		cr := &runners.CronRunners{
+			Read: func(string, ...string) (string, string, int, error) { return tab, "", 0, nil },
+			Write: func(stdin string, _ string, _ ...string) (string, string, int, error) {
+				writes++
+				tab = stdin
+				return "", "", 0, nil
+			},
+		}
+		want := 1
+		if name == "gone" {
+			want = 0
+		}
+		for range 2 { // the second one finds nothing left to do
+			if err := EnsureWith(cr, "j", opt.IsAbsent, opt.WithLegacyCommand("/usr/local/bin/old >/dev/null")); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+		}
+		if tab != other || writes != want {
+			t.Errorf("%s: crontab %q after %d writes, want %q after %d", name, tab, writes, other, want)
+		}
 	}
 }
 

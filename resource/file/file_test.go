@@ -1553,9 +1553,8 @@ func TestValidationRejectsInvalidContracts(t *testing.T) {
 		{"missing placeholder", "/tmp/config", []FileOption{WithContent("x"), WithValidation("true", nil)}, "CandidatePath exactly once"},
 		{"repeated placeholder", "/tmp/config", []FileOption{WithContent("x"), WithValidation("true", []string{CandidatePath, CandidatePath})}, "CandidatePath exactly once"},
 		{"relative path", "config", []FileOption{WithContent("x"), WithValidation("true", []string{CandidatePath})}, "absolute target path"},
-		{"line edit", "/tmp/config", []FileOption{WithLine("x"), WithValidation("true", []string{CandidatePath})}, "cannot combine with WithLine"},
 		{"absent", "/tmp/config", []FileOption{IsAbsent, WithValidation("true", []string{CandidatePath})}, "cannot combine with IsAbsent"},
-		{"missing content", "/tmp/config", []FileOption{WithValidation("true", []string{CandidatePath})}, "requires WithContent or WithSource"},
+		{"missing content", "/tmp/config", []FileOption{WithValidation("true", []string{CandidatePath})}, "requires WithContent, WithSource or a line edit"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -1621,7 +1620,7 @@ func TestValidationPlanRejectsMissingContentBeforeMutation(t *testing.T) {
 		{Op: plan.KindPlan, Version: plan.CurrentVersion},
 		{Op: plan.KindFile, Path: target, Payload: plan.FilePayload{ValidationBin: "true", ValidationArgs: []string{CandidatePath}}},
 	}, plan.Facts{}, "")
-	if err == nil || !strings.Contains(err.Error(), "requires WithContent or WithSource") {
+	if err == nil || !strings.Contains(err.Error(), "missing content_b64 and blob") {
 		t.Fatalf("malformed validation plan error = %v", err)
 	}
 	got, err := os.ReadFile(target)

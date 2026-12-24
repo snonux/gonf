@@ -3,7 +3,7 @@
 <img src="../assets/logo-light.svg" alt="Gonfy, the gonf beaver" width="96" align="right">
 
 Gonfy's cheat sheet: every user-facing feature in one place, current as of
-gonf v0.25.2 (plan schema 32). Background, rationale and history live in
+gonf v0.28.0 (plan schema 33). Background, rationale and history live in
 [design/](design/README.md).
 New to gonf? Start with the [tutorial](tutorial/README.md). Its
 [DSL shortcuts](tutorial/README.md#shortcuts-beside-the-original-recipes)
@@ -368,6 +368,7 @@ Predicate helpers for `When`: `ProfileIs(p...)`, `And(...)`, `Or(...)`.
 | `LinkIfExists(path, target)` | `link_if_exists` | `Link` if `target` exists, else `NoLink` |
 | `SymlinkMap(parent, name, target, ...)` | one `link_if_exists` per pair | same |
 | `InstallFile(dst, src, opts...)` | `File(dst, WithSource(src))`, default mode `0640` | same |
+| `Script(path, src, opts...)` | `File(path, WithSource(src), WithMode(0o755), WithParents, WithSyntaxCheck)`: an executable whose syntax is checked first (see [File](#file)) | same |
 | `SyncDir(dst, glob, opts...)` | `Dir(dst, WithSourceGlob(glob))`, dir `0700`, files `0640` | same |
 | `GitGlobal(k, v, ...)` | one `git config --global` `Command` per pair | same |
 
@@ -402,8 +403,11 @@ link, sync and ensure op, `WithSymlink`/`WithHardlink` targets,
 `WhenPathExists`, and `ConfigSet` member paths, `WithChroot` and
 `WithStagingDir` (schema 26, declared only by such a set; older binaries
 refuse it). Expansion cleans the home value and avoids a double slash when
-the home is `/` or ends in `/`. It does not expand in argv (`Command` args,
-validators) or file content. It is the applying process's `$HOME`, else its
+the home is `/` or ends in `/`. A program or argument that starts with
+`${HOME}` is expanded too, in a `Command`, its guards, a `Require` and every
+validator (schema 33): `Command("git", List("-C", DestHome("notes"), "pull"))`.
+Anywhere else in an argument (`--out=${HOME}/x`, a script after `sh -c`) and
+in file content it stays as written. It is the applying process's `$HOME`, else its
 user database entry; an empty or relative home fails the apply. In an elevated
 chunk (sudo/doas) that is whatever home the elevation tool leaves, usually
 root's, so keep `DestHome` targets in unprivileged tasks. Controller-side
@@ -459,8 +463,9 @@ resource is not registered.
 |--------|------------|---------|
 | `DependsOn(res...)` | all | Apply after these. A `Multi` expands to its members. |
 | `IsAbsent`, `No*` constructors | File, Dir, Link, Package, Service, Timer, SystemdTimer, Cron, LoginClass | Ensure it is gone. |
-| `WithSensitive` | File, Dir/SyncDir, ConfigSet and `ConfigFile`, Command (needs `WithName`), Package, Cron, SystemdTimer | Mark the op as secret-bearing (see [Secrets](#secrets)). Other kinds refuse it at compile time. |
-| `OnChange(res...)` | Command, Service, Timer, DaemonReload | Change gate plus ordering (see [Change gates](#change-gates)). |
+| `IfExists` | File, Dir and every wrapper taking their options except `EnsureDir` | Manage the path only when it is there: report it skipped instead of creating it. The destination decides when the op applies, so a path created earlier in the same apply counts. Schema 33. |
+| `WithSensitive` | File, Dir/SyncDir, ConfigSet and `ConfigFile`, Command (needs `WithName`), Require, Package, Cron, SystemdTimer | Mark the op as secret-bearing (see [Secrets](#secrets)). Other kinds refuse it at compile time. |
+| `OnChange(res...)` | Command, Require, Service, Timer, DaemonReload | Change gate plus ordering (see [Change gates](#change-gates)). |
 | `WatchChanges(ids...)` | same | Gate on resource IDs, no ordering. |
 | `Perm(mode, owner)` | File, Dir and every wrapper taking their options (`EnsureFile`, `InstallFile`, `SecretFile`, `EnsureDir`, `SyncDir`, `ConfigFile`) | `WithMode` + `WithOwner` + `WithGroup` in one: `owner` is `"user:group"`, `"user"` or `":group"`. Records the exact same plan. A malformed owner is a declaration error. |
 | `Root` | owner spec for `Perm` and `WithOwner` | root and the destination's root group (root on Linux, wheel on the BSDs and macOS). Recorded as group `0`, so the destination picks the name, never the controller. |
@@ -487,10 +492,18 @@ InstallFile("/usr/local/sbin/x", src, WithMode(0o755)) // no DependsOn needed
 - Done at apply time, so plan files do not change. An older destination
   gonf applies in declared order.
 
+SELinux labels are kept in order for you. On a host with SELinux, gonf gives
+every file, directory and symlink it creates or replaces the label the policy
+names for that path, with `restorecon`, right after the op and so before the
+next one uses it. A type the policy calls customizable (`container_file_t`) is
+left alone, and so are paths gonf did not write and drift on unchanged files.
+A path without a rule of its own needs one first (`semanage fcontext`). When
+`restorecon` fails, the apply warns once and goes on.
+
 Option families: each constructor takes its own option type, `FileOption`,
 `DirOption`, `LinkOption`, `PackageOption`, `ServiceOption`, `TimerOption`,
 `SystemdTimerOption`, `DaemonReloadOption`, `CronOption`, `CommandOption`,
-`LocalUserOption` (`User`) or `ConfigSetOption`. One option value can belong
+`RequireOption`, `LocalUserOption` (`User`) or `ConfigSetOption`. One option value can belong
 to several families (`WithMode` is a `FileOption` and a `DirOption`), which
 is what the "Applies to" columns list. Store options in a slice of the
 family type (`[]FileOption{WithMode(0o600)}`). The small `*able` interfaces
@@ -526,10 +539,14 @@ NoFile("/tmp/old.txt")
 | `WithTemplateData(v)` | JSON-compatible data for the destination template; implies rendering. |
 | `WithLines(l...)` / `WithoutLines(l...)` | Ensure / remove exact lines. `WithLine`/`WithoutLine` are singular forms. |
 | `WithKeyedLine(key, line)` | Own the line starting with `key` (below). |
-| `WithShellVar(key, value)` | `WithKeyedLine(key+"=", key+"=\"value\"")` for rc.conf-style files, with `\ " $` and backquote escaped in the value. `key` must be a shell name (dots allowed, for loader.conf). |
+| `WithShellVar(key, value)` | `WithKeyedLine(key+"=", key+"=\"value\"")` for rc.conf-style files, with `\ " $` and backquote escaped in the value. `key` must be a shell name (dots allowed, for loader.conf). An existing value that goes on in the next line is refused at apply; write it as one line first. |
 | `WithShellVars(k, v, ...)` | Ordered alternating keys and values, each handled by `WithShellVar`. Snapshots input for reuse. Empty input does nothing; odd input, invalid keys and conflicting assignments refuse the declaration. |
+| `WithKeyedRow(row)` | Own the row of a table that has the same first column (below). |
 | `WithBlock(name, lines...)` | Own the lines between `# BEGIN GONF <name>` and `# END GONF <name>` (below). |
 | `WithValidation(bin, args)` | Validate a candidate before publishing (below). |
+| `WithLiveValidation(bin, args)` | Check the real configuration with the file in place, and undo the change when it fails (below). |
+| `WithSyntaxCheck` | Let the interpreter of the script's `#!` line parse it before it is installed (below). Part of `Script`. |
+| `WithParents` | Create missing directories above the file, `0755` and owned by the applying account. Existing ones stay as they are; use `EnsureDir` for another mode or owner. Part of `Script` and `UnitFile`. |
 | `WithMode(m)` | Mode. Setuid/setgid/sticky accepted as raw octal or `os.Mode*` flags. Bits above `0o7777` are refused. |
 | `WithOwner(u)` / `WithGroup(g)` | Owner name; group name or numeric gid. Only explicitly set ownership is recorded. `WithOwner("u:g")` and `WithOwner(Root)` set both, like `Perm`. |
 | `WithName(n)` | ID becomes `File[n]` while still managing the path. Needed for several declarations on one file. |
@@ -537,16 +554,17 @@ NoFile("/tmp/old.txt")
 
 Sharp edges:
 
-- Mode defaults to `0640` and is applied even when `WithMode` is not given.
-  A bare line edit on a `0644` file makes it `0640`. Pass mode, owner and
-  group explicitly on shared files.
+- Mode defaults to `0640`, applied even when `WithMode` is not given. Line
+  edits are the exception: an existing file keeps the mode, owner and group
+  that the recipe does not name (schema 33), and only a new one gets `0640`.
 - With `WithOwner`/`WithGroup`, a changed file gets its owner and group on
   the temporary file before the rename, so a set-id file never appears
   owned by the applying user. An owner or group that does not resolve
   fails before the content is replaced.
-- Line edits cannot combine with `WithContent`, `WithSource`,
-  `WithValidation`, `EnsureFile` or `SecretFile`.
-- Edit order: blocks, then `WithoutLines`, then keyed lines, then `WithLines`.
+- Line edits cannot combine with `WithContent`, `WithSource`, `EnsureFile`
+  or `SecretFile`.
+- Edit order: blocks, then `WithoutLines`, then keyed lines and rows, then
+  `WithLines`.
 - A line passed to a line edit must not contain a line break; pass each line
   on its own.
 - Any line edit rewrites the file with its dominant line ending (CRLF only
@@ -567,6 +585,22 @@ Keyed lines:
 - A too-broad key (`"export "`) deletes unrelated lines. Drops log at Warn,
   replacements at Info. Include the delimiter: `"export PKG_PATH="`.
 - Two File declarations keying one setting differently fight; keep one owner.
+
+Keyed rows (`WithKeyedRow`, schema 33) are keyed lines for a file that is a
+table of whitespace-separated columns, like `/etc/crypttab`:
+
+```go
+File("/etc/crypttab", WithKeyedRow("data UUID=4c2f /etc/keys/data luks"))
+```
+
+- The key is the whole first column, so a row for `/var/log/auth` never
+  touches the one for `/var/log/authlog`. It cannot start with `#`, the first
+  column of every comment.
+- A row that already has the same columns stays as it is, however they are
+  aligned. Otherwise it is replaced in place, repeated rows are removed, and a
+  missing one is appended.
+- [`Newsyslog`](#rcconf-loaderconf-and-newsyslog) is the shorthand for
+  `/etc/newsyslog.conf`.
 
 Managed blocks (`WithBlock`, plan schema 27, declared only by such a plan):
 
@@ -589,8 +623,9 @@ Managed blocks (`WithBlock`, plan schema 27, declared only by such a plan):
 
 Validation (`WithValidation`):
 
-- Needs an absolute path and `WithContent` or `WithSource`. Put
-  `CandidatePath` exactly once in `args`.
+- Needs an absolute path (or `DestHome`) and new content: `WithContent`,
+  `WithSource` or a line edit (schema 33), whose candidate is the edited file.
+  Put `CandidatePath` exactly once in `args`.
 - gonf writes a `0600` candidate next to the target, runs the validator
   (argv, no shell, stdin `/dev/null`), and publishes by atomic rename only
   on exit 0. Failure leaves the live file untouched and reports no change,
@@ -608,7 +643,40 @@ Validation (`WithValidation`):
   symlinks or `..`. On macOS and the BSDs every ancestor must also be
   readable by the applying user.
 - Single file only. Use [ConfigSet](#configset) for files that must be
-  validated together.
+  validated together, and `WithLiveValidation` for one that only makes sense
+  with the configuration already on the host.
+
+Live validation (`WithLiveValidation`, schema 33):
+
+```go
+dropIn := File("/etc/ssh/sshd_config.d/10-gonf.conf", WithSource(conf), RootOwned,
+    WithLiveValidation("sshd", List("-t")))
+Service("sshd", WithReload, OnChange(dropIn))
+```
+
+- gonf puts the file in place, then runs the check. When it exits non-zero,
+  the previous file comes back with its mode and owner (a new one is removed)
+  and the apply stops, so nothing gated on the file runs.
+- It runs on every apply, also when the file did not change: an earlier apply
+  may have been killed before the check. It must only read. A dry run skips it.
+- Works with every way to manage a file, `NoFile(path, WithLiveValidation(...))`
+  included, but not with `EnsureFile`. `args` cannot hold `CandidatePath`.
+- Between the write and the undo the daemon could read the refused file if
+  something else reloads it. Use `WithValidation` where a candidate is enough.
+- Without root, gonf refuses to change a file of another account this way,
+  because it could not give the old one back to its owner.
+
+Syntax check (`WithSyntaxCheck`, schema 33):
+
+- Shells `sh`, `ash`, `bash`, `dash`, `ksh`, `mksh`, `zsh` and `fish` read the
+  script with `-n`, Python 3 parses it with `ast`, Ruby with `-c`. A script for
+  any other interpreter goes in unchecked, and so does one whose interpreter
+  is not installed, with a warning. A file without a `#!` line is refused.
+  `#!/usr/bin/env` is looked through.
+- The script is piped to the interpreter and only parsed, never run. So the
+  check also works in a dry run, and in a directory where `WithValidation`
+  refuses to stage a candidate.
+- A template is checked as rendered.
 
 ### Dir
 
@@ -704,7 +772,9 @@ Noop("ping")                                      // changes nothing, reports ok
 |--------|---------|
 | `Creates(path)` | Skip when `path` exists (a relative `path` is resolved against `WithDir`). |
 | `Unless(bin, args, ExpectExit(n), ExpectStdout(s))` | Skip when the guard succeeds: exit 0 by default, or the given exit code and trimmed stdout. |
-| `Unless(bin, args, ExpectStdoutFields(s))` | Like `ExpectStdout`, but compares whitespace-separated fields: `"32768 60999"` matches `"32768\t60999\n"`. Needs a schema 32 destination. A later `ExpectStdout`/`ExpectStdoutFields` replaces it. |
+| `Unless(bin, args, ExpectStdoutFields(s))` | Like `ExpectStdout`, but compares whitespace-separated fields: `"32768 60999"` matches `"32768\t60999\n"`. Needs a schema 32 destination. |
+| `Unless(bin, args, ExpectStdoutLine(s))` | One of the printed lines is `s`, ignoring blanks around it. Replaces `sh -c "... | grep -qxF s"`. Schema 33. |
+| `Unless(bin, args, ExpectNoStdout())` | Nothing but blanks was printed. Replaces `[ -z "$(...)" ]`. Schema 33. |
 | `OnlyIf(bin, args, ...)` | Run only when the guard succeeds. |
 | `WithName(n)` | ID `Command[n]`. Without it the ID is the whole argv. |
 | `WithDir(d)` | Working directory. |
@@ -712,7 +782,11 @@ Noop("ping")                                      // changes nothing, reports ok
 | `WithElevate` | Run this one op as root inside an unprivileged task. |
 | `OnChange(...)` | Run only after a watched change. |
 
-Guards run on the destination. Prefer a first-class resource when one fits.
+Guards run on the destination. The last stdout expectation of a guard wins. A
+guard whose program is not installed does not succeed: `Unless` lets the
+command run and `OnlyIf` skips it, in a dry run too. That is what a first
+apply needs when it installs the program itself, so no `sh -c` around the
+guard is needed for it. Prefer a first-class resource when one fits.
 
 `Sh(line, opts...)` splits `line` into argv like a shell (`'...'`, `"..."`,
 `\`) but runs no shell and expands nothing. The plan is the same as the
@@ -725,6 +799,35 @@ in double quotes is a declaration error. For real shell syntax use
 can be a `DependsOn`/`OnChange` target. Use it instead of
 `Command("true", nil, Unless("true", nil), WithName(name))`. It needs a
 schema 25 destination.
+
+### Require
+
+`Require(message, bin, args, opts...)` stops the apply unless a check holds:
+
+```go
+Require("ifconfig_vm_public has to be in /etc/rc.conf first",
+    "grep", List("-q", "^ifconfig_vm_public=", "/etc/rc.conf"))
+Require("the live sshd configuration must be valid", "/usr/sbin/sshd", List("-t"), OnChange(dropIn))
+```
+
+The check is a guard (below) and may take its options: `ExpectExit(n)`,
+`ExpectStdout(s)` and so on. When it holds, the resource reports ok. When it
+does not, everything after it stays undone:
+
+```text
+requirement not met: ifconfig_vm_public has to be in /etc/rc.conf first (grep -q ^ifconfig_vm_public= /etc/rc.conf exited 1, want 0)
+```
+
+- It is never a change, so it must only read.
+- `DependsOn` a `Require` puts work behind it. `OnChange` checks only when a
+  watched resource changed.
+- A dry run checks for real, and fails like an apply would. It cannot know the
+  answer when something the check depends on or watches would change first, or
+  is applied with other privileges. Then a check that does not hold is reported
+  as skipped (`does not hold yet, would check after what it depends on`).
+- The ID is `Require[message]`, or `Require[name]` with `WithName`. The message
+  is one line. Other options: `WithElevate`, `WithSensitive` (withholds the
+  command and its output from the error). Needs a schema 33 destination.
 
 ### Sysctls
 
@@ -765,6 +868,36 @@ This is composition of the existing file and command plan kinds, with no
 new backend. Its field-wise guard needs a schema 32 destination. The destination must provide `sysctl` supporting
 `-n` and `key=value`; host guards, privilege and desired settings remain recipe
 choices.
+
+### RcConf, LoaderConf and Newsyslog
+
+The files every BSD recipe edits, by what goes into them:
+
+```go
+RcConf(List("pf_enable", "YES", "pf_rules", "/etc/pf.conf"))
+LoaderConf(List("carp_load", "YES", "net.inet.carp.allow", "0"))
+Newsyslog(List("/var/log/daily.log root:wheel 640 8 * 168 ZN"))
+```
+
+| Helper | File | One entry |
+|--------|------|-----------|
+| `RcConf(kv, opts...)` | `/etc/rc.conf` (FreeBSD, NetBSD) | `key="value"`, quoted like `WithShellVar`. Names are shell names without dots. |
+| `LoaderConf(kv, opts...)` | `/boot/loader.conf` (FreeBSD) | `key="value"`. The loader knows no escapes, so a value with `"` or `\` is refused. |
+| `Newsyslog(rows, opts...)` | `/etc/newsyslog.conf` | A row in the columns of that system, owned by its log (`WithKeyedRow`). The log itself is not created; use `EnsureFile`. |
+
+- Each is one `File` that owns the entries it names and leaves the rest of the
+  file alone. `kv` alternates names and values.
+- The file is `RootOwned`. Its ID names the entries, so several tasks can share
+  the file: `File[/etc/rc.conf:pf_enable,pf_rules]`.
+- `opts` are `File` options and win: another mode or `WithName`, `DependsOn`, or
+  more edits, such as `WithoutLine` for a retired line or `WithKeyedLine` for a
+  line with a comment.
+- An empty list registers nothing. An odd list, an invalid name, a value with a
+  line break, two values for one name, or `IsAbsent`, which would remove the
+  whole file, are declaration errors.
+- `Newsyslog` needs a schema 33 destination.
+
+For a daemon's own flags prefer `Service(name, WithFlags(...))`.
 
 ### Package
 
@@ -879,16 +1012,27 @@ DaemonReload(WithUser, DependsOn(units))           // always reload
 Composes unit files, one shared reload and the activations that need it:
 
 ```go
-units := SyncDir(Home(".config/systemd/user"), "assets/systemd-user/*")
-SystemdUnits(FanIn(units), ActivateTimer("backup", WithRestart), WithUserBus())
+script := Script("/usr/local/sbin/backup", "assets/backup")
+SystemdUnits(
+    UnitFile("assets/backup.service"), UnitFile("assets/backup.timer"),
+    FanIn(script), ActivateTimer("backup", WithRestart))
 ```
 
 | Option | Meaning |
 |--------|---------|
-| `FanIn(res...)` | Inputs the reload watches. |
+| `UnitFile(src, opts...)` | Install a unit file under its own name (without `.tmpl`). |
+| `UnitFileAs(name, src, opts...)` | The same under another name, or a drop-in: `UnitFileAs("uptimed.service.d/time-sync.conf", src)`. |
+| `UnitContent(name, content, opts...)` | A unit or drop-in the recipe generates or keeps as a secret. |
+| `FanIn(res...)` | More inputs the reload watches: scripts, defaults, or units installed in another way. |
 | `ActivateTimer(name, opts...)`, `ActivateTimers(names, ...)` | Timers to converge after the reload; restart gated on this composition's inputs. |
 | `ActivateService(name, opts...)`, `ActivateServices(names, ...)` | Same for services. |
 | `WithUserBus()` | User bus. |
+
+Unit files go to `/etc/systemd/system`, with `WithUserBus()` to
+`~/.config/systemd/user`, mode `0644`, with `WithParents`. Their `opts` are
+`File` options (`WithTemplateData`, `DependsOn`). A name systemd would ignore is
+a declaration error. Without an activation, the units are installed and
+loaded, not enabled. At least one unit file or `FanIn` input is required.
 
 Several compositions per scope share the bus's reload. A changed input
 reloads once and restarts only units whose composition declared it. Keep
@@ -953,7 +1097,7 @@ CronAt("backup", "0 2 * * *", "/usr/local/bin/backup.sh", WithCronUser("root")) 
 | `WithMinute`, `WithHour`, `WithMonthday`, `WithMonth`, `WithWeekday` | Schedule fields, default `*`. |
 | `WithSchedule("0 2 * * *")` | All five fields. A bad schedule is a declaration error. |
 | `WithCronEnv("K=V")` | Environment line above the job. |
-| `WithLegacyCommand(cmd)` | Remove unmanaged entries with this exact command, any schedule, before adding the job. Not with `NoCron`. |
+| `WithLegacyCommand(cmd)` | Remove unmanaged entries with this exact command, any schedule, before adding the job. With `NoCron` it removes them together with the job (schema 33). |
 
 - The job lives between `# BEGIN GONF Cron[name]` and `# END GONF Cron[name]`.
 - Five-field syntax: numbers, `*`, lists, ranges, `/step`, three-letter
@@ -1098,9 +1242,37 @@ options, `.tmpl` paths, line edits and `IsAbsent` are refused.
 
 | Resource | Effect of `OnChange` / `WatchChanges` |
 |----------|---------------------------------------|
-| Command | Runs only when a watched resource changed in this apply. |
+| Command | Runs only when a watched resource changed. |
+| Require | Checks only when a watched resource changed. |
 | Service, Timer | State still converges; `WithRestart`/`WithReload` fires only on a watched change. |
 | DaemonReload | Reloads only on a watched change since the bus's last reload in this apply. |
+
+A change counts until its action succeeded. When an apply stops in between,
+because a later step failed, the validator refused something or the connection
+broke, the next apply catches up, although it finds the file converged:
+
+```text
+Service[httpd]: catching up on File[/etc/httpd.conf], changed by an earlier apply that stopped before acting on it
+```
+
+So a recipe needs no checksum stamps or live comparisons to restart a daemon
+reliably. How it works:
+
+- Before a watched resource changes, gonf writes a marker for every action the
+  change owes, and removes it when the action succeeded. The markers are in
+  `/var/lib/gonf/pending` for root (`/var/db/gonf/pending` on the BSDs and
+  macOS) and in `~/.local/state/gonf/pending/<hostname>` for everybody else.
+  Deleting that directory forgets what is owed.
+- An apply that stops names what is left:
+  `still to be done, by the next apply that gets there: ...`.
+- A gated command that takes the host down, such as `reboot`, is not repeated
+  after the boot; the next apply warns that it was running. A command counts as
+  the cause when the host booted within 15 minutes after it was last seen
+  running. If the boot came later, it gets one more try.
+- Changes made outside gonf are not seen. Compare the live state with a guard
+  (`Unless`) if those matter.
+- A dry run shows the action a real apply would catch up on and changes no
+  marker. If the markers cannot be written, the apply warns once and goes on.
 
 - `OnChange(res...)` also adds ordering dependencies; `WatchChanges(ids...)`
   does not.
@@ -1289,7 +1461,7 @@ redacted against resolved secrets.
 | `-privilege m` | `none` | `none`, `sudo` or `doas` for local elevated chunks. |
 | `-cmd-timeout d` | `5m` | Per backend command and validator. SIGTERM on expiry, SIGKILL 10s later. `0` or negative keeps the default. Non-default values are forwarded to the elevated re-exec and to remote gonf versions that accept the flag. |
 | `-version` | | Release version. |
-| `-plan-version` | | Plan schema this binary emits and applies (31). |
+| `-plan-version` | | Plan schema this binary emits and applies (33). |
 | `-strict-preview-version` | | Strict-preview capability (1). |
 | `-sealed-version` | | Sealed-plan capability (1). |
 | `-signed-version` | | Signed-envelope version (1). |
@@ -1401,8 +1573,8 @@ Output directory rules:
 
 - The header version is the lowest schema that can carry the plan. A plan
   without sensitive ops, keyed lines, pruning glob syncs, service flags,
-  noops, `${HOME}` in a ConfigSet path, managed blocks, sync exclusions or enable-only services
-  declares 21.
+  noops, `${HOME}` in a ConfigSet path, managed blocks, sync exclusions, enable-only services
+  or anything of schema 30 and later (table below) declares 21.
 - A destination refuses a newer schema before any change.
 - Ops apply in dependency order within each run between `when_*`
   boundaries, parent directories included (see [Shared options](#shared-options));
@@ -1447,6 +1619,7 @@ Schema versions (what an older destination refuses):
 | 30 | `user.manage_shell` (`WithManageShell`, only when present) |
 | 31 | `not` on GOOS `when_begin` predicates (`WhenNotOS`) |
 | 32 | `stdout_fields` on command guards (`ExpectStdoutFields`, `Sysctls`; only when present) |
+| 33 | The additions of v0.28.0, each only when present: `require`; `if_exists`, `parents`; `file.live_validation`, `syntax_check`, rows in `keyed_lines` (`WithKeyedRow`, `Newsyslog`), a validator on line edits, line edits that keep an unnamed mode, owner or group; `stdout_line` and `stdout_empty` on guards; `${HOME}` at the start of a program or argument; `cron.legacy_command` with `absent` |
 
 A `plan.Predicate` with `Not: true` (`"not":true`) negates the complete
 GOOS `Eq` or `In` membership test, leaving the other `All` predicates as

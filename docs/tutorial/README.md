@@ -27,11 +27,11 @@ lodge's message of the day, his start page and even a `gonfy` user account.
 |---|---------|-----------|
 | 1 | [How gonf works](01-how-gonf-works.md) | Why configuration management, recipes, tasks, resources, plans, controller and destination |
 | 2 | [Your first recipe](02-first-recipe.md) | A Go module, `-list`, dry runs, applying, idempotence |
-| 3 | [Files, directories and links](03-files.md) | `File`, `Dir`, tree and glob syncs, pruning, `Symlink`, `EnsureFile`, shorthand helpers such as `InstallFile` and `GitGlobal` |
-| 4 | [Editing and validating files](04-editing-files.md) | Owned lines, keyed lines, shell variables, blocks, validators, `ConfigSet`, sets in a chroot |
+| 3 | [Files, directories and links](03-files.md) | `File`, `Dir`, tree and glob syncs, pruning, `Symlink`, `EnsureFile`, `Script`, `IfExists`, shorthand helpers such as `InstallFile` and `GitGlobal` |
+| 4 | [Editing and validating files](04-editing-files.md) | Owned lines, keyed lines and rows, shell variables, blocks, validators, live checks, `ConfigSet`, sets in a chroot |
 | 5 | [Templates](05-templates.md) | Destination templates, facts, `.Data`, `RenderTemplate`, `WithContentFrom` |
-| 6 | [Commands and change gates](06-commands.md) | `Command`, `Sh`, guards, `OnChange`, `DependsOn`, `Noop` |
-| 7 | [Packages, services, timers, cron and users](07-system-resources.md) | The system resources and how to preview them |
+| 6 | [Commands and change gates](06-commands.md) | `Command`, `Sh`, guards, `Require`, `OnChange` and what a failed run leaves to do, `DependsOn`, `Noop` |
+| 7 | [Packages, services, timers, cron and users](07-system-resources.md) | The system resources and how to preview them, your own systemd units, entries in shared BSD files |
 | 8 | [Organizing tasks](08-organizing-tasks.md) | `RegisterMethods`, companions, `gonf-desc`, aggregates, aliases, `Needs`, `Run` in a body |
 | 9 | [Guards and facts](09-guards.md) | `WhenLinux`, `WhenProfile`, hostname and path guards, opaque predicates |
 | 10 | [Privilege](10-privilege.md) | `Privileged`, `RequiresRoot`, root permissions, sudo and doas |
@@ -58,6 +58,13 @@ or the extra policy beside them:
 | Enable services while another tool owns runtime state | [Boot policy](07-system-resources.md#leaving-runtime-state-to-gonfy) | `ch07-system` (`boot-policy`) |
 | Converge an existing account's shell | [Managed login shells](07-system-resources.md#managing-gonfys-existing-login-shell) | `ch07-system` (`shell-account`) |
 | Exclude destination operating systems | [Negated OS guards](09-guards.md#excluding-an-os) | `ch09-not-os` |
+| Install a script and its directory, syntax checked | [Installing a script](03-files.md#installing-a-script) | `ch03-scripts` (`scripts`) |
+| Manage a file only where it exists | [`IfExists`](03-files.md#installing-a-script) | `ch03-scripts` (`diary`) |
+| Own a row of a table | [Keyed rows](04-editing-files.md#owning-a-row-of-a-table) | `ch04-live` (`table`) |
+| Check a fragment with the file that includes it | [Live validation](04-editing-files.md#check-a-fragment-where-it-lives) | `ch04-live` (`rooms`) |
+| Stop a run on a host that is not ready | [`Require`](06-commands.md#first-run) | `ch06-commands` |
+| Install systemd units and activate them | [`SystemdUnits`](07-system-resources.md#more-options-previewed) | `ch07-system` (`extras`) |
+| Own settings in `rc.conf`, `loader.conf`, `newsyslog.conf` | [Shared BSD files](07-system-resources.md#entries-in-shared-bsd-files) | `ch07-system` (`bsd-files`) |
 
 From `docs/tutorial/examples`, build a named package with
 `go build -o gonf ./ch08-group`, for example, then follow its chapter.

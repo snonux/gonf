@@ -11,6 +11,7 @@ import (
 
 	"git.buetow.org/gonf/internal/exec"
 	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/probe"
 	"git.buetow.org/gonf/internal/runners"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/embed"
@@ -200,8 +201,8 @@ func (c *Cmd) planDraft(id string) resource.PlanDraft {
 			Args:    append([]string(nil), c.args...),
 			Dir:     c.dir,
 			Creates: c.creates,
-			Unless:  planGuardDraft(c.unless),
-			OnlyIf:  planGuardDraft(c.onlyIf),
+			Unless:  probe.Draft(c.unless),
+			OnlyIf:  probe.Draft(c.onlyIf),
 		},
 		Deps: c.DependsOn.SortedIDs(),
 	}
@@ -212,25 +213,6 @@ func (c *Cmd) planDraft(id string) resource.PlanDraft {
 	d.Sensitive = c.Sensitive
 	d.IfChanged, d.Watch = c.DraftGate()
 	return d
-}
-
-// planGuardDraft converts guard g to its plan-draft form (nil stays nil). The
-// default expected exit code 0 is left unset on the draft.
-func planGuardDraft(g *opt.Guard) *resource.PlanGuardDraft {
-	if g == nil {
-		return nil
-	}
-	out := &resource.PlanGuardDraft{
-		Bin:          g.Name,
-		Args:         append([]string(nil), g.Args...),
-		ExpectStdout: g.ExpectStdout,
-		StdoutFields: g.StdoutFields,
-	}
-	if g.ExpectExit != 0 {
-		e := g.ExpectExit
-		out.ExpectExit = &e
-	}
-	return out
 }
 
 // defaultName is the registry name of an unnamed command: bin followed by
@@ -324,19 +306,29 @@ func (c *Cmd) run() error {
 		if err != nil {
 			return fmt.Errorf("failed to execute %s: %w", c.bin, err)
 		}
-		if exitCode != 0 && c.Sensitive {
-			return fmt.Errorf("%s exited %d (output withheld: %d bytes stdout, %d bytes stderr; the command carries secret material)",
-				c.bin, exitCode, len(stdout), len(stderr))
-		}
 		if exitCode != 0 {
-			return fmt.Errorf("%s exited %d\nstdout: %s\nstderr: %s",
-				c.bin, exitCode, stdout, stderr)
+			return c.exitError(exitCode, stdout, stderr)
 		}
 		if stdout != "" && !c.Sensitive {
 			logger.Debug("%s stdout: %s", c.id(), strings.TrimSpace(stdout))
 		}
 		return nil
 	})
+}
+
+// exitError describes a non-zero exit code. A command that a signal ended is
+// told apart (exec.ErrSignaled): the plan engine wants to know, because the
+// signal may have come from the host going down.
+func (c *Cmd) exitError(code int, stdout, stderr string) error {
+	err := fmt.Errorf("%s exited %d", c.bin, code)
+	if code == exec.Signaled {
+		err = fmt.Errorf("%s: %w", c.bin, exec.ErrSignaled)
+	}
+	if c.Sensitive {
+		return fmt.Errorf("%w (output withheld: %d bytes stdout, %d bytes stderr; the command carries secret material)",
+			err, len(stdout), len(stderr))
+	}
+	return fmt.Errorf("%w\nstdout: %s\nstderr: %s", err, stdout, stderr)
 }
 
 // commandLine is the command as logs and descriptions show it: bin and
@@ -351,29 +343,18 @@ func (c *Cmd) commandLine() string {
 	return c.bin + " " + strings.Join(c.args, " ")
 }
 
-// guardPasses runs guard probe g through c's runner (c.probeFn when
-// injected, else the real one) and reports whether it exited with the
-// expected code and, when set, printed the expected stdout (see stdoutMatches).
+// guardPasses runs guard g through c's runner (c.probeFn when injected, else
+// the real one) and reports whether it holds (see probe.Run). A guard whose
+// program is missing does not hold, which is worth a line: it may be a typo.
 func (c *Cmd) guardPasses(g *opt.Guard) (bool, error) {
-	stdout, _, exitCode, err := c.runProbe(g.Name, g.Args...)
+	answer, err := probe.Run(c.runProbe, g)
 	if err != nil {
 		return false, err
 	}
-	if exitCode != g.ExpectExit {
-		return false, nil
+	if answer.Missing {
+		logger.Info("%s: %s %s, so its guard does not succeed", c.id(), g.Name, answer.Why)
 	}
-	return g.ExpectStdout == "" || stdoutMatches(g, stdout), nil
-}
-
-// stdoutMatches compares probe stdout with g.ExpectStdout: trimmed and exact
-// by default (ExpectStdout), or field-wise when g.StdoutFields is set
-// (ExpectStdoutFields), so a tab-separated value matches a space-separated
-// declaration.
-func stdoutMatches(g *opt.Guard, stdout string) bool {
-	if g.StdoutFields {
-		return strings.Join(strings.Fields(stdout), " ") == strings.Join(strings.Fields(g.ExpectStdout), " ")
-	}
-	return strings.TrimSpace(stdout) == g.ExpectStdout
+	return answer.Holds, nil
 }
 
 // runWith runs the main command (it carries Dir/Env opts): c.runFn when a

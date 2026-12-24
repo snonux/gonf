@@ -31,7 +31,7 @@ func TestSensitiveIDs(t *testing.T) {
 // too old a header.
 func TestRequiredVersion(t *testing.T) {
 	t.Parallel()
-	if CurrentVersion != VersionGuardStdoutFields {
+	if CurrentVersion != VersionNativePatterns {
 		t.Fatalf("CurrentVersion %d: extend RequiredVersion for the new schema", CurrentVersion)
 	}
 	plain := Op{Op: KindFile, Path: "/a"}
@@ -94,9 +94,9 @@ func TestRequiredVersion(t *testing.T) {
 		{"home token after service flags", []Op{{Op: KindService, Name: "s", Payload: ServicePayload{HasFlags: true}}, homeSet(ConfigSetPayload{StagingDir: "${HOME}/s"})}, VersionHomeToken},
 		{"config_set without token", []Op{homeSet(ConfigSetPayload{Members: []ConfigMember{{Key: "a", Path: "/etc/a"}}})}, VersionConfigSet},
 		{"config_set payload on non-config_set op", []Op{{Op: KindFile, Path: "/f", Payload: ConfigSetPayload{Chroot: "${HOME}"}}}, VersionConfigSet},
-		{"file without block", []Op{{Op: KindFile, Path: "/f", Payload: FilePayload{AddLines: []string{"a"}}}}, VersionConfigSet},
+		{"file without block", []Op{owned(FilePayload{AddLines: []string{"a"}})}, VersionConfigSet},
 		{"block", []Op{plain, blockOp("/b")}, VersionBlocks},
-		{"empty block", []Op{{Op: KindFile, Path: "/b", Payload: FilePayload{Blocks: []Block{{Name: "n"}}}}}, VersionBlocks},
+		{"empty block", []Op{owned(FilePayload{Blocks: []Block{{Name: "n"}}})}, VersionBlocks},
 		{"block before home token", []Op{blockOp("/b"), homeSet(ConfigSetPayload{StagingDir: "${HOME}/s"})}, VersionBlocks},
 		{"home token before block", []Op{homeSet(ConfigSetPayload{StagingDir: "${HOME}/s"}), blockOp("/b")}, VersionBlocks},
 		{"block payload on non-file op", []Op{{Op: KindDir, Path: "/d", Payload: FilePayload{Blocks: []Block{{Name: "n"}}}}}, VersionConfigSet},
@@ -106,7 +106,7 @@ func TestRequiredVersion(t *testing.T) {
 			t.Errorf("RequiredVersion(%s) = %d, want %d", tc.name, got, tc.want)
 		}
 	}
-	keyed := Op{Op: KindFile, Path: "/p", Payload: FilePayload{KeyedLines: []KeyedLine{{Key: "k=", Line: "k=v"}}}}
+	keyed := owned(FilePayload{KeyedLines: []KeyedLine{{Key: "k=", Line: "k=v"}}})
 	for _, ops := range [][]Op{
 		{plain, keyed},
 		{{Op: KindFile, Path: "/k", Sensitive: true}, keyed},
@@ -199,7 +199,15 @@ func homeSet(p ConfigSetPayload) Op {
 
 // blockOp is a file op carrying one managed block (WithBlock, schema v27).
 func blockOp(path string) Op {
-	return Op{Op: KindFile, Path: path, Payload: FilePayload{Blocks: []Block{{Name: "hosts", Lines: []string{"a", "b"}}}}}
+	op := owned(FilePayload{Blocks: []Block{{Name: "hosts", Lines: []string{"a", "b"}}}})
+	op.Path = path
+	return op
+}
+
+// owned is a file op that names every attribute, so a line edit in p does
+// not raise the header to v33 by itself (keepsAttributes).
+func owned(p FilePayload) Op {
+	return Op{Op: KindFile, Path: "/f", Mode: "0644", Owner: "root", Group: "0", Payload: p}
 }
 
 func TestManageShellRequiredVersion(t *testing.T) {

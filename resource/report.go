@@ -9,6 +9,7 @@ import (
 
 	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/internal/pathtoken"
+	"git.buetow.org/gonf/internal/pending"
 )
 
 // Status is the outcome of applying a resource.
@@ -90,8 +91,58 @@ func ResetReport() {
 	changedNotes = nil
 }
 
-// Note records the outcome for a resource id.
+// Changing announces that the resource id is about to change, right before
+// its first mutating call. It is what makes a change gate survive a crash or
+// a failure: the plan engine records durably which gated actions the change
+// will owe, so that a later apply still runs them if this one does not get
+// that far (internal/pending). Mutate and Converge announce for their
+// callers; a kind that mutates by hand calls it itself, with the id it then
+// notes. In a dry run nothing changes and nothing is announced.
+func Changing(id string) {
+	if !DryRun() {
+		pending.Announce(id)
+	}
+}
+
+// Undone takes back the change id announced and maybe noted: the resource
+// failed after it, and put back what had been there. So nothing changed for
+// the gates watching id, and the summary does not count it. A resource whose
+// undoing failed must not call it.
+//
+// An earlier change of the same id in this apply stands, and so does what the
+// gates owe for it: the same file can be declared in two tasks.
+func Undone(id string) {
+	if !dropLastChange(id) {
+		pending.Retract(id)
+	}
+}
+
+// dropLastChange removes the change of id from the report when it is what was
+// noted last, and reports whether an earlier change of id remains.
+func dropLastChange(id string) (earlier bool) {
+	reportMu.Lock()
+	defer reportMu.Unlock()
+	if last := len(notes) - 1; last >= 0 && notes[last].id == id && isChangeStatus(notes[last].st) {
+		notes = notes[:last]
+		changedNotes = changedNotes[:len(changedNotes)-1]
+		delete(changedAt, id)
+		for _, i := range changedNotes {
+			if notes[i].id == id {
+				changedAt[id] = i
+			}
+		}
+	}
+	_, earlier = changedAt[id]
+	return earlier
+}
+
+// Note records the outcome for a resource id. A change is announced here as
+// well (Changing), for a kind that did not do so before it mutated: its gates
+// then at least survive a later failure.
 func Note(id string, st Status) {
+	if st == StatusChanged {
+		pending.Announce(id)
+	}
 	reportMu.Lock()
 	defer reportMu.Unlock()
 	if isChangeStatus(st) {
@@ -132,11 +183,28 @@ func NoteIdle(id string, held bool) {
 
 // AnyChanged reports whether any of ids was noted as StatusChanged or
 // StatusWouldChange. For a Directory[path] id, File notes under that path
-// also count (so SyncDir file updates gate daemon-reload).
+// also count (so SyncDir file updates gate daemon-reload). A change an
+// earlier apply made but stopped before acting on counts too, for the gated
+// resource that still owes the action (internal/pending).
 func AnyChanged(ids ...string) bool {
+	if pending.AnyOwed(ids) {
+		return true
+	}
 	reportMu.Lock()
 	defer reportMu.Unlock()
 	return anyChangedFrom(0, ids)
+}
+
+// AllNoted reports whether every one of ids has an outcome in this apply. One
+// without is applied elsewhere (each privilege has an apply of its own) or
+// belongs to a block that is not active on this host.
+func AllNoted(ids ...string) bool {
+	reportMu.Lock()
+	defer reportMu.Unlock()
+	return !slices.ContainsFunc(ids, func(id string) bool {
+		forms := watchForms(id)
+		return !slices.ContainsFunc(notes, func(n note) bool { return slices.Contains(forms, n.id) })
+	})
 }
 
 // ChangedSince is AnyChanged restricted to the notes recorded after the
@@ -146,15 +214,17 @@ func AnyChanged(ids ...string) bool {
 // bus notes under): a change noted before the bus's latest reload is
 // already loaded by the manager, so only a later change needs another
 // reload. The notes are the apply's ordered outcome log, so "after" is
-// apply order.
+// apply order. A change owed from an earlier apply (see AnyChanged) came
+// before everything this one did, so it only counts while anchor has not
+// changed yet.
 func ChangedSince(anchor string, ids ...string) bool {
 	reportMu.Lock()
 	defer reportMu.Unlock()
-	from := 0
-	if at, ok := changedAt[anchor]; ok {
-		from = at + 1
+	at, reloaded := changedAt[anchor]
+	if !reloaded {
+		return pending.AnyOwed(ids) || anyChangedFrom(0, ids)
 	}
-	return anyChangedFrom(from, ids)
+	return anyChangedFrom(at+1, ids)
 }
 
 // anyChangedFrom reports whether any of ids changed according to the notes
@@ -203,6 +273,12 @@ func watchForms(id string) []string {
 		return []string{id}
 	}
 	return []string{id, expanded}
+}
+
+// WatchFires reports whether a change of id, as a resource notes it, fires a
+// change gate watching watch, as a plan records it.
+func WatchFires(watch, id string) bool {
+	return slices.ContainsFunc(watchForms(watch), func(form string) bool { return watchCovers(form, id) })
 }
 
 // watchCovers reports whether a change of id fires a gate watching watch:

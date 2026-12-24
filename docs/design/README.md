@@ -14,15 +14,16 @@ The terse quick reference is [../reference.md](../reference.md).
 | [tasks.md](tasks.md) | `Task`, body-vs-options concept, `RegisterMethods`, Facts/`When*`, `CLI`, `Aggregate` / `AggregateTasks`, `Alias`, `Operational` |
 | [file-dir-link.md](file-dir-link.md) | `File` / `Dir` / `Link` (+ multi-path, lines, sources) |
 | [config-set.md](config-set.md) | `ConfigSet`: validate a multi-file config as one staged set, member change handles |
-| [command.md](command.md) | `Command` with `Unless` / `OnlyIf` / `Creates` |
+| [command.md](command.md) | `Command` with `Unless` / `OnlyIf` / `Creates`, and `Require` |
+| [change-gates.md](change-gates.md) | `OnChange` across applies: what a change still owes after a failed apply |
 | [package.md](package.md) | `Package` / `NoPackage` (dnf, pkg_add, pkg, pkgin) |
 | [user.md](user.md) | additive-only local `User` accounts |
 | [login-class.md](login-class.md) | `LoginClass` / `NoLoginClass` (OpenBSD `/etc/login.conf.d` fragments, OpenBSD-only requirement) |
-| [service.md](service.md) | `Service` / `NoService` (systemd, rcctl, FreeBSD/NetBSD) |
+| [service.md](service.md) | `Service` / `NoService` (systemd, rcctl, FreeBSD/NetBSD), `DaemonReload`, `SystemdUnits` |
 | [timer.md](timer.md) | `Timer` / `NoTimer` (systemd `.timer`, Linux) |
 | [systemdtimer.md](systemdtimer.md) | `SystemdTimer` / `NoSystemdTimer` (install + enable) |
 | [cron.md](cron.md) | `Cron` / `NoCron` (per-user + root crontab) |
-| [helpers.md](helpers.md) | Paths, sync, symlinks, predicates, `GitGlobal`, `List` |
+| [helpers.md](helpers.md) | Paths, sync, scripts, symlinks, predicates, `GitGlobal`, `Sysctls`, `RcConf` and its relatives |
 | [options.md](options.md) | Shared options cheat-sheet |
 | [secrets.md](secrets.md) | `MustSecret` / `OptionalSecret` / `ResolveSecret`, the file provider, typed errors, `SetSecretProvider`, `secret.NewFallback`, the foostore provider |
 | [plan-encryption.md](plan-encryption.md) | Sealed plans: `gonf plan -seal` / `-for`, `gonf apply -identity`, the recipients file, sealing by default, sealed multi-chunk blobs |

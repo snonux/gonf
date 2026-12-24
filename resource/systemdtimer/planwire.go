@@ -2,6 +2,7 @@ package systemdtimer
 
 import (
 	"fmt"
+	"path/filepath"
 	"slices"
 
 	"git.buetow.org/gonf/internal/runners"
@@ -86,6 +87,19 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 		opts = append(opts, opt.WithSensitive)
 	}
 	return EnsureWith(runners.SystemdOf(ctx.Runners), op.Name, opts...)
+}
+
+// WatchedParts implements plan.PartWatcher: the reload in ensureDaemonReload
+// waits for a change of one of the two unit files.
+func (planHandler) WatchedParts(op plan.Op) []string {
+	t := &SystemdTimer{user: op.User}
+	t.base, _ = normalizeName(op.Name)
+	dir, err := t.unitDir()
+	if err != nil {
+		return nil // Apply fails on it, before it changes anything
+	}
+	path := filepath.Join(dir, t.base)
+	return []string{resource.FormatID("File", path+".service"), resource.FormatID("File", path+".timer")}
 }
 
 // presentOptions translates a present systemd_timer op's unit fields into

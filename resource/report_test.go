@@ -28,6 +28,37 @@ func TestDryRunDoesNotWrite(t *testing.T) {
 	}
 }
 
+// TestUndone: only a change noted last is taken back, and an earlier one of
+// the same id stands.
+func TestUndone(t *testing.T) {
+	resource.ResetForTest()
+	t.Cleanup(resource.ResetForTest)
+	want := func(step, summary string, changed bool) {
+		t.Helper()
+		var buf strings.Builder
+		resource.PrintSummary(&buf)
+		if got, _, _ := strings.Cut(buf.String(), "\n"); got != "summary: "+summary {
+			t.Errorf("%s: %s", step, got)
+		}
+		if resource.AnyChanged("File[a]") != changed || resource.AnyChanged("Directory[/d]") {
+			t.Errorf("%s: File[a] or /d has the wrong state", step)
+		}
+	}
+	resource.Undone("File[a]")
+	want("nothing noted", "0 ok, 0 changed, 0 skipped, 0 would-change", false)
+	resource.Note("File[a]", resource.StatusChanged)
+	resource.Note("File[/d/b]", resource.StatusChanged)
+	resource.Undone("File[/d/b]")
+	want("the last change", "0 ok, 1 changed, 0 skipped, 0 would-change", true)
+	resource.Note("File[a]", resource.StatusChanged)
+	resource.Undone("File[a]")
+	want("the second change of one id", "0 ok, 1 changed, 0 skipped, 0 would-change", true)
+	resource.Note("File[/d/b]", resource.StatusOK)
+	resource.Undone("File[/d/b]")
+	resource.Undone("File[a]")
+	want("no change noted last", "1 ok, 1 changed, 0 skipped, 0 would-change", true)
+}
+
 // TestNoteIdle pins the idle note shared by Service and Timer: a
 // gate-held action is reported skipped, a converged resource ok, and
 // neither counts as a change for downstream watchers (even under dry-run).

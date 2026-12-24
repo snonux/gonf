@@ -60,7 +60,7 @@ func (f *File) ensureFile(path string, content []byte) error {
 		if resource.DryRun() {
 			return nil
 		}
-		return f.applyAttributesTo(path)
+		return f.repairAttributes(path, info)
 	}
 
 	return resource.Mutate(id, fmt.Sprintf("update %s", path), func() error {

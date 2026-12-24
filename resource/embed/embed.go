@@ -64,6 +64,19 @@ type Absence struct {
 // uses a pointer receiver so the mutation is visible to the embedding value.
 func (a *Absence) SetAbsent() { a.Absent = true }
 
+// Existing is embedded into the concrete resource types that manage a path
+// and can leave a missing one alone (the IfExists option). The type's apply
+// asks resource.SkipMissing before it touches anything.
+type Existing struct {
+	// IfExists is set by the IfExists option: when the destination has
+	// nothing at the path, the resource is skipped instead of created.
+	IfExists bool
+}
+
+// SetIfExists implements opt.Existable. It uses a pointer receiver so the
+// mutation is visible to the embedding value.
+func (e *Existing) SetIfExists() { e.IfExists = true }
+
 // Sensitivity is embedded into concrete resource types whose recorded op
 // carries a payload that can hold secret material (file content, a synced
 // tree, config-set members, a command's argv and environment, a package

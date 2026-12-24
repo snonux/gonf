@@ -42,6 +42,9 @@ type spec struct {
 	// records; plan apply sets it from a sensitive config_set op
 	// (plan.Op.Sensitive, scan-detected or recorded).
 	sensitive bool
+	// expandCommand expands the validators' arguments (expanded). It is nil
+	// for plan.ExpandCommand, unless an older plan wants them literally.
+	expandCommand func(bin string, args []string) (string, []string, error)
 
 	sys      *system
 	outcomes *outcomeStore

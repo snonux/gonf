@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -135,29 +136,50 @@ func ApplyWithContext(ctx context.Context, ops []Op, facts Facts, planDir string
 	}
 
 	defer gexec.BindContext(ctx)()
-	return applyBody(ctx, body, facts, planDir)
+	return applyBody(ctx, body, ApplyContext{
+		PlanDir: planDir,
+		Facts:   facts,
+		Version: ops[0].Version,
+		Runners: runners.FromContext(ctx),
+	})
 }
 
 // applyBody applies the sorted, pre-flighted plan body line by line. ctx is
 // checked before each line so a canceled apply starts no further op; a
 // command already running is stopped through the internal/exec binding set
-// up by ApplyWithContext. ctx also carries this run's injected backend
-// runners, if any (internal/runners.WithSet), which applyLine reads back out
-// (internal/runners.FromContext) to populate each op's ApplyContext.Runners
-// — a value scoped to this one call, never a package-global.
-func applyBody(ctx context.Context, body []planLine, facts Facts, planDir string) error {
+// up by ApplyWithContext. shared is what the handlers of all ops get. Its
+// Runners are the backend runners a test attached to ctx
+// (internal/runners.WithSet), a value scoped to this one call and never a
+// package-global; they are nil in every real apply. The change gates the body
+// fires, or stops short of, are remembered across applies (owed.go), and what
+// an op creates gets its SELinux label (labels.go).
+func applyBody(ctx context.Context, body []planLine, shared ApplyContext) error {
+	owed := trackOwed(ctx, body, shared.Facts)
+	completed := false // stays false when an op fails or panics
+	defer func() { owed.finish(completed) }()
+	relabel := trackLabels(ctx)
+	defer relabel.finish()
+
 	var stack []bool
-	for _, l := range body {
+	for i, l := range body {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("plan: apply %s before line %d: %w", stopCause(err), l.line, err)
 		}
-		if err := applyLine(ctx, l.op, facts, planDir, &stack); err != nil {
+		step := func() error {
+			return relabel.during(func() error { return applyLine(ctx, l.op, shared, &stack) })
+		}
+		apply := step
+		if whenActive(stack) {
+			apply = func() error { return owed.during(ctx, i, step) }
+		}
+		if err := apply(); err != nil {
 			return fmt.Errorf("plan: apply line %d: %w", l.line, err)
 		}
 	}
 	if len(stack) != 0 {
 		return fmt.Errorf("plan: apply: %d unclosed when_begin", len(stack))
 	}
+	completed = true
 	return nil
 }
 
@@ -354,7 +376,7 @@ func kahnStable(run []planLine, indeg []int, waiters [][]int) ([]planLine, error
 	return sorted, nil
 }
 
-func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[]bool) error {
+func applyLine(ctx context.Context, op Op, shared ApplyContext, stack *[]bool) error {
 	active := whenActive(*stack)
 
 	switch op.Op {
@@ -362,7 +384,7 @@ func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[
 		ok := false
 		if active {
 			var err error
-			ok, err = evalAll(op.All, facts)
+			ok, err = evalAll(op.All, shared.Facts)
 			if err != nil {
 				return err
 			}
@@ -370,7 +392,7 @@ func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[
 			// (requirement scopes are host-fact only, so the outcome cannot
 			// change mid-apply); this is a defensive second check.
 			if !ok && op.Require != "" {
-				return requirementError(op, facts)
+				return requirementError(op, shared.Facts)
 			}
 		}
 		*stack = append(*stack, active && ok)
@@ -390,7 +412,7 @@ func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[
 	if !active {
 		return nil
 	}
-	return applyActiveWithFacts(ctx, op, planDir, facts)
+	return applyActive(ctx, op, shared)
 }
 
 func whenActive(stack []bool) bool {
@@ -406,47 +428,48 @@ func whenActive(stack []bool) bool {
 // kind" — so this package needs no resource/<kind> imports: it only knows
 // the Handler interface, never a concrete resource kind. (plan does import
 // the kind-neutral resource core and resource/options, e.g. for the apply
-// report and OwnerGroupOptions/GuardOptions below; see Handler in
+// report and PathOptions/GuardOptions below; see Handler in
 // handler.go for the layering.)
-func applyActive(op Op, planDir string) error {
-	return applyActiveWithFacts(context.Background(), op, planDir, Facts{})
-}
-
-// applyActiveWithFacts builds op's ApplyContext and dispatches to its
-// handler. Runners comes from ctx (internal/runners.FromContext): nil in
-// every real apply, or the *runners.Set a test attached to ctx via
-// internal/runners.WithSet before calling ApplyWithContext, scoped to this
-// one call only.
 //
-// PlanDir is planDir, except for an op whose blob is a sealed sticky-dir
-// ref an elevated push chunk decrypted into its private run dir
-// (internal/cli, task 0g2): internal/sealeddir.Resolve maps exactly those
+// The handler gets shared, but with another PlanDir for an op whose blob is a
+// sealed sticky-dir ref an elevated push chunk decrypted into its private run
+// dir (internal/cli, task 0g2): internal/sealeddir.Resolve maps exactly those
 // refs to that private directory, so they are never read from the login
 // user's sticky dir, while the chunk's other refs still are. Without such
-// an override on ctx, Resolve returns planDir unchanged.
-func applyActiveWithFacts(ctx context.Context, op Op, planDir string, facts Facts) error {
-	if h, ok := HandlerFor(op.Op); ok {
-		dir := sealeddir.Resolve(ctx, op.Blob, planDir)
-		return h.Apply(op, ApplyContext{PlanDir: dir, Facts: facts, Runners: runners.FromContext(ctx)})
+// an override on ctx, Resolve returns the plan's own directory.
+func applyActive(ctx context.Context, op Op, shared ApplyContext) error {
+	h, ok := HandlerFor(op.Op)
+	if !ok {
+		return fmt.Errorf("unknown op %q", op.Op)
 	}
-	return fmt.Errorf("unknown op %q", op.Op)
+	shared.PlanDir = sealeddir.Resolve(ctx, op.Blob, shared.PlanDir)
+	return h.Apply(op, shared)
 }
 
-// OwnerGroupOptions converts an op's recorded owner/group into options. Both
-// are only appended when non-empty: an omitted field must leave ownership to
-// the apply-side defaults instead of forcing WithOwner(""). Shared by every
-// resource kind's plan.Handler.Apply that carries owner/group on the wire
-// (file, dir, sync_dir, ensure_dir, ensure_file), so the "empty means unset" rule cannot
-// drift between them.
-func OwnerGroupOptions(op Op) []opt.FileDirOption {
+// PathOptions converts what every op with a destination path shares (mode,
+// owner, group, if_exists) into options. An omitted field adds none: it must
+// leave the apply-side defaults alone instead of forcing WithOwner(""). The
+// handlers of all these kinds (file, dir, sync_dir, ensure_dir, ensure_file)
+// use it, so the "empty means unset" rule cannot drift between them.
+func PathOptions(op Op) ([]opt.FileDirOption, error) {
 	var opts []opt.FileDirOption
+	if op.Mode != "" {
+		mode, err := ParseMode(op.Mode)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", op.Op, err)
+		}
+		opts = append(opts, opt.WithMode(mode))
+	}
 	if op.Owner != "" {
 		opts = append(opts, opt.WithOwner(op.Owner))
 	}
 	if op.Group != "" {
 		opts = append(opts, opt.WithGroup(op.Group))
 	}
-	return opts
+	if op.IfExists {
+		opts = append(opts, opt.IfExists)
+	}
+	return opts, nil
 }
 
 // GuardOptions converts a recorded Guard into the single Unless or OnlyIf
@@ -455,20 +478,52 @@ func OwnerGroupOptions(op Op) []opt.FileDirOption {
 // resource/cmd's plan.Handler.Apply (the only current caller) does not
 // duplicate the field mapping.
 func GuardOptions(g *Guard, unless bool) []opt.CommandOption {
-	var gopts []opt.GuardOption
-	switch {
-	case g.StdoutFields:
-		gopts = append(gopts, opt.ExpectStdoutFields(g.ExpectStdout))
-	case g.ExpectStdout != "":
-		gopts = append(gopts, opt.ExpectStdout(g.ExpectStdout))
-	}
-	if g.ExpectExit != nil {
-		gopts = append(gopts, opt.ExpectExit(*g.ExpectExit))
-	}
+	gopts := GuardExpectations(g)
 	if unless {
 		return []opt.CommandOption{opt.Unless(g.Bin, append([]string(nil), g.Args...), gopts...)}
 	}
 	return []opt.CommandOption{opt.OnlyIf(g.Bin, append([]string(nil), g.Args...), gopts...)}
+}
+
+// GuardExpectations converts what a recorded Guard expects of its probe into
+// options. An empty expect_stdout alone means any output: only a schema 33
+// plan can say that it wants none (StdoutEmpty).
+func GuardExpectations(g *Guard) []opt.GuardOption {
+	var expect []opt.GuardOption
+	switch {
+	case g.StdoutEmpty:
+		expect = append(expect, opt.ExpectNoStdout())
+	case g.StdoutLine:
+		expect = append(expect, opt.ExpectStdoutLine(g.ExpectStdout))
+	case g.StdoutFields:
+		expect = append(expect, opt.ExpectStdoutFields(g.ExpectStdout))
+	case g.ExpectStdout != "":
+		expect = append(expect, opt.ExpectStdout(g.ExpectStdout))
+	}
+	if g.ExpectExit != nil {
+		expect = append(expect, opt.ExpectExit(*g.ExpectExit))
+	}
+	return expect
+}
+
+// GuardFromDraft converts a package-neutral guard draft to its wire form.
+func GuardFromDraft(d *resource.PlanGuardDraft) *Guard {
+	if d == nil {
+		return nil
+	}
+	g := &Guard{
+		Bin:          d.Bin,
+		Args:         slices.Clone(d.Args),
+		ExpectStdout: d.ExpectStdout,
+		StdoutFields: d.StdoutFields,
+		StdoutLine:   d.StdoutLine,
+		StdoutEmpty:  d.StdoutEmpty,
+	}
+	if d.ExpectExit != nil {
+		exit := *d.ExpectExit
+		g.ExpectExit = &exit
+	}
+	return g
 }
 
 // EvalPredicates reports whether every predicate of preds holds for facts,

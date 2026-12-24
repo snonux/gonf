@@ -55,10 +55,7 @@ func shellvars() {
 
 func script() {
 	body := envOr("GREETING_SCRIPT", "#!/bin/sh\necho hello from gonfy\n")
-	// WithValidation needs an absolute path, and DestHome records the
-	// placeholder ${HOME}. Home is the controller's home: the same machine
-	// for a local run like this one.
-	File(Home("gonf-tutorial/hello.sh"),
+	File(DestHome("gonf-tutorial/hello.sh"),
 		WithContent(body), WithMode(0o755),
 		// gonf writes a candidate file, runs "sh -n <candidate>" and only
 		// replaces the live file when that exits 0.
@@ -75,8 +72,7 @@ func greeter() {
 		// Both files are staged together, then the validator runs the
 		// staged main.sh, which sources the staged lib.sh.
 		WithSetValidation("sh", List(MemberPath("main.sh"))))
-	// ${HOME} is not expanded in argv, but it is in WithDir.
-	Command("sh", List("main.sh"), WithDir(DestHome("gonf-tutorial/greeter")),
+	Command("sh", List(DestHome("gonf-tutorial/greeter/main.sh")),
 		WithName("run-greeter"), OnChange(set))
 }
 
@@ -155,6 +151,9 @@ summary: 1 ok, 0 changed, 0 skipped, 0 would-change
   appended their lines.
 - Everything else (`# app.conf`, `user=paul`) stayed as it was.
 
+The task names a mode, so gonf sets it. A line edit without `WithMode`,
+`WithOwner` or `WithGroup` leaves the permissions of the file alone.
+
 Lines outside gonf's ownership stay untouched on later runs too:
 
 ```text
@@ -204,6 +203,44 @@ summary: 1 ok, 0 changed, 0 skipped, 0 would-change
 
 Reference: [File](../reference.md#file) (keyed lines and managed blocks).
 
+## Owning a row of a table
+
+Some files are tables: one row per thing, with the columns aligned by
+spaces. `WithKeyedRow` owns the row that has your key in its first column.
+This task and the one about [fragments](#check-a-fragment-where-it-lives)
+are in a second recipe, `ch04-live`:
+
+```go
+func table() {
+	// Own the row whose first column is "gonfy". The rest of the table,
+	// and how its columns are aligned, belongs to others.
+	File(DestHome("gonf-tutorial/lodgers"), WithKeyedRow("gonfy beaver 3"))
+}
+```
+
+```text
+$ mkdir -p ~/gonf-tutorial; printf 'name    kind    beds\ngonfy   beaver  2\ngonfyx  otter   1\n' > ~/gonf-tutorial/lodgers; chmod 664 ~/gonf-tutorial/lodgers
+$ ./gonf table
+2026/12/24 20:55:04 file /home/paul/gonf-tutorial/lodgers: keyed line "gonfy" replaces 1 existing line(s)
+2026/12/24 20:55:04 updated /home/paul/gonf-tutorial/lodgers
+summary: 0 ok, 1 changed, 0 skipped, 0 would-change
+$ cat ~/gonf-tutorial/lodgers; stat -c %a ~/gonf-tutorial/lodgers
+name    kind    beds
+gonfy beaver 3
+gonfyx  otter   1
+664
+$ sed -i 's/^gonfy beaver 3/gonfy   beaver  3/' ~/gonf-tutorial/lodgers
+$ ./gonf table
+summary: 1 ok, 0 changed, 0 skipped, 0 would-change
+```
+
+The row was replaced in place, and `gonfyx` is another key. gonf compares
+columns, not spaces, so lining the row up by hand is no change. The task
+names no mode, so the file kept its `0664`. `Newsyslog` (chapter 7) is this
+option for `/etc/newsyslog.conf`.
+
+Reference: [File](../reference.md#file) (keyed rows).
+
 ## Validate before installing
 
 > 🦫 **Gonfy says:** I test every new stick before it goes into the dam. A broken one never replaces a working one.
@@ -215,11 +252,11 @@ broken one:
 
 ```text
 $ ./gonf script
-2026/09/26 08:23:12 updated /home/paul/gonf-tutorial/hello.sh
+2026/12/24 20:55:19 updated /home/paul/gonf-tutorial/hello.sh
 summary: 0 ok, 1 changed, 0 skipped, 0 would-change
 $ GREETING_SCRIPT="$(printf "#!/bin/sh\nif then\n")" ./gonf script
 summary: 0 ok, 0 changed, 0 skipped, 0 would-change
-error: chunk 0: plan: apply line 2: file /home/paul/gonf-tutorial/hello.sh: validation by sh failed: exit status 2: validator output: /home/paul/gonf-tutorial/hello.sh.gonfvalidate963692649: 2: Syntax error: "then" unexpected
+error: chunk 0: plan: apply line 2: file /home/paul/gonf-tutorial/hello.sh: validation by sh failed: exit status 2: validator output: /home/paul/gonf-tutorial/hello.sh.gonfvalidate3923835324: line 2: syntax error near unexpected token `then' | /home/paul/gonf-tutorial/hello.sh.gonfvalidate3923835324: line 2: `if then'
 [exit status 1]
 $ cat /home/paul/gonf-tutorial/hello.sh
 #!/bin/sh
@@ -230,11 +267,82 @@ The broken script never reached `hello.sh`. The error names the file, the
 validator and what it printed. The `chunk 0: plan: apply line 2` prefix
 says where in the plan the apply stopped; you can ignore it for now
 (chapter 15 reads such errors in detail). Use this for anything a typo can
-take down: `sshd -t`, `nginx -t`, `httpd -n`, `visudo -c`.
+take down: `sshd -t`, `nginx -t`, `httpd -n`, `visudo -c`. It also works with
+line edits: the candidate is then the edited file.
+
+For a script, `WithSyntaxCheck` ([chapter 3](03-files.md#installing-a-script))
+finds the right interpreter by itself.
 
 ![WithValidation: the candidate replaces the live file only when the validator exits 0](img/ch04-2.svg)
 
 Reference: [File](../reference.md#file) (validation).
+
+## Check a fragment where it lives
+
+> 🦫 **Gonfy says:** Some sticks can only be judged in the dam. I push them in, watch the water, and pull them out again if it leaks.
+
+A file in a `conf.d` directory often means nothing on its own, only together
+with the file that includes it, so there is no candidate to check.
+`WithLiveValidation` installs the file, checks the real configuration, and
+puts the old file back when the check fails. In this task of `ch04-live`,
+`lodge.sh` says what a room is and reads every file in `rooms.d`:
+
+```go
+// lodgeSh knows what a room is; the fragments in rooms.d use it.
+const lodgeSh = `#!/bin/sh
+room() {
+	[ "$2" -gt 0 ] || { echo "$1 has no beds" >&2; exit 1; }
+}
+for fragment in "$(dirname "$0")"/rooms.d/*; do . "$fragment"; done
+`
+
+func rooms() {
+	lodge := DestHome("gonf-tutorial/rooms")
+	main := File(lodge+"/lodge.sh", WithContent(lodgeSh), WithMode(0o755), WithParents)
+
+	room := "room gonfy 3\n"
+	if other := os.Getenv("ROOM"); other != "" {
+		room = other + "\n"
+	}
+	// On its own the fragment means nothing, so a candidate cannot be
+	// checked. This runs the real lodge.sh with the new fragment in place,
+	// and takes it out again when that fails.
+	fragment := File(lodge+"/rooms.d/gonfy", WithContent(room), WithMode(0o644), WithParents,
+		DependsOn(main), WithLiveValidation("sh", List(lodge+"/lodge.sh")))
+	Sh("echo 'the lodge opens'", OnChange(fragment))
+}
+```
+
+```text
+$ ./gonf rooms
+2026/12/24 20:55:04 created directory /home/paul/gonf-tutorial/rooms
+2026/12/24 20:55:04 updated /home/paul/gonf-tutorial/rooms/lodge.sh
+2026/12/24 20:55:04 created directory /home/paul/gonf-tutorial/rooms/rooms.d
+2026/12/24 20:55:04 updated /home/paul/gonf-tutorial/rooms/rooms.d/gonfy
+2026/12/24 20:55:04 running Command[echo the lodge opens]: echo the lodge opens
+summary: 0 ok, 3 changed, 0 skipped, 0 would-change
+$ ROOM="room gonfy 0" ./gonf rooms
+2026/12/24 20:55:04 updated /home/paul/gonf-tutorial/rooms/rooms.d/gonfy
+summary: 1 ok, 0 changed, 0 skipped, 0 would-change
+error: chunk 0: plan: apply line 3: file /home/paul/gonf-tutorial/rooms/rooms.d/gonfy: live validation by sh failed: exit status 1: validator output: gonfy has no beds; the previous /home/paul/gonf-tutorial/rooms/rooms.d/gonfy is back in place
+[exit status 1]
+$ cat ~/gonf-tutorial/rooms/rooms.d/gonfy
+room gonfy 3
+$ ROOM="room gonfy 4" ./gonf rooms
+2026/12/24 20:55:04 updated /home/paul/gonf-tutorial/rooms/rooms.d/gonfy
+2026/12/24 20:55:04 running Command[echo the lodge opens]: echo the lodge opens
+summary: 1 ok, 2 changed, 0 skipped, 0 would-change
+```
+
+The room without beds was in place only while the check ran, and the gated
+command did not run for it. Real checks of this kind are `sshd -t` for a
+file in `sshd_config.d` or `unbound-checkconf` for a local zone.
+
+Prefer `WithValidation` when the file can be checked alone: then a bad
+version never becomes live at all. `WithLiveValidation` checks on every
+apply, also when the file did not change, and never in a dry run.
+
+Reference: [File](../reference.md#file) (live validation).
 
 ## Several files, one check: ConfigSet
 
@@ -258,8 +366,7 @@ func greeter() {
 		// Both files are staged together, then the validator runs the
 		// staged main.sh, which sources the staged lib.sh.
 		WithSetValidation("sh", List(MemberPath("main.sh"))))
-	// ${HOME} is not expanded in argv, but it is in WithDir.
-	Command("sh", List("main.sh"), WithDir(DestHome("gonf-tutorial/greeter")),
+	Command("sh", List(DestHome("gonf-tutorial/greeter/main.sh")),
 		WithName("run-greeter"), OnChange(set))
 }
 ```
@@ -281,13 +388,13 @@ Apply it:
 
 ```text
 $ ./gonf greeter
-2026/09/26 08:23:12 created directory /home/paul/gonf-tutorial/greeter
-2026/09/26 08:23:12 config set greeter: published /home/paul/gonf-tutorial/greeter/lib.sh
-2026/09/26 08:23:12 config set greeter: published /home/paul/gonf-tutorial/greeter/main.sh
-2026/09/26 08:23:12 running Command[run-greeter]: sh main.sh
+2026/12/24 20:55:20 created directory /home/paul/gonf-tutorial/greeter
+2026/12/24 20:55:20 config set greeter: published /home/paul/gonf-tutorial/greeter/lib.sh
+2026/12/24 20:55:20 config set greeter: published /home/paul/gonf-tutorial/greeter/main.sh
+2026/12/24 20:55:20 running Command[run-greeter]: sh /home/paul/gonf-tutorial/greeter/main.sh
 summary: 0 ok, 5 changed, 0 skipped, 0 would-change
 $ ./gonf greeter
-2026/09/26 08:23:12 skipping Command[run-greeter]: no watched dependency changed
+2026/12/24 20:55:20 skipping Command[run-greeter]: no watched dependency changed
 summary: 4 ok, 0 changed, 1 skipped, 0 would-change
 ```
 
@@ -298,26 +405,26 @@ place in `main.sh`, and the set repairs it and fires the command again:
 ```text
 $ sed -i s/gonfy/woodpecker/ ~/gonf-tutorial/greeter/main.sh
 $ ./gonf -verbose greeter
-2026/09/26 08:23:12 Registered resource Directory[${HOME}/gonf-tutorial/greeter]
-2026/09/26 08:23:12 Registered resource ConfigSet[greeter]
-2026/09/26 08:23:12 Registered resource ConfigSetMember[greeter/lib.sh]
-2026/09/26 08:23:12 Registered resource ConfigSetMember[greeter/main.sh]
-2026/09/26 08:23:12 Registered resource Command[run-greeter]
-2026/09/26 08:23:12 processing directory: /home/paul/gonf-tutorial/greeter
-2026/09/26 08:23:12 directory /home/paul/gonf-tutorial/greeter already exists
-2026/09/26 08:23:12 set owner root:0 for /home/paul/gonf-tutorial/greeter
-2026/09/26 08:23:12 set mode -rwxr-xr-x for /home/paul/gonf-tutorial/greeter
-2026/09/26 08:23:12 config set greeter: validator sh accepted the staged set
-2026/09/26 08:23:12 set owner root:0 for /home/paul/gonf-tutorial/greeter/lib.sh
-2026/09/26 08:23:12 set mode -rw-r--r-- for /home/paul/gonf-tutorial/greeter/lib.sh
-2026/09/26 08:23:12 created temporary file /home/paul/gonf-tutorial/greeter/main.sh.gonftmp411991458
-2026/09/26 08:23:12 renaming /home/paul/gonf-tutorial/greeter/main.sh.gonftmp411991458 to /home/paul/gonf-tutorial/greeter/main.sh
-2026/09/26 08:23:12 synced directory /home/paul/gonf-tutorial/greeter to make the rename durable
-2026/09/26 08:23:12 set owner root:0 for /home/paul/gonf-tutorial/greeter/main.sh
-2026/09/26 08:23:12 set mode -rwxr-xr-x for /home/paul/gonf-tutorial/greeter/main.sh
-2026/09/26 08:23:12 config set greeter: published /home/paul/gonf-tutorial/greeter/main.sh
-2026/09/26 08:23:12 running Command[run-greeter]: sh main.sh
-2026/09/26 08:23:12 Command[run-greeter] stdout: hello, gonfy
+2026/12/24 20:55:20 Registered resource Directory[${HOME}/gonf-tutorial/greeter]
+2026/12/24 20:55:20 Registered resource ConfigSet[greeter]
+2026/12/24 20:55:20 Registered resource ConfigSetMember[greeter/lib.sh]
+2026/12/24 20:55:20 Registered resource ConfigSetMember[greeter/main.sh]
+2026/12/24 20:55:20 Registered resource Command[run-greeter]
+2026/12/24 20:55:20 processing directory: /home/paul/gonf-tutorial/greeter
+2026/12/24 20:55:20 directory /home/paul/gonf-tutorial/greeter already exists
+2026/12/24 20:55:20 set owner paul:1001 for /home/paul/gonf-tutorial/greeter
+2026/12/24 20:55:20 set mode -rwxr-xr-x for /home/paul/gonf-tutorial/greeter
+2026/12/24 20:55:20 config set greeter: validator sh accepted the staged set
+2026/12/24 20:55:20 set owner paul:1001 for /home/paul/gonf-tutorial/greeter/lib.sh
+2026/12/24 20:55:20 set mode -rw-r--r-- for /home/paul/gonf-tutorial/greeter/lib.sh
+2026/12/24 20:55:20 created temporary file /home/paul/gonf-tutorial/greeter/main.sh.gonftmp3921289996
+2026/12/24 20:55:20 renaming /home/paul/gonf-tutorial/greeter/main.sh.gonftmp3921289996 to /home/paul/gonf-tutorial/greeter/main.sh
+2026/12/24 20:55:20 synced directory /home/paul/gonf-tutorial/greeter to make the rename durable
+2026/12/24 20:55:20 set owner paul:1001 for /home/paul/gonf-tutorial/greeter/main.sh
+2026/12/24 20:55:20 set mode -rwxr-xr-x for /home/paul/gonf-tutorial/greeter/main.sh
+2026/12/24 20:55:20 config set greeter: published /home/paul/gonf-tutorial/greeter/main.sh
+2026/12/24 20:55:20 running Command[run-greeter]: sh /home/paul/gonf-tutorial/greeter/main.sh
+2026/12/24 20:55:20 Command[run-greeter] stdout: hello, gonfy
 summary: 2 ok, 3 changed, 0 skipped, 0 would-change
 ```
 
@@ -417,13 +524,13 @@ Reference: [ConfigSet](../reference.md#configset).
 
 ```text
 $ ./gonf plan -redacted lines greeter
-{"op":"plan_preview","version":27,"id":"plan"}
+{"op":"plan_preview","version":33,"id":"plan"}
 {"op":"file","id":"File[${HOME}/gonf-tutorial/app.conf]","path":"${HOME}/gonf-tutorial/app.conf","mode":"0644","add_lines":["log_level=info","color=yes","mascot=gonfy"],"remove_lines":["debug=true"],"keyed_lines":[{"key":"port=","line":"port=8080"},{"key":"greeting=","line":"greeting=\"hello from gonfy\""}],"blocks":[{"name":"peers","lines":["peer=10.0.0.1","peer=10.0.0.2"]}]}
 {"op":"dir","id":"Directory[${HOME}/gonf-tutorial/greeter]","path":"${HOME}/gonf-tutorial/greeter","mode":"0755"}
 {"op":"config_set","id":"ConfigSet[greeter]","name":"greeter","members":[{"key":"lib.sh","path":"${HOME}/gonf-tutorial/greeter/lib.sh","content_b64":"Z3JlZXQoKSB7IGVjaG8gImhlbGxvLCAkMSI7IH0K","mode":"0644"},{"key":"main.sh","path":"${HOME}/gonf-tutorial/greeter/main.sh","content_b64":"IyEvYmluL3NoCi4gAGdvbmYtbWVtYmVyLXBhdGg6bGliLnNoAApncmVldCBnb25meQo=","mode":"0755"}],"validators":[{"bin":"sh","args":["\u0000gonf-member-path:main.sh\u0000"]}]}
 {"op":"config_set_member","id":"ConfigSetMember[greeter/lib.sh]","path":"${HOME}/gonf-tutorial/greeter/lib.sh","name":"greeter","member":"lib.sh","deps":["ConfigSet[greeter]"]}
 {"op":"config_set_member","id":"ConfigSetMember[greeter/main.sh]","path":"${HOME}/gonf-tutorial/greeter/main.sh","name":"greeter","member":"main.sh","deps":["ConfigSet[greeter]"]}
-{"op":"command","id":"Command[run-greeter]","name":"run-greeter","bin":"sh","args":["main.sh"],"dir":"${HOME}/gonf-tutorial/greeter","if_changed":true,"watch":["ConfigSet[greeter]"],"deps":["ConfigSet[greeter]"]}
+{"op":"command","id":"Command[run-greeter]","name":"run-greeter","bin":"sh","args":["${HOME}/gonf-tutorial/greeter/main.sh"],"if_changed":true,"watch":["ConfigSet[greeter]"],"deps":["ConfigSet[greeter]"]}
 wrote redacted preview to stdout (7 ops, 0 secret-bearing; not a plan, cannot be applied)
 ```
 

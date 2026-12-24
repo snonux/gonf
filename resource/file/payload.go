@@ -57,6 +57,10 @@ type Payload struct {
 	// filename.
 	ValidationBin  string
 	ValidationArgs []string
+	// LiveValidation is the WithLiveValidation argv, nil without one.
+	LiveValidation *resource.PlanArgv
+	// SyntaxCheck is set by WithSyntaxCheck.
+	SyntaxCheck bool
 	// AddLines appends lines to a file when missing (line-in-file).
 	AddLines []string
 	// RemoveLines removes matching lines from a file.
@@ -78,6 +82,9 @@ func (p Payload) Clone() resource.DraftPayload {
 	c := p
 	c.TemplateData = slices.Clone(p.TemplateData)
 	c.ValidationArgs = slices.Clone(p.ValidationArgs)
+	if p.LiveValidation != nil {
+		c.LiveValidation = &resource.PlanArgv{Bin: p.LiveValidation.Bin, Args: slices.Clone(p.LiveValidation.Args)}
+	}
 	c.AddLines = slices.Clone(p.AddLines)
 	c.RemoveLines = slices.Clone(p.RemoveLines)
 	c.KeyedLines = slices.Clone(p.KeyedLines)

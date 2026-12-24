@@ -11,7 +11,7 @@
 // sticky dir, so one apply needs two plan directories: the private one for
 // the sealed refs and the sticky one for the rest. plan.ApplyWithContext
 // takes a single planDir, so the private one travels here instead, as a
-// context value that plan's applyActiveWithFacts consults (Resolve) when it
+// context value that plan's applyActive consults (Resolve) when it
 // builds each op's plan.ApplyContext.PlanDir. resource/file and
 // resource/dir therefore keep reading an ordinary plaintext blob from
 // whatever PlanDir they are given and need no change at all.

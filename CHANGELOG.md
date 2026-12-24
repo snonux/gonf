@@ -3,7 +3,51 @@
 Release notes for gonf. Each release is also an annotated `v*` tag; for
 releases before v0.17.0 the tag message and the git log are the notes.
 
-## Unreleased
+## v0.28.0 (2026-12-24)
+
+This release makes patterns native that recipes had to build from shell
+scripts, checksum files and wrappers. Plans that use one of the new features
+need schema 33 on the destination. Plans recorded by an earlier version keep
+their meaning. For recipes, three defaults change; they are marked below.
+
+- A change gate survives a failed apply. `OnChange` used to look only at the
+  running apply: when that stopped between writing a file and restarting the
+  daemon, the next apply found the file converged and never restarted it. Now
+  gonf remembers what a change still owes and the next apply catches up. The
+  markers live in `/var/lib/gonf/pending` (`/var/db/gonf/pending` on the BSDs
+  and macOS, `~/.local/state/gonf/pending` without root). Recipes need no
+  checksum stamps for this any more. A gated reboot is not repeated.
+- Behaviour change: a line edit (`WithLine`, `WithKeyedLine`, `WithBlock`, ...)
+  keeps the mode, owner and group of the file it edits. Before, one that did
+  not name them reset the file to `0640` and the applying account. Without root,
+  editing a file of another account now fails instead of taking it over; name
+  the account with `WithOwner` and `WithGroup` if that is what you want.
+- SELinux: what gonf creates or replaces gets the label the policy names for
+  its path, so recipes need no `restorecon` for files gonf writes.
+- `Require(message, bin, args...)` stops the apply unless a check holds, and
+  says why. It is checked in dry runs too.
+- `RcConf`, `LoaderConf` and `Newsyslog` set entries of `/etc/rc.conf`,
+  `/boot/loader.conf` and `/etc/newsyslog.conf`. `WithKeyedRow` is the general
+  form of the last one: a keyed line for tables, compared column by column.
+- `Script(path, src)` installs an executable: mode `0755`, missing parent
+  directories created, syntax checked by its own interpreter first. The parts
+  are also file options, `WithParents` and `WithSyntaxCheck`.
+- `SystemdUnits` installs unit files itself: `UnitFile(src)`,
+  `UnitFileAs(name, src)` (also for drop-ins) and `UnitContent(name, content)`.
+- `IfExists` on a file or directory manages it only when it is there.
+- `WithLiveValidation(bin, args)` checks the real configuration with the new
+  file in place and puts the old one back when the check fails, for fragments
+  that mean nothing on their own. `WithValidation` now accepts line edits.
+- Guards: `ExpectStdoutLine(s)` and `ExpectNoStdout()`.
+- Behaviour change: a guard whose program is not installed does not succeed,
+  instead of failing the apply.
+- Behaviour change: a program or argument that starts with `${HOME}`
+  (`DestHome`) is expanded on the destination, in commands, guards and
+  validators. Before, it was passed on literally.
+- `WithShellVar` and `RcConf` refuse to replace a value that goes on in the next
+  line. Before, they replaced its first line and left the rest behind.
+- `NoCron(name, WithLegacyCommand(cmd))` also removes the unmanaged entry of a
+  retired job.
 
 ## v0.27.0 (2026-12-23)
 

@@ -56,7 +56,7 @@ rejects `-u` for your own account without privileges). Other users still use
 | `WithMinute` / `WithHour` / `WithMonthday` / `WithMonth` / `WithWeekday` | Schedule fields (default `*`) |
 | `WithCronEnv` | Environment line `KEY=VAL` above the job |
 | `WithSchedule("m h dom mon dow")` | All five schedule fields at once |
-| `WithLegacyCommand` | Remove unmanaged entries with this exact command, on any schedule, before creating this job; cannot be used with `NoCron` |
+| `WithLegacyCommand` | Remove unmanaged entries with this exact command, on any schedule, before creating this job; with `NoCron`, together with it (schema 33) |
 | `IsAbsent` / `NoCron` | Remove the named job |
 
 ## Changing a job
@@ -111,7 +111,11 @@ identical to the job is replaced in place rather than removed;
 dropping it now relies on the default, which is stricter: the old line's
 schedule must match too, and dropping it removes `legacy_command` from the
 recorded op. A malformed Gonf marker disables both kinds of adoption for
-that apply. `NoCron` adopts nothing.
+that apply. `NoCron` adopts nothing by itself: it has no command to compare
+with. `NoCron(name, WithLegacyCommand(cmd))` names one, for a job that is
+retired before every host has gonf's block. An older destination refuses the
+field on an absent job, but only when it gets there, so such a plan requires
+schema 33.
 
 Each reconciliation holds an advisory lock for that crontab across its
 read/merge/write transaction. This prevents two Gonf processes from losing

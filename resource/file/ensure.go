@@ -32,6 +32,7 @@ func ensureAbsentWithID(path, id string) error {
 		return nil
 	}
 
+	resource.Changing(id)
 	if err := os.Remove(path); err != nil {
 		if os.IsNotExist(err) {
 			resource.Note(id, resource.StatusOK)
@@ -52,7 +53,7 @@ func (f *File) ensurePresent() error {
 	path := f.targetPath()
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		return f.ensureFile(path, []byte{})
+		return f.ensureValidatedFile(path, []byte{})
 	}
 	if err != nil {
 		return fmt.Errorf("failed to stat %s: %w", path, err)
@@ -76,18 +77,8 @@ func (f *File) ensurePresent() error {
 		return nil
 	}
 
-	attrs := *f
-	attrs.ids = nil // resolved for f's user and group, not the narrowed ones
-	if !attrs.modeSet {
-		attrs.mode = info.Mode()
-	}
-	if !attrs.userSet {
-		attrs.user = ""
-	}
-	if !attrs.groupSet {
-		attrs.group = ""
-	}
-	if err := attrs.applyAttributesTo(path); err != nil {
+	resource.Changing(id)
+	if err := f.explicitAttributes(info).applyAttributesTo(path); err != nil {
 		return err
 	}
 	resource.Note(id, resource.StatusChanged)

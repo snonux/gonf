@@ -65,6 +65,7 @@ func pruneTreeExcluded(d *Dir) error {
 			logger.Info("dry-run: would prune %s", path)
 			continue
 		}
+		resource.Changing(resource.FormatID("File", path))
 		if err := os.RemoveAll(path); err != nil {
 			return fmt.Errorf("failed to prune %s: %w", path, err)
 		}

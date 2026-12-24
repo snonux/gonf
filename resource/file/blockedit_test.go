@@ -221,7 +221,9 @@ func TestBlocksSurvivePlanRoundTrip(t *testing.T) {
 	resource.ResetRepository()
 	path := filepath.Join(t.TempDir(), "hosts")
 	writeTestFile(t, path, loopback+hostsBegin+"\nstale\n"+hostsEnd+"\n"+toolLine)
-	f, err := build(path, WithBlock("fleet", "10.0.0.1 a"), WithLine("z"), WithMode(0o644))
+	// Every attribute is named: leaving one out would raise the header to v33.
+	uname, gid, _ := currentOwnerForTest(t)
+	f, err := build(path, WithBlock("fleet", "10.0.0.1 a"), WithLine("z"), WithMode(0o644), WithOwner(uname), WithGroup(gid))
 	if err != nil {
 		t.Fatal(err)
 	}

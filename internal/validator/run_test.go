@@ -22,7 +22,7 @@ func TestRunInUsesWorkingDirectory(t *testing.T) {
 	if err := RunIn(dir, "sh", []string{"-c", "test -f marker"}); err != nil {
 		t.Fatalf("RunIn in %s: %v", dir, err)
 	}
-	if err := Run("sh", []string{"-c", "test -f marker"}); err == nil {
+	if err := Run(nil, "sh", []string{"-c", "test -f marker"}); err == nil {
 		t.Fatal("Run must not use RunIn's directory")
 	}
 }

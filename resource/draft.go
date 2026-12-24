@@ -2,6 +2,7 @@ package resource
 
 import (
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -15,14 +16,18 @@ type PlanGuardDraft struct {
 	ExpectStdout string
 	// StdoutFields compares ExpectStdout field-wise (ExpectStdoutFields).
 	StdoutFields bool
+	// StdoutLine looks for ExpectStdout among the lines (ExpectStdoutLine).
+	StdoutLine bool
+	// StdoutEmpty wants no output (ExpectNoStdout).
+	StdoutEmpty bool
 	// ExpectExit is the exit code that makes the probe succeed. Nil means 0.
 	ExpectExit *int
 }
 
 // ClonePlanGuardDraft deep-copies a guard probe, including its Args and
 // ExpectExit (nil stays nil). Exported (task 2e2) so every kind package
-// that embeds a *PlanGuardDraft in its own DraftPayload (currently
-// resource/cmd's Payload, for the Unless/OnlyIf guards) clones it through
+// that embeds a *PlanGuardDraft in its own DraftPayload (resource/cmd's for
+// the Unless/OnlyIf guards, resource/require's for its check) clones it through
 // this one definition next to the type, instead of a private per-package
 // copy: resource genuinely cannot reach INTO a kind package's payload type
 // to clone it generically, but it can export a clone function for its own
@@ -43,9 +48,32 @@ func ClonePlanGuardDraft(g *PlanGuardDraft) *PlanGuardDraft {
 // KeyedLine is one WithKeyedLine edit in a plan draft: Line owns the file's
 // one line starting with the literal prefix Key. plan.KeyedLine is its wire
 // twin (plan imports this package, so the draft cannot use the wire type).
+//
+// With Columns (WithKeyedRow) the file is a table: Line is a row, Key its first
+// whitespace-separated column, and rows are compared column by column.
 type KeyedLine struct {
-	Key  string
-	Line string
+	Key     string
+	Line    string
+	Columns bool
+}
+
+// Owns reports whether line is one k replaces: a line starting with Key or,
+// with Columns, a row whose first column is Key. Indentation does not count.
+func (k KeyedLine) Owns(line string) bool {
+	if k.Columns {
+		return FirstColumn(line) == k.Key
+	}
+	return strings.HasPrefix(strings.TrimLeft(line, " \t"), k.Key)
+}
+
+// FirstColumn is the first whitespace-separated column of row, "" for a blank
+// one.
+func FirstColumn(row string) string {
+	row = strings.TrimLeft(row, " \t")
+	if end := strings.IndexAny(row, " \t"); end >= 0 {
+		return row[:end]
+	}
+	return row
 }
 
 // Block is one WithBlock managed block in a plan draft: Lines own the file's
@@ -173,6 +201,12 @@ type PlanDraft struct {
 	Prune bool
 	// Absent marks NoFile/NoDir/NoLink/NoPackage style removal.
 	Absent bool
+	// IfExists skips the op when nothing is at Path (file, ensure_file, dir
+	// and sync_dir drafts).
+	IfExists bool
+	// Parents creates missing directories above Path (file and ensure_file
+	// drafts).
+	Parents bool
 
 	// Name is a package name, command registry name, file resource identity,
 	// or similar label. A named file keeps its identity independently of Path.

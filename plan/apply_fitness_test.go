@@ -1,6 +1,7 @@
 package plan
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -22,14 +23,14 @@ func TestApplyActiveKnowsEveryResourceKind(t *testing.T) {
 			continue
 		case KindDaemonReload:
 			resource.ResetReport()
-			err := applyActive(Op{Op: k, IfChanged: true, Watch: []string{"no-such-resource"}}, "")
+			err := applyActive(context.Background(), Op{Op: k, IfChanged: true, Watch: []string{"no-such-resource"}}, ApplyContext{})
 			if err != nil && strings.Contains(err.Error(), "unknown op") {
 				t.Errorf("applyActive has no handler for kind %q: %v", k, err)
 			}
 			continue
 		}
 
-		err := applyActive(Op{Op: k}, "")
+		err := applyActive(context.Background(), Op{Op: k}, ApplyContext{})
 		if err == nil {
 			t.Errorf("applyActive(%q) with a zero op must fail validation, got nil", k)
 			continue
@@ -44,7 +45,7 @@ func TestApplyActiveKnowsEveryResourceKind(t *testing.T) {
 // branch must stay an error, so a decoded op with an undeclared kind cannot
 // silently no-op.
 func TestApplyActiveRejectsUnknownOp(t *testing.T) {
-	err := applyActive(Op{Op: "not_a_kind", Name: "x"}, "")
+	err := applyActive(context.Background(), Op{Op: "not_a_kind", Name: "x"}, ApplyContext{})
 	if err == nil {
 		t.Fatal("expected unknown-op error")
 	}

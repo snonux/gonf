@@ -51,6 +51,7 @@ func ensureHardlink(l *Link) error {
 			logger.Info("dry-run: would replace %s with hardlink", l.path)
 			return nil
 		}
+		resource.Changing(id)
 		if err := replaceWithLink(l.path, func() error {
 			if err := os.Link(target, l.path); err != nil {
 				return fmt.Errorf("failed to create hardlink %s -> %s: %w", l.path, l.target, err)
@@ -70,6 +71,7 @@ func ensureHardlink(l *Link) error {
 		return nil
 	}
 
+	resource.Changing(id)
 	if err := os.Link(target, l.path); err != nil {
 		return fmt.Errorf("failed to create hardlink %s -> %s: %w", l.path, l.target, err)
 	}

@@ -33,6 +33,7 @@ func main() {
 	Task("account", "A service account for Gonfy", account, Privileged())
 	Task("extras", "More system options, for a plan preview", extras, Privileged(), WhenLinux())
 	Task("daemon", "An OpenBSD daemon account in its own login class", daemon, Privileged(), WhenOpenBSD())
+	Task("bsd-files", "Gonfy's entries in FreeBSD's shared files", bsdFiles, Privileged(), WhenFreeBSD())
 	Task("boot-policy", "Boot enablement while Gonfy owns runtime state", bootPolicy, Privileged())
 	Task("shell-command", "Gonfy chooses fish through a guarded command", shellCommand, Privileged(), WhenLinux())
 	Task("shell-account", "Gonfy chooses fish through his account", shellAccount, Privileged(), WhenLinux())
@@ -75,8 +76,7 @@ func extras() {
 
 	// Your own unit file, one daemon-reload after it changes, then the
 	// service that uses it, restarted only when the unit changed.
-	unit := File("/etc/systemd/system/gonfy-web.service", WithContent(webUnit), RootOwned)
-	SystemdUnits(FanIn(unit), ActivateService("gonfy-web", WithRestart))
+	SystemdUnits(UnitContent("gonfy-web.service", webUnit), ActivateService("gonfy-web", WithRestart))
 
 	// Enabled for the next boot, but not started now.
 	Timer("fstrim", WithEnableOnly)
@@ -108,6 +108,14 @@ func daemon() {
 	class := LoginClass("gonfyd", "", WithContent("gonfyd:\\\n\t:openfiles=4096:\\\n\t:tc=daemon:\n"))
 	// The account is created in that class (BSD only).
 	User("_gonfyd", WithLoginClass("gonfyd"), WithShell("/sbin/nologin"), DependsOn(class))
+}
+
+func bsdFiles() {
+	// Each owns the entries it names, and nothing else in the file.
+	rc := RcConf(List("gonfy_enable", "YES", "gonfy_dir", "/srv/gonfy"))
+	LoaderConf(List("autoboot_delay", "3"))
+	Newsyslog(List("/var/log/gonfy.log gonfy:gonfy 640 7 1024 * CZ"))
+	Service("gonfy", WithRestart, OnChange(rc))
 }
 
 func bootPolicy() {
@@ -297,10 +305,10 @@ chapter's resources. They also change the system, so here is their plan:
 
 ```text
 $ ./gonf plan -redacted extras daemon
-{"op":"plan_preview","version":21,"id":"plan"}
+{"op":"plan_preview","version":33,"id":"plan"}
 {"op":"when_begin","id":"when.extras","elevate":true,"all":[{"fact":"goos","eq":"linux"}]}
 {"op":"package","id":"Package[gonfy-tools]","name":"gonfy-tools","env":{"http_proxy":"http://proxy.lodge:3128"},"elevate":true}
-{"op":"file","id":"File[/etc/systemd/system/gonfy-web.service]","path":"/etc/systemd/system/gonfy-web.service","mode":"0644","owner":"root","group":"0","content_b64":"W1VuaXRdCkRlc2NyaXB0aW9uPUdvbmZ5J3Mgd2ViIHNlcnZlcgoKW1NlcnZpY2VdCkV4ZWNTdGFydD0vdXNyL2xvY2FsL2Jpbi9nb25meS13ZWIKCltJbnN0YWxsXQpXYW50ZWRCeT1tdWx0aS11c2VyLnRhcmdldAo=","has_content":true,"elevate":true}
+{"op":"file","id":"File[/etc/systemd/system/gonfy-web.service]","path":"/etc/systemd/system/gonfy-web.service","mode":"0644","content_b64":"W1VuaXRdCkRlc2NyaXB0aW9uPUdvbmZ5J3Mgd2ViIHNlcnZlcgoKW1NlcnZpY2VdCkV4ZWNTdGFydD0vdXNyL2xvY2FsL2Jpbi9nb25meS13ZWIKCltJbnN0YWxsXQpXYW50ZWRCeT1tdWx0aS11c2VyLnRhcmdldAo=","has_content":true,"elevate":true,"parents":true}
 {"op":"daemon_reload","id":"DaemonReload[system]","if_changed":true,"watch":["File[/etc/systemd/system/gonfy-web.service]"],"elevate":true,"deps":["File[/etc/systemd/system/gonfy-web.service]"]}
 {"op":"service","id":"Service[gonfy-web]","name":"gonfy-web","restart":true,"if_changed":true,"watch":["File[/etc/systemd/system/gonfy-web.service]"],"elevate":true,"deps":["DaemonReload[system]","File[/etc/systemd/system/gonfy-web.service]"]}
 {"op":"timer","id":"Timer[fstrim.timer]","name":"fstrim.timer","enable_only":true,"elevate":true}
@@ -323,11 +331,14 @@ Line by line:
 - `WithEnv(map)` on a `Package` sets environment variables for the package
   tool, for its checks and its installs. OpenBSD recipes use it for
   `PKG_PATH`, the mirror `pkg_add` installs from.
-- `SystemdUnits` installs your own unit file, then runs one
-  `daemon-reload` and restarts `gonfy-web` only when the unit changed.
-  `ActivateService` and `ActivateServices` name the services to converge,
-  `ActivateTimer` and `ActivateTimers` the timers, and `WithUserBus()`
-  makes it all user units (`systemctl --user`).
+- `SystemdUnits` installs your own unit files, then runs one
+  `daemon-reload` and restarts `gonfy-web` only when a unit changed.
+  `UnitContent(name, text)` takes the unit from your recipe,
+  `UnitFile("assets/backup.timer")` from a file, and
+  `UnitFileAs("nginx.service.d/limits.conf", src)` gives it another name,
+  here that of a drop-in. `ActivateService` and `ActivateServices` name the
+  services to converge, `ActivateTimer` and `ActivateTimers` the timers, and
+  `WithUserBus()` makes it all user units (`systemctl --user`).
 - `Timer(name, WithEnableOnly)` only enables the timer for the next boot;
   it does not start it now. With `NoTimer`, it disables the timer without
   stopping it.
@@ -335,7 +346,8 @@ Line by line:
   `WithWeekday` sets one schedule field each; unset fields are `*`, so the
   plan has `30 6 * * 1-5`. `WithLegacyCommand(cmd)` first removes entries
   outside gonf's markers that run exactly `cmd`, on any schedule: use it to
-  take over a job someone added by hand.
+  take over a job someone added by hand. With `NoCron` it removes such an
+  entry of a job you retire.
 - `User(name, WithHome(h), WithManageHome)` also changes the home of an
   existing account. It rewrites only that field: it moves and creates
   nothing, so the recipe declares the new directory with a `DependsOn` on
@@ -355,6 +367,41 @@ Reference: [Package](../reference.md#package),
 [SystemdTimer](../reference.md#systemdtimer), [Cron](../reference.md#cron),
 [User](../reference.md#user), [LoginClass](../reference.md#loginclass).
 
+## Entries in shared BSD files
+
+> 🦫 **Gonfy says:** The notice board at the river belongs to everybody. I look after my own notes on it.
+
+On FreeBSD, many programs share `/etc/rc.conf`, `/boot/loader.conf` and
+`/etc/newsyslog.conf`. The `bsd-files` task owns Gonfy's entries in them:
+
+```text
+$ ./gonf plan -redacted bsd-files
+{"op":"plan_preview","version":33,"id":"plan"}
+{"op":"when_begin","id":"when.bsd-files","elevate":true,"all":[{"fact":"goos","eq":"freebsd"}]}
+{"op":"file","id":"File[/etc/rc.conf:gonfy_enable,gonfy_dir]","path":"/etc/rc.conf","mode":"0644","owner":"root","group":"0","keyed_lines":[{"key":"gonfy_enable=","line":"gonfy_enable=\"YES\""},{"key":"gonfy_dir=","line":"gonfy_dir=\"/srv/gonfy\""}],"name":"/etc/rc.conf:gonfy_enable,gonfy_dir","elevate":true}
+{"op":"file","id":"File[/boot/loader.conf:autoboot_delay]","path":"/boot/loader.conf","mode":"0644","owner":"root","group":"0","keyed_lines":[{"key":"autoboot_delay=","line":"autoboot_delay=\"3\""}],"name":"/boot/loader.conf:autoboot_delay","elevate":true}
+{"op":"file","id":"File[/etc/newsyslog.conf:/var/log/gonfy.log]","path":"/etc/newsyslog.conf","mode":"0644","owner":"root","group":"0","keyed_lines":[{"key":"/var/log/gonfy.log","line":"/var/log/gonfy.log gonfy:gonfy 640 7 1024 * CZ","columns":true}],"name":"/etc/newsyslog.conf:/var/log/gonfy.log","elevate":true}
+{"op":"service","id":"Service[gonfy]","name":"gonfy","restart":true,"if_changed":true,"watch":["File[/etc/rc.conf:gonfy_enable,gonfy_dir]"],"elevate":true,"deps":["File[/etc/rc.conf:gonfy_enable,gonfy_dir]"]}
+{"op":"when_end","elevate":true}
+wrote redacted preview to stdout (7 ops, 0 secret-bearing; not a plan, cannot be applied)
+```
+
+- `RcConf(List(key, value, ...))` keeps `key="value"` lines in
+  `/etc/rc.conf`. The service watches the result, so it restarts only when
+  one of its own settings changed. It works on NetBSD, too.
+- `LoaderConf(List(key, value, ...))` does the same for
+  `/boot/loader.conf`, which FreeBSD reads at the next boot.
+- `Newsyslog(rows)` owns the log rotation of the files named in the first
+  column of its rows. Only the columns count, not the spaces between them.
+
+They are line edits as in chapter 4, so they take the same options, such as
+`WithoutLine` for a setting you retire. Each is named after its entries, as
+`File[/etc/rc.conf:gonfy_enable,gonfy_dir]` in the plan shows, so other tasks
+can own other entries of the same file. OpenBSD users change `rc.conf.local`
+through `Service` and `WithFlags`.
+
+Reference: [RcConf, LoaderConf and Newsyslog](../reference.md#rcconf-loaderconf-and-newsyslog).
+
 ## More system resources
 
 | Call | What it does |
@@ -366,7 +413,8 @@ Reference: [Package](../reference.md#package),
 | `Timer(name)` | enable and start an existing `.timer` unit |
 | `SystemdTimer(name, ...)` | write a `.timer` and a `.service` that runs the command once per trigger, reload systemd, enable and start the timer |
 | `DaemonReload(OnChange(...))` | `systemctl daemon-reload`, only after unit files changed |
-| `SystemdUnits(FanIn(units), ActivateTimer(...))` | your own unit files, one shared daemon-reload after they change, then the timers and services that use them (`ActivateService`, `WithUserBus()`) |
+| `SystemdUnits(UnitFile(src), ActivateTimer(...))` | your own unit files, one shared daemon-reload after they change, then the timers and services that use them (`UnitContent`, `UnitFileAs`, `ActivateService`, `WithUserBus()`); `FanIn(r)` adds anything else they have to react to |
+| `RcConf(...)`, `LoaderConf(...)`, `Newsyslog(...)` | your entries in `/etc/rc.conf`, `/boot/loader.conf` and `/etc/newsyslog.conf` |
 | `Cron(name, WithSchedule(...), WithCronEnv(...))` | the long form of `CronAt` |
 | `User(name, WithSupplementaryGroups(...))`, `WithUserGroup(g)`, `WithSystem` | extra group memberships (also for an existing account); a Linux system account |
 | `User(name, WithManageShell)`, `WithManageHome`, `WithLoginClass(c)` | manage an existing account's shell or home; a BSD login class at creation |

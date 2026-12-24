@@ -14,7 +14,7 @@ import (
 const PreviewKind Kind = "plan_preview"
 
 // RequiredVersion is the plan schema a recorded plan's header declares: the
-// lowest version whose destinations apply ops faithfully. Schemas 22 to 31
+// lowest version whose destinations apply ops faithfully. Schemas 22 to 33
 // only add fields, a kind or an expansion whose absence older destinations
 // would silently misinterpret, so each is declared only when a plan uses it:
 //
@@ -48,6 +48,9 @@ const PreviewKind Kind = "plan_preview"
 //   - v32 (guard stdout fields) when a command guard compares stdout
 //     field-wise (ExpectStdoutFields).
 //
+//   - v33 (native patterns) when an op uses one of the features listed at
+//     VersionNativePatterns (requiresNativePatterns).
+//
 // Otherwise the header stays v21 and the plan still applies on a v0.15.0
 // destination. Every earlier bump was emitted unconditionally, so v21 is the
 // floor. The header is the highest version any op needs (opVersion); once
@@ -68,6 +71,8 @@ func RequiredVersion(ops []Op) int {
 // opVersion is the lowest schema that applies op faithfully on its own.
 func opVersion(op Op) int {
 	switch {
+	case requiresNativePatterns(op):
+		return VersionNativePatterns
 	case requiresGuardStdoutFields(op):
 		return VersionGuardStdoutFields
 	case requiresWhenNotOS(op):

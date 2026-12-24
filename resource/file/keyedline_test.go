@@ -130,7 +130,9 @@ func TestKeyedLinesSurvivePlanRoundTrip(t *testing.T) {
 	if err := os.WriteFile(path, []byte("a\nexport PKG_PATH=old\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f, err := build(path, WithKeyedLine(pkgKey, pkgQuoted), WithLine("z"), WithMode(0o644))
+	// Every attribute is named: leaving one out would raise the header to v33.
+	uname, gid, _ := currentOwnerForTest(t)
+	f, err := build(path, WithKeyedLine(pkgKey, pkgQuoted), WithLine("z"), WithMode(0o644), WithOwner(uname), WithGroup(gid))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,5 +443,43 @@ func TestWithKeyedLineDryRunLogsWouldNotDoes(t *testing.T) {
 	}
 	if string(got) != before {
 		t.Fatalf("dry-run must not write the file; content = %q, want unchanged %q", got, before)
+	}
+}
+
+// TestShellVarRefusesAValueOfSeveralLines: replacing the first line alone
+// would leave the others behind, and with them a file no shell can read.
+func TestShellVarRefusesAValueOfSeveralLines(t *testing.T) {
+	const goesOn = "goes on in the next line"
+	for name, tc := range map[string]struct {
+		before string
+		opts   []FileOption
+		want   string // "" for the error
+	}{
+		"double quotes":     {"a=\"x\n y\"\n", []FileOption{WithShellVar("a", "1")}, ""},
+		"single quotes":     {"a='x\"\n y'\n", []FileOption{WithShellVar("a", "1")}, ""},
+		"backslash":         {"a=x\\\ny\n", []FileOption{WithShellVar("a", "1")}, ""},
+		"quoted backslash":  {"a=\"x\\\ny\"\n", []FileOption{WithShellVar("a", "1")}, ""},
+		"dropped duplicate": {"a=1\na=\"x\n y\"\n", []FileOption{WithShellVar("a", "1")}, ""},
+		"exported":          {"export a=\"x\n y\"\n", []FileOption{WithKeyedLine("export a=", `export a="1"`)}, ""},
+		"another variable":  {"b=\"x\n y\"\n", []FileOption{WithShellVar("a", "1")}, "b=\"x\n y\"\na=\"1\"\n"},
+		"complete values":   {"a=\"it's\" # don't\nb='\"'\nc=\\\"\nd=x\\\\\n", []FileOption{WithShellVars("a", "1", "b", "2", "c", "3", "d", "4")}, "a=\"1\"\nb=\"2\"\nc=\"3\"\nd=\"4\"\n"},
+		"no assignment":     {"Banner don't\n", []FileOption{WithKeyedLine("Banner ", "Banner none")}, "Banner none\n"},
+	} {
+		resource.ResetRepository()
+		path := filepath.Join(t.TempDir(), "rc.conf")
+		writeTestFile(t, path, tc.before)
+		err := Ensure(path, tc.opts...)
+		want := tc.want
+		if want == "" {
+			want = tc.before
+			if err == nil || !strings.Contains(err.Error(), goesOn) {
+				t.Errorf("%s: err = %v, want %q", name, err, goesOn)
+			}
+		} else if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		if got, _ := os.ReadFile(path); string(got) != want {
+			t.Errorf("%s: file = %q, want %q", name, got, want)
+		}
 	}
 }

@@ -43,10 +43,7 @@ func shellvars() {
 
 func script() {
 	body := envOr("GREETING_SCRIPT", "#!/bin/sh\necho hello from gonfy\n")
-	// WithValidation needs an absolute path, and DestHome records the
-	// placeholder ${HOME}. Home is the controller's home: the same machine
-	// for a local run like this one.
-	File(Home("gonf-tutorial/hello.sh"),
+	File(DestHome("gonf-tutorial/hello.sh"),
 		WithContent(body), WithMode(0o755),
 		// gonf writes a candidate file, runs "sh -n <candidate>" and only
 		// replaces the live file when that exits 0.
@@ -63,8 +60,7 @@ func greeter() {
 		// Both files are staged together, then the validator runs the
 		// staged main.sh, which sources the staged lib.sh.
 		WithSetValidation("sh", List(MemberPath("main.sh"))))
-	// ${HOME} is not expanded in argv, but it is in WithDir.
-	Command("sh", List("main.sh"), WithDir(DestHome("gonf-tutorial/greeter")),
+	Command("sh", List(DestHome("gonf-tutorial/greeter/main.sh")),
 		WithName("run-greeter"), OnChange(set))
 }
 

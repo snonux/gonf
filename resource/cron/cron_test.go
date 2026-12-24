@@ -256,9 +256,9 @@ func TestPresentRejectsBadEnvAndBlankCommand(t *testing.T) {
 		t.Fatal("expected error for invalid legacy command")
 	}
 	resource.ResetRepository()
-	Absent("x", opt.WithLegacyCommand("/bin/true"))
-	if err := testapply.Apply(); err == nil {
-		t.Fatal("expected error for legacy adoption on absent cron")
+	Absent("x", opt.WithLegacyCommand("\n"))
+	if err := testapply.Apply(); err == nil || !strings.Contains(err.Error(), "WithLegacyCommand must be") {
+		t.Fatalf("absent job with an invalid legacy command: %v, want its refusal", err)
 	}
 	for _, option := range []opt.CronOption{
 		opt.WithMinute("60"),

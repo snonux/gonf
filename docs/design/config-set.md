@@ -166,10 +166,10 @@ new path is published and signalled anyway) and can be deleted by hand.
 **What this guarantees** (on filesystems that support directory fsync): a
 member's change signal survives a crash, kill, power loss or failed apply
 between that member's rename and the end of its set's apply; the next apply
-signals it. **What it does not**: the marker is
-removed right after the set reports the change, which is before any gated
-`Command` or `Service` runs. A crash after that point, or a failing gated
-action, loses the signal, because change reports are process-local. Failures
+signals it. From then on the gates remember what they owe
+([change-gates.md](change-gates.md)): the set announces its changes to them
+before it removes a marker, so a crash after that point or a failing gated
+action does not lose the signal either. Failures
 of the marker handling itself over-signal, never under-signal: a member is
 signalled one more time when its marker could not be unlinked after reporting
 (a warning) or by a rollback that restored it, and may be signalled once more
@@ -231,10 +231,9 @@ Several renames are **not** an atomic transaction. Gonf guarantees this much:
   diffs, **revalidates the complete set**, converges forward, and, through the
   pending markers, reports every member the interrupted apply renamed as
   changed, so their gates fire. Replaying the same plan is always safe.
-- **Signals are process-local once reported**: a member is reported during
-  the apply that signals it and its marker is removed then. If that apply
-  crashes afterwards or a gated restart fails, the next apply does not
-  re-signal.
+- **A signal ends with its action**: a member is reported once, by the apply
+  that signals it. If that apply then crashes or a gated restart fails, the
+  next one makes up for the restart, without reporting the member again.
 - **Readers in between**: a daemon that reloads on its own while the renames
   are in progress can see a mix of old and new members. Every single file is
   always either complete-old or complete-new. Gonf only restarts or reloads

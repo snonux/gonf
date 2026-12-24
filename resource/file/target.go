@@ -35,7 +35,7 @@ func NewTarget(path string, opts ...opt.FileOption) (*Target, error) {
 	if err != nil {
 		return nil, err
 	}
-	if f.contentSet || f.lineEdit() || f.Absent || f.validationSet || f.template || f.templateDataSet {
+	if f.contentSet || f.lineEdit() || f.Absent || f.validationSet || f.syntaxCheck || f.parents || f.template || f.templateDataSet {
 		return nil, fmt.Errorf("file %s: a publication target only accepts mode and ownership options", path)
 	}
 	return &Target{f: f}, nil

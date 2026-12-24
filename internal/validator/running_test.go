@@ -11,7 +11,7 @@ func TestRunningTracksValidator(t *testing.T) {
 		t.Fatal("Running before any validator started")
 	}
 	done := make(chan error, 1)
-	go func() { done <- Run("sleep", []string{"1"}) }()
+	go func() { done <- Run(nil, "sleep", []string{"1"}) }()
 
 	deadline := time.Now().Add(2 * time.Second)
 	for !Running() {

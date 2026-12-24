@@ -359,6 +359,21 @@ func (p ConfigSetMemberPayload) applyToWire(w *wireOp) {
 	w.Member = p.Member
 }
 
+// RequirePayload holds the wire fields exclusive to KindRequire.
+type RequirePayload struct {
+	// Message tells the operator what is wrong when the check fails.
+	Message string `json:"message,omitempty"`
+	// Check is the probe that decides whether the requirement is met.
+	Check *Guard `json:"check,omitempty"`
+}
+
+// applyToWire copies the Check pointer only: the wire side never writes
+// through it (see CommandPayload.applyToWire).
+func (p RequirePayload) applyToWire(w *wireOp) {
+	w.Message = p.Message
+	w.Check = p.Check
+}
+
 // SyncDirPayload holds the wire fields exclusive to KindSyncDir (task 9e2,
 // Layer 2's fifth slice). resource/dir's planwire.go is the only other
 // non-test package that constructs or reads one — it always sets a
@@ -496,6 +511,12 @@ type FilePayload struct {
 	// ValidationBin.
 	ValidationBin  string   `json:"validation_bin,omitempty"`
 	ValidationArgs []string `json:"validation_args,omitempty"`
+	// LiveValidation (schema v33, WithLiveValidation) is run with the file in
+	// place; when it fails, the previous file is put back.
+	LiveValidation *Argv `json:"live_validation,omitempty"`
+	// SyntaxCheck (schema v33, WithSyntaxCheck) has the interpreter named by
+	// the content's #! line check its syntax before anything is written.
+	SyntaxCheck bool `json:"syntax_check,omitempty"`
 	// AddLines appends lines to a file when missing (line-in-file), in order.
 	AddLines []string `json:"add_lines,omitempty"`
 	// RemoveLines removes matching lines from a file, in order.
@@ -520,6 +541,13 @@ type FilePayload struct {
 	// and apply.
 	AddLine    string `json:"add_line,omitempty"`
 	RemoveLine string `json:"remove_line,omitempty"`
+}
+
+// EditsLines reports whether p edits lines of a shared file instead of
+// writing its whole content.
+func (p FilePayload) EditsLines() bool {
+	return len(p.AddLines) != 0 || len(p.RemoveLines) != 0 || len(p.KeyedLines) != 0 ||
+		len(p.Blocks) != 0 || p.AddLine != "" || p.RemoveLine != ""
 }
 
 // SetFileContentB64 sets b64 onto op's FilePayload.ContentB64 in place. It
@@ -553,6 +581,8 @@ func (p FilePayload) applyToWire(w *wireOp) {
 	w.TemplateData = p.TemplateData
 	w.ValidationBin = p.ValidationBin
 	w.ValidationArgs = p.ValidationArgs
+	w.LiveValidation = p.LiveValidation
+	w.SyntaxCheck = p.SyntaxCheck
 	w.AddLines = p.AddLines
 	w.RemoveLines = p.RemoveLines
 	w.KeyedLines = p.KeyedLines
@@ -633,9 +663,11 @@ func (op Op) toWire() (wireOp, error) {
 		Owner: op.Owner,
 		Group: op.Group,
 
-		Blob:   op.Blob,
-		Prune:  op.Prune,
-		Absent: op.Absent,
+		Blob:     op.Blob,
+		Prune:    op.Prune,
+		Absent:   op.Absent,
+		IfExists: op.IfExists,
+		Parents:  op.Parents,
 
 		Name: op.Name,
 		Env:  op.Env,
@@ -677,9 +709,11 @@ func fromWire(w wireOp) Op {
 		Owner: w.Owner,
 		Group: w.Group,
 
-		Blob:   w.Blob,
-		Prune:  w.Prune,
-		Absent: w.Absent,
+		Blob:     w.Blob,
+		Prune:    w.Prune,
+		Absent:   w.Absent,
+		IfExists: w.IfExists,
+		Parents:  w.Parents,
 
 		Name: w.Name,
 		Env:  w.Env,
@@ -770,6 +804,9 @@ var payloadConstructors = map[Kind]func(wireOp) OpPayload{
 			OnlyIf:  w.OnlyIf,
 		}
 	},
+	KindRequire: func(w wireOp) OpPayload {
+		return RequirePayload{Message: w.Message, Check: w.Check}
+	},
 	KindConfigSet: func(w wireOp) OpPayload {
 		return ConfigSetPayload{
 			Members:    w.Members,
@@ -801,6 +838,8 @@ var payloadConstructors = map[Kind]func(wireOp) OpPayload{
 			TemplateData:   w.TemplateData,
 			ValidationBin:  w.ValidationBin,
 			ValidationArgs: w.ValidationArgs,
+			LiveValidation: w.LiveValidation,
+			SyntaxCheck:    w.SyntaxCheck,
 			AddLines:       w.AddLines,
 			RemoveLines:    w.RemoveLines,
 			KeyedLines:     w.KeyedLines,
@@ -968,5 +1007,6 @@ func OpPayloadExamples() map[Kind]OpPayload {
 		KindConfigSetMember: ConfigSetMemberPayload{},
 		KindSyncDir:         SyncDirPayload{},
 		KindFile:            FilePayload{},
+		KindRequire:         RequirePayload{},
 	}
 }

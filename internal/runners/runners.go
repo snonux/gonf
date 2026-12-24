@@ -32,6 +32,7 @@ import (
 	"context"
 
 	"git.buetow.org/gonf/internal/exec"
+	"git.buetow.org/gonf/internal/pending"
 )
 
 // Set groups the runner overrides for every resource kind that runs a host
@@ -62,6 +63,14 @@ type Set struct {
 	// Package overrides resource/pkg's package-manager runners and host
 	// package-manager detection (task fg2).
 	Package *PackageRunners
+	// Pending is where plan's change gates remember what they still owe
+	// after a failed apply. Nil means the applying account's own directory
+	// (pending.DefaultLocation) and, in a test binary, nowhere.
+	Pending *pending.Location
+	// Labels overrides how plan restores the SELinux labels of what an op
+	// created. Nil means restorecon where the host has SELinux enabled and,
+	// in a test binary, nothing.
+	Labels *LabelRunners
 }
 
 // CommandRunners overrides resource/cmd's two external touch points: Run
@@ -191,6 +200,28 @@ func PackageOf(s *Set) *PackageRunners {
 		return nil
 	}
 	return s.Package
+}
+
+// PendingOf returns s.Pending, nil-safe for a nil s.
+func PendingOf(s *Set) *pending.Location {
+	if s == nil {
+		return nil
+	}
+	return s.Pending
+}
+
+// LabelRunners overrides plan's SELinux labelling: Restore stands in for
+// selinux.Restore, on a host taken to have SELinux enabled.
+type LabelRunners struct {
+	Restore func(paths []string) (report string, err error)
+}
+
+// LabelsOf returns s.Labels, nil-safe for a nil s.
+func LabelsOf(s *Set) *LabelRunners {
+	if s == nil {
+		return nil
+	}
+	return s.Labels
 }
 
 // UserRunners overrides resource/user's destination account backend commands.

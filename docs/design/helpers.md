@@ -127,9 +127,13 @@ SyncDir(Home(".config/app"), "assets/app/*", WithMode(0o755), WithFileMode(0o644
 EnsureDir(Home(".local/bin"), WithMode(0o755))
 // plan-record → ensure_dir recipe (destination decides)
 // outside plan-record → Dir only if path missing / not a directory
+
+Script("/usr/local/sbin/backup", "assets/backup")
+// mode 0755, missing parent directories created, syntax checked first
 ```
 
 `InstallFile` → `File(..., WithSource(...))`.  
+`Script` → `File(..., WithSource(...), WithMode(0o755), WithParents, WithSyntaxCheck)`.  
 `SyncDir` → `Dir(..., WithSourceGlob(...))` — each glob match is installed
 under the destination by **basename only** (no relative subdirectory tree).
 
@@ -225,6 +229,20 @@ refuse the declaration. File options use existing validation. `IsAbsent` is
 refused before registration; a failed or collided file registration produces
 no live commands. `WithSensitive` propagates from file options to commands.
 The recipe chooses the config path, settings, host guards and privilege.
+
+## Entries of shared BSD files
+
+`RcConf(kv, opts...)`, `LoaderConf(kv, opts...)` and `Newsyslog(rows, opts...)`
+are each one `File` with keyed edits (`WithShellVar` or `WithKeyedRow`) of a
+well-known path. They exist for what every recipe repeated: the path,
+`RootOwned`, the quoting, and a name so that two tasks can edit the same file.
+The generated name lists the keys. The options of the caller come last and win.
+
+There is no new kind and no knowledge of the operating system: the recipe's
+guards decide where they run. `LoaderConf` refuses `"` and `\` in a value,
+because the boot loader does not read the shell quoting of `WithShellVar`.
+OpenBSD has no such helper for `rc.conf.local`, whose flags `Service` manages
+through `rcctl`.
 
 ## Controller source checks
 

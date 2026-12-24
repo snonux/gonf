@@ -53,6 +53,15 @@ var IsAbsent = absentOption(func(target any) {
 	requires(target, "IsAbsent", func(r Absentable) { r.SetAbsent() })
 })
 
+// IfExists manages the path only when it already exists on the destination: a
+// missing file or directory is skipped, where the resource would otherwise
+// create it. The destination decides when the op applies, so a path created
+// earlier in the same apply counts. EnsureDir refuses it, because that only
+// ever acts on a missing directory.
+var IfExists = fileDirOption(func(target any) {
+	requires(target, "IfExists", func(r Existable) { r.SetIfExists() })
+})
+
 // IsLatest marks a package for upgrade to the newest version.
 var IsLatest = packageOption(func(target any) {
 	requires(target, "IsLatest", func(r Latestable) { r.SetLatest() })
@@ -73,8 +82,8 @@ var WithUser = userOption(func(target any) {
 	requires(target, "WithUser", func(r UserService) { r.SetUser() })
 })
 
-// WithElevate marks a command for privileged execution.
-var WithElevate = commandOption(func(target any) {
+// WithElevate marks a command or a requirement for privileged execution.
+var WithElevate = commandRequireOption(func(target any) {
 	requires(target, "WithElevate", func(r Elevatable) { r.SetElevate() })
 })
 
@@ -124,25 +133,30 @@ type (
 	Templateable      interface{ SetTemplate() }
 	TemplateDataable  interface{ SetTemplateData(any) }
 	Validatable       interface{ SetValidation(string, []string) }
+	LiveValidatable   interface{ SetLiveValidation(string, []string) }
 	Contented         interface{ SetContent(string) }
 	LineAddable       interface{ SetAddLine(string) }
 	LineRemovable     interface{ SetRemoveLine(string) }
 	LinesAddable      interface{ AddLines(...string) }
 	LinesRemovable    interface{ RemoveLines(...string) }
 	KeyedLineSettable interface{ SetKeyedLine(key, line string) }
+	KeyedRowSettable  interface{ SetKeyedRow(row string) }
 	BlockSettable     interface {
 		SetBlock(name string, lines []string)
 	}
-	FileModed  interface{ SetFileMode(os.FileMode) }
-	Prunable   interface{ SetPrune() }
-	Absentable interface{ SetAbsent() }
-	Latestable interface{ SetLatest() }
-	Dependable interface{ AddDependency(string) }
-	Named      interface{ SetName(string) }
-	Dirable    interface{ SetDir(string) }
-	Envable    interface{ SetEnv(map[string]string) }
-	Creatable  interface{ SetCreates(string) }
-	Guardable  interface {
+	FileModed       interface{ SetFileMode(os.FileMode) }
+	Prunable        interface{ SetPrune() }
+	Absentable      interface{ SetAbsent() }
+	Existable       interface{ SetIfExists() }
+	Parentable      interface{ SetParents() }
+	SyntaxCheckable interface{ SetSyntaxCheck() }
+	Latestable      interface{ SetLatest() }
+	Dependable      interface{ AddDependency(string) }
+	Named           interface{ SetName(string) }
+	Dirable         interface{ SetDir(string) }
+	Envable         interface{ SetEnv(map[string]string) }
+	Creatable       interface{ SetCreates(string) }
+	Guardable       interface {
 		SetUnless(*Guard)
 		SetOnlyIf(*Guard)
 	}
@@ -251,6 +265,12 @@ type (
 		Apply(any)
 		localUserOption()
 	}
+	// RequireOption configures a Require. Every GuardOption is one too: it
+	// says what the check has to answer.
+	RequireOption interface {
+		Apply(any)
+		requireOption()
+	}
 
 	AllResourceOption interface {
 		FileOption
@@ -264,6 +284,7 @@ type (
 		DaemonReloadOption
 		CommandOption
 		LocalUserOption
+		RequireOption
 	}
 	FileDirOption interface {
 		FileOption
@@ -292,6 +313,7 @@ type (
 	}
 	ChangeGateOption interface {
 		CommandOption
+		RequireOption
 		ServiceOption
 		TimerOption
 		DaemonReloadOption
@@ -324,6 +346,7 @@ type (
 	systemdTimerOption     func(any)
 	daemonReloadOption     func(any)
 	commandOption          func(any)
+	commandRequireOption   func(any)
 	groupOption            func(any)
 	userAccountOption      func(any)
 	absentOption           func(any)
@@ -334,19 +357,50 @@ type (
 	changeGateOption       func(any)
 )
 
-// Guard describes an Unless/OnlyIf probe.
+// Guard describes the probe of an Unless, an OnlyIf or a Require: a program
+// that only looks, and the answer it has to give. internal/probe runs it.
 type Guard struct {
-	Name         string
-	Args         []string
-	ExpectExit   int
+	Name       string
+	Args       []string
+	ExpectExit int
+	// ExpectStdout is compared with stdout, both trimmed. Empty means any
+	// output, unless one of the following says otherwise. At most one is set.
 	ExpectStdout string
 	// StdoutFields compares ExpectStdout field-wise (strings.Fields, so any
 	// run of blanks, tabs or newlines matches any other) instead of exactly.
 	StdoutFields bool
+	// StdoutLine looks for ExpectStdout among the lines of stdout.
+	StdoutLine bool
+	// StdoutEmpty wants no output but blanks.
+	StdoutEmpty bool
 }
 
-// GuardOption configures a Guard built by Unless or OnlyIf.
+// Validate refuses a guard that would answer without having looked: the lines
+// of any output end with an empty one.
+func (g *Guard) Validate() error {
+	if g.StdoutLine && strings.TrimSpace(g.ExpectStdout) == "" {
+		return errors.New("ExpectStdoutLine needs a line to look for; for a probe that must print nothing use ExpectNoStdout")
+	}
+	return nil
+}
+
+// expectStdout replaces every constraint on stdout by the one given.
+func (g *Guard) expectStdout(want string, fields, line, empty bool) {
+	g.ExpectStdout, g.StdoutFields, g.StdoutLine, g.StdoutEmpty = want, fields, line, empty
+}
+
+// GuardOption says what the probe of an Unless, an OnlyIf or a Require has to
+// answer.
 type GuardOption func(*Guard)
+
+// Expectable is the capability a GuardOption needs when it is given to a
+// resource instead of a guard: the resource is decided by one probe itself.
+type Expectable interface{ SetExpectation(GuardOption) }
+
+// Apply lets a GuardOption be an option of a Require.
+func (o GuardOption) Apply(target any) {
+	requires(target, "a guard option", func(r Expectable) { r.SetExpectation(o) })
+}
 
 // newGuard builds the Guard for Unless/OnlyIf: it probes name with args and,
 // before opts are applied, expects exit code 0 and places no constraint on
@@ -376,6 +430,7 @@ func (o cronOption) Apply(target any)             { o(target) }
 func (o systemdTimerOption) Apply(target any)     { o(target) }
 func (o daemonReloadOption) Apply(target any)     { o(target) }
 func (o commandOption) Apply(target any)          { o(target) }
+func (o commandRequireOption) Apply(target any)   { o(target) }
 func (o groupOption) Apply(target any)            { o(target) }
 func (o userAccountOption) Apply(target any)      { o(target) }
 func (o absentOption) Apply(target any)           { o(target) }
@@ -448,17 +503,31 @@ func ExpectExit(code int) GuardOption {
 	return func(g *Guard) { g.ExpectExit = code }
 }
 
-// ExpectStdout requires trimmed stdout to equal want for the guard to succeed.
+// ExpectStdout requires trimmed stdout to equal want for the guard to
+// succeed. An empty want is no constraint; ExpectNoStdout is the one for a
+// probe that must print nothing. A guard has one constraint on stdout: a later
+// Expect...Stdout option replaces an earlier one.
 func ExpectStdout(want string) GuardOption {
-	return func(g *Guard) { g.ExpectStdout, g.StdoutFields = want, false }
+	return func(g *Guard) { g.expectStdout(want, false, false, false) }
+}
+
+// ExpectNoStdout requires that the guard prints nothing but blanks, as a
+// check does that lists what is wrong.
+func ExpectNoStdout() GuardOption {
+	return func(g *Guard) { g.expectStdout("", false, false, true) }
+}
+
+// ExpectStdoutLine requires one line of stdout to equal want, both trimmed:
+// a name in the listing of all of them, for example.
+func ExpectStdoutLine(want string) GuardOption {
+	return func(g *Guard) { g.expectStdout(want, false, true, false) }
 }
 
 // ExpectStdoutFields requires stdout to hold the same whitespace-separated
 // fields as want for the guard to succeed: "32768 60999" matches the
-// tab-separated "32768\t60999\n" that sysctl -n prints. A later
-// ExpectStdout or ExpectStdoutFields replaces it.
+// tab-separated "32768\t60999\n" that sysctl -n prints.
 func ExpectStdoutFields(want string) GuardOption {
-	return func(g *Guard) { g.ExpectStdout, g.StdoutFields = want, true }
+	return func(g *Guard) { g.expectStdout(want, true, false, false) }
 }
 
 // DependsOn declares that the resource depends on every supplied resource.
@@ -630,11 +699,59 @@ func WithTemplateData(data any) fileOption {
 // WithValidation validates a rendered File candidate with bin and args before
 // publishing it at the resource's live path. args must contain CandidatePath
 // exactly once; the validator is invoked directly with argv, never through a
-// shell. Validation is supported only for content-managed absolute files, not
-// line edits, absence, or preserve-content resources.
+// shell. The file needs an absolute path and new content to check: from
+// WithContent, WithSource, or line edits (the candidate is then the edited
+// file). IsAbsent and EnsureFile have none.
+//
+// The candidate is checked alone. For a fragment that is only valid together
+// with the file including it, see WithLiveValidation.
 func WithValidation(bin string, args []string) fileOption {
 	return fileOption(func(target any) {
 		requires(target, "WithValidation", func(r Validatable) { r.SetValidation(bin, args) })
+	})
+}
+
+// WithSyntaxCheck has a script's own interpreter check its syntax before the
+// script is installed or replaced, as "bash -n" does. The interpreter is the
+// one its #! line names. gonf knows how to ask the shells sh, ash, bash, dash,
+// ksh, mksh, zsh and fish, and Python 3 and Ruby; a script for another one,
+// or for one that is not installed, goes in unchecked.
+//
+// The script is only parsed, from memory, and never run. So the check also
+// works in a dry run, and wherever the file goes. It is part of api.Script.
+//
+// bash -n does not carry out the script's own "shopt -s extglob", and refuses
+// the patterns that need it.
+var WithSyntaxCheck = fileOption(func(target any) {
+	requires(target, "WithSyntaxCheck", func(r SyntaxCheckable) { r.SetSyntaxCheck() })
+})
+
+// WithParents creates the directories above the file that are missing, with
+// mode 0755 and as the applying account's, right before the file itself is
+// written. Existing ones stay as they are. Use EnsureDir for a directory that
+// needs another mode or owner.
+var WithParents = fileOption(func(target any) {
+	requires(target, "WithParents", func(r Parentable) { r.SetParents() })
+})
+
+// WithLiveValidation checks the live configuration once the file is in place:
+//
+//	File("/etc/ssh/sshd_config.d/10-gonf.conf", WithSource(conf), RootOwned,
+//		WithLiveValidation("sshd", List("-t")))
+//
+// When bin exits non-zero, the file is put back as it was (a new one is
+// removed) and the apply stops, so that a restart gated on the file never sees
+// a configuration the check refuses. It fits every way to manage a file,
+// NoFile included, but not EnsureFile, which writes no content.
+//
+// The check runs on every apply, also when the file did not change, because
+// an earlier apply may have been killed before it got there. It must
+// therefore only read. A dry run changes nothing and skips it. Like the
+// arguments of a Command, a leading ${HOME} (DestHome) is the destination's.
+func WithLiveValidation(bin string, args []string) fileOption {
+	args = slices.Clone(args)
+	return fileOption(func(target any) {
+		requires(target, "WithLiveValidation", func(r LiveValidatable) { r.SetLiveValidation(bin, args) })
 	})
 }
 
@@ -715,7 +832,7 @@ func WithoutLine(content string) fileOption {
 // the same line), must not be a prefix of another key, and must not prefix a
 // WithLine/WithoutLine line: those overlaps are ownership conflicts and fail
 // when the resource is declared. Like the other line edits it cannot combine
-// with WithContent/WithSource or WithValidation.
+// with WithContent/WithSource.
 //
 // key must be narrow enough to match only the one line it is meant to own in
 // the ACTUAL target file: declaration-time checks validate that key/line are
@@ -799,6 +916,22 @@ func validShellVarName(key string) bool {
 	return true
 }
 
+// WithKeyedRow is WithKeyedLine for a file that is a table of
+// whitespace-separated columns, such as /etc/newsyslog.conf (see
+// api.Newsyslog) or /etc/crypttab. The row owns the file's row with the same
+// first column:
+//
+//	File("/etc/crypttab", WithKeyedRow("data UUID=… /etc/keys/data luks"))
+//
+// The whole first column has to match, so a row for /var/log/auth never
+// touches the one for /var/log/authlog. An existing row with the same columns
+// stays as it is, however they are aligned.
+func WithKeyedRow(row string) fileOption {
+	return fileOption(func(target any) {
+		requires(target, "WithKeyedRow", func(r KeyedRowSettable) { r.SetKeyedRow(row) })
+	})
+}
+
 // WithBlock owns a managed block of a shared file: the lines between the
 // marker lines "# BEGIN GONF <name>" and "# END GONF <name>" are replaced by
 // lines, while every line outside the markers (another tool's entries, an
@@ -815,8 +948,7 @@ func validShellVarName(key string) bool {
 // block or marker line, or a WithKeyedLine key that prefixes one. The
 // markers are "#" comments, so the option suits files that treat "#" lines
 // as comments (/etc/hosts, shell, most configuration files). Like the other
-// line edits it cannot combine with WithContent/WithSource or
-// WithValidation.
+// line edits it cannot combine with WithContent/WithSource.
 func WithBlock(name string, lines ...string) fileOption {
 	return fileOption(func(target any) {
 		requires(target, "WithBlock", func(r BlockSettable) { r.SetBlock(name, slices.Clone(lines)) })
@@ -950,8 +1082,9 @@ func WithCronUser(user string) cronOption {
 }
 
 // WithLegacyCommand opts into adopting one unmanaged cron line whose parsed
-// command is exactly command. It never matches command substrings or lines in
-// a Gonf-managed block. Gonf serializes its own crontab updates, but callers
+// command is exactly command. NoCron removes that line instead: the one a job
+// ran under before gonf managed it. It never matches command substrings or
+// lines in a Gonf-managed block. Gonf serializes its own crontab updates, but callers
 // must ensure external crontab writers do not run concurrently.
 func WithLegacyCommand(command string) cronOption {
 	return cronOption(func(target any) {
@@ -1054,8 +1187,8 @@ func WithHardlink(target string) linkOption {
 	})
 }
 
-// WithName overrides a command's registry name or a file resource's
-// identity. A named File still manages its supplied path, but uses
+// WithName overrides the registry name of a command or a requirement, or a
+// file resource's identity. A named File still manages its supplied path, but uses
 // File[name] for registration, dependencies, and change reports. This lets
 // separate declarations safely manage distinct line edits to one path.
 func WithName(name string) fileCommandOption {
@@ -1092,18 +1225,30 @@ func Creates(path string) commandOption {
 	})
 }
 
-// Unless skips a command when the guard probe succeeds.
+// Unless skips a command when the guard probe succeeds. A probe whose program
+// is not installed does not succeed, so the command runs.
 func Unless(name string, args []string, opts ...GuardOption) commandOption {
 	return commandOption(func(target any) {
-		requires(target, "Unless", func(r Guardable) { r.SetUnless(newGuard(name, args, opts...)) })
+		requires(target, "Unless", func(r Guardable) { r.SetUnless(validGuard(target, "Unless", name, args, opts)) })
 	})
 }
 
-// OnlyIf runs a command only when the guard probe succeeds.
+// OnlyIf runs a command only when the guard probe succeeds. A probe whose
+// program is not installed does not succeed, so the command is skipped.
 func OnlyIf(name string, args []string, opts ...GuardOption) commandOption {
 	return commandOption(func(target any) {
-		requires(target, "OnlyIf", func(r Guardable) { r.SetOnlyIf(newGuard(name, args, opts...)) })
+		requires(target, "OnlyIf", func(r Guardable) { r.SetOnlyIf(validGuard(target, "OnlyIf", name, args, opts)) })
 	})
+}
+
+// validGuard builds the guard of option and reports one that makes no sense
+// as misuse of target.
+func validGuard(target any, option, name string, args []string, opts []GuardOption) *Guard {
+	g := newGuard(name, args, opts...)
+	if err := g.Validate(); err != nil {
+		misuse(target, fmt.Errorf("%s: %w", option, err))
+	}
+	return g
 }
 
 // Marker methods: each empty method admits the option type into one resource
@@ -1119,11 +1264,13 @@ func (allResourceOption) systemdTimerOption()      {}
 func (allResourceOption) daemonReloadOption()      {}
 func (allResourceOption) commandOption()           {}
 func (allResourceOption) localUserOption()         {}
+func (allResourceOption) requireOption()           {}
 func (fileDirOption) fileOption()                  {}
 func (fileDirOption) dirOption()                   {}
 func (fileOption) fileOption()                     {}
 func (fileCommandOption) fileOption()              {}
 func (fileCommandOption) commandOption()           {}
+func (fileCommandOption) requireOption()           {}
 func (dirOption) dirOption()                       {}
 func (linkOption) linkOption()                     {}
 func (packageOption) packageOption()               {}
@@ -1134,6 +1281,9 @@ func (cronOption) cronOption()                     {}
 func (systemdTimerOption) systemdTimerOption()     {}
 func (daemonReloadOption) daemonReloadOption()     {}
 func (commandOption) commandOption()               {}
+func (commandRequireOption) commandOption()        {}
+func (commandRequireOption) requireOption()        {}
+func (GuardOption) requireOption()                 {}
 func (groupOption) fileOption()                    {}
 func (groupOption) dirOption()                     {}
 func (groupOption) localUserOption()               {}
@@ -1159,6 +1309,7 @@ func (enableOnlyOption) systemdTimerOption()       {}
 func (cronSystemdTimerOption) cronOption()         {}
 func (cronSystemdTimerOption) systemdTimerOption() {}
 func (changeGateOption) commandOption()            {}
+func (changeGateOption) requireOption()            {}
 func (changeGateOption) serviceOption()            {}
 func (changeGateOption) timerOption()              {}
 func (changeGateOption) daemonReloadOption()       {}

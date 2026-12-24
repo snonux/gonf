@@ -38,15 +38,20 @@ type (
 	Templateable           = resourceoptions.Templateable
 	TemplateDataable       = resourceoptions.TemplateDataable
 	Validatable            = resourceoptions.Validatable
+	LiveValidatable        = resourceoptions.LiveValidatable
+	Parentable             = resourceoptions.Parentable
+	SyntaxCheckable        = resourceoptions.SyntaxCheckable
 	Contented              = resourceoptions.Contented
 	LineAddable            = resourceoptions.LineAddable
 	LineRemovable          = resourceoptions.LineRemovable
 	LinesAddable           = resourceoptions.LinesAddable
 	LinesRemovable         = resourceoptions.LinesRemovable
 	KeyedLineSettable      = resourceoptions.KeyedLineSettable
+	KeyedRowSettable       = resourceoptions.KeyedRowSettable
 	BlockSettable          = resourceoptions.BlockSettable
 	FileModed              = resourceoptions.FileModed
 	Prunable               = resourceoptions.Prunable
+	Existable              = resourceoptions.Existable
 	Excludable             = resourceoptions.Excludable
 	Absentable             = resourceoptions.Absentable
 	Latestable             = resourceoptions.Latestable
@@ -56,6 +61,7 @@ type (
 	Envable                = resourceoptions.Envable
 	Creatable              = resourceoptions.Creatable
 	Guardable              = resourceoptions.Guardable
+	Expectable             = resourceoptions.Expectable
 	Linkable               = resourceoptions.Linkable
 	Restartable            = resourceoptions.Restartable
 	Reloadable             = resourceoptions.Reloadable
@@ -113,6 +119,7 @@ type (
 	ServiceTimerOption     = resourceoptions.ServiceTimerOption
 	UserOption             = resourceoptions.UserOption
 	LocalUserOption        = resourceoptions.LocalUserOption
+	RequireOption          = resourceoptions.RequireOption
 	EnableOnlyOption       = resourceoptions.EnableOnlyOption
 	CronSystemdTimerOption = resourceoptions.CronSystemdTimerOption
 	ChangeGateOption       = resourceoptions.ChangeGateOption
@@ -125,6 +132,10 @@ var (
 	ExpectStdout = resourceoptions.ExpectStdout
 	// ExpectStdoutFields compares guard stdout field-wise.
 	ExpectStdoutFields = resourceoptions.ExpectStdoutFields
+	// ExpectStdoutLine looks for one line in guard stdout, ExpectNoStdout
+	// wants none at all.
+	ExpectStdoutLine = resourceoptions.ExpectStdoutLine
+	ExpectNoStdout   = resourceoptions.ExpectNoStdout
 )
 
 // Ownership and user-account options (files, directories, local users).
@@ -145,31 +156,35 @@ var (
 // File and directory content options: mode, sources, templates, validation,
 // inline content, line edits and directory pruning.
 var (
-	WithMode         = resourceoptions.WithMode
-	Perm             = resourceoptions.Perm
-	WithSource       = resourceoptions.WithSource
-	WithSourceGlob   = resourceoptions.WithSourceGlob
-	WithParam        = resourceoptions.WithParam
-	WithTemplate     = resourceoptions.WithTemplate
-	WithTemplateData = resourceoptions.WithTemplateData
-	WithValidation   = resourceoptions.WithValidation
-	WithSourceBase   = resourceoptions.WithSourceBase
-	WithContent      = resourceoptions.WithContent
-	WithContentFrom  = resourceoptions.WithContentFrom
-	WithShellVar     = resourceoptions.WithShellVar
-	WithShellVars    = resourceoptions.WithShellVars
-	WithExclude      = resourceoptions.WithExclude
-	RootOwned        = resourceoptions.RootOwned
-	RootExec         = resourceoptions.RootExec
-	RootPrivate      = resourceoptions.RootPrivate
-	WithLines        = resourceoptions.WithLines
-	WithoutLines     = resourceoptions.WithoutLines
-	WithLine         = resourceoptions.WithLine
-	WithoutLine      = resourceoptions.WithoutLine
-	WithKeyedLine    = resourceoptions.WithKeyedLine
-	WithBlock        = resourceoptions.WithBlock
-	WithFileMode     = resourceoptions.WithFileMode
-	WithPrune        = resourceoptions.WithPrune
+	WithMode           = resourceoptions.WithMode
+	Perm               = resourceoptions.Perm
+	WithSource         = resourceoptions.WithSource
+	WithSourceGlob     = resourceoptions.WithSourceGlob
+	WithParam          = resourceoptions.WithParam
+	WithTemplate       = resourceoptions.WithTemplate
+	WithTemplateData   = resourceoptions.WithTemplateData
+	WithValidation     = resourceoptions.WithValidation
+	WithLiveValidation = resourceoptions.WithLiveValidation
+	WithSyntaxCheck    = resourceoptions.WithSyntaxCheck
+	WithParents        = resourceoptions.WithParents
+	WithSourceBase     = resourceoptions.WithSourceBase
+	WithContent        = resourceoptions.WithContent
+	WithContentFrom    = resourceoptions.WithContentFrom
+	WithShellVar       = resourceoptions.WithShellVar
+	WithShellVars      = resourceoptions.WithShellVars
+	WithExclude        = resourceoptions.WithExclude
+	RootOwned          = resourceoptions.RootOwned
+	RootExec           = resourceoptions.RootExec
+	RootPrivate        = resourceoptions.RootPrivate
+	WithLines          = resourceoptions.WithLines
+	WithoutLines       = resourceoptions.WithoutLines
+	WithLine           = resourceoptions.WithLine
+	WithoutLine        = resourceoptions.WithoutLine
+	WithKeyedLine      = resourceoptions.WithKeyedLine
+	WithKeyedRow       = resourceoptions.WithKeyedRow
+	WithBlock          = resourceoptions.WithBlock
+	WithFileMode       = resourceoptions.WithFileMode
+	WithPrune          = resourceoptions.WithPrune
 )
 
 // State options (absence, latest package), service/timer behaviour and the
@@ -178,6 +193,7 @@ var (
 // the same gate and watch list.
 var (
 	IsAbsent       = resourceoptions.IsAbsent
+	IfExists       = resourceoptions.IfExists
 	IsLatest       = resourceoptions.IsLatest
 	WithRestart    = resourceoptions.WithRestart
 	WithReload     = resourceoptions.WithReload

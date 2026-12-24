@@ -187,8 +187,11 @@ Requires sufficient privileges (root / `doas`), same as `Package`.
 
 ### Composing units with SystemdUnits
 
-`SystemdUnits(FanIn(inputs…), ActivateTimer(…)/ActivateService(…), [WithUserBus()])`
-declares that bus's reload for you, watching the `FanIn` inputs. Each
+`SystemdUnits(UnitFile(src)…, FanIn(inputs…), ActivateTimer(…)/ActivateService(…), [WithUserBus()])`
+declares that bus's reload for you, watching its unit files and the `FanIn`
+inputs. `UnitFile`, `UnitFileAs` and `UnitContent` install the units as `File`
+resources in the bus's directory, so nobody has to know where that is or
+remember the reload. They are part of the inputs in everything below. Each
 activation depends on the reload and watches only its own composition's
 inputs. You can call `SystemdUnits` several times per scope and bus. The
 reload is shared (see above), so one changed input reloads systemd once and
