@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	osexec "os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -71,9 +72,17 @@ func secondSignalHelper() {
 // SIGINT cancels the CLI context (the process survives it) and the second
 // terminates it with the default action, so an operator can force-exit a
 // gonf waiting for a graceful stop.
+//
+// The helper inherits what SIGINT does by default. A shell without job
+// control starts its background jobs (`mage test &` in a script) with SIGINT
+// ignored; the second signal then cannot kill the helper, so there is nothing
+// to test.
 func TestSignalContextSecondSignalForcesExit(t *testing.T) {
 	if runSignalHelper(t, "second", secondSignalHelper) {
 		return
+	}
+	if signal.Ignored(syscall.SIGINT) {
+		t.Skip("SIGINT was ignored when the tests started")
 	}
 	out, err := helperCmd("TestSignalContextSecondSignalForcesExit", "second").Output()
 	if !strings.Contains(string(out), "first-signal-handled") {

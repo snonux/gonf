@@ -192,6 +192,51 @@ The first local/remote run repaired the drift summarized above; each command
 then ran once more. The sanitized command summaries are preserved in
 [`full-fleet-2026-10-12.log`](full-fleet-2026-10-12.log).
 
+## Full fleet convergence, 2026-12-24 (v0.28.0)
+
+Both consumers were rewritten for the native patterns of v0.28.0 (plan schema
+33): conf `6d9ec649`, dotfiles `4183b85`, both pinned to the published module.
+Every machine got a dry run first. The apply started only when that named
+nothing but the expected changes, and then ran twice.
+
+| Targets | Aggregates applied twice | Second run |
+|---|---|---|
+| f0, f1, f2 | `freebsd`, `garage` | 131/129/105 ok, 0 changed |
+| blowfish, fishfinger | `frontends` | 164/166 ok, 3 command actions on each |
+| triggerfish | `triggerfish` | 19 ok, 0 changed |
+| pi0, pi1 | `pis_netbsd`, `netbsd_goprecords_uptimed`, `netbsd_goprecords_upload` | 58 ok, 0 changed on both |
+| pi3 | `rocky`, `pihole`, `motioneye` | 107 ok, 1 command action |
+| r0--r2 | `rocky`, `rnodes` | 96 ok, 1 command action on every host |
+| rocky | `rocky`; dotfiles `home` | 18 and 136 ok, 0 changed |
+| earth | `workstation`, `camera_incam0`; dotfiles `home`, `home_goprecords_upload` | 51, 4 and 175 ok, 0 changed |
+
+The command actions have no guard, so they run on every apply: the package
+refresh and the zone publication on the frontends, `rpmkeys --import` on pi3
+and r0--r2. No second run changed a managed file.
+
+The first run removed what v0.28.0 makes unnecessary: the helpers that merged
+the hosts files and staged a finished migration, the activation script of the
+frontends, and the digest stamps of PF, httpd and inetd. A snapshot of each
+host before and after showed:
+
+- No daemon restarted and no PF rules changed when the change gates took over
+  from the digest stamps. Listening ports, root crontabs and name resolution
+  stayed the same, and no marker was left in the pending directory.
+- On the five hosts with SELinux in enforcing mode (pi3, r0--r2, rocky) the
+  replaced `/etc/hosts` has the type `net_conf_t`, and `restorecon -n` finds
+  nothing to change in what gonf wrote.
+- The monitoring reported the same state for all 642 checks as before.
+
+The controller of the first run on pi3 was killed halfway. The host had the
+whole plan by then and finished it alone; the two runs after that converged.
+
+Not covered: pi2, zen and the FreeBSD guest did not answer. f3 was left out,
+since its packages and services must not change at the moment. On earth, four
+`home` tasks were skipped because the files they manage held local edits, and
+`system_wireguard` because its boot setting was under discussion. Operational
+tasks were excluded as before. The sanitized summaries are preserved in
+[`full-fleet-2026-12-24.log`](full-fleet-2026-12-24.log).
+
 ## Reproduction commands and final checks
 
 The full race/shuffle run `GOWORK=off go test -p 1 -race -shuffle=on -count=1

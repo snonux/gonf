@@ -3,6 +3,20 @@
 Release notes for gonf. Each release is also an annotated `v*` tag; for
 releases before v0.17.0 the tag message and the git log are the notes.
 
+## v0.28.1 (2026-12-24)
+
+gonf itself works as in v0.28.0. This release records the proof from real
+machines and corrects the tutorial.
+
+- The recipes of both consumers, rewritten for v0.28.0, were applied twice on
+  14 machines with Fedora, Rocky Linux, FreeBSD, NetBSD and OpenBSD. The second
+  run changed no managed file, no daemon restarted when the change gates took
+  over from checksum stamps, and replaced files have the right SELinux label.
+  The details are in `examples/dsl-e2e/RESULTS.md`.
+- Tutorial: chapters 2 and 11 fetch a release that Go accepts under
+  `git.buetow.org/gonf`. They named v0.24.2 and v0.25.2, which still had the
+  module path `github.com/snonux/gonf`, so `go get` failed.
+
 ## v0.28.0 (2026-12-24)
 
 This release makes patterns native that recipes had to build from shell
