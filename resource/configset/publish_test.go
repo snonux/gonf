@@ -4,11 +4,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"git.buetow.org/gonf/internal/selinux"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/file"
 	opt "git.buetow.org/gonf/resource/options"
@@ -98,6 +100,21 @@ func TestRollbackUsesCopyWhenHardLinkIsRefused(t *testing.T) {
 		t.Fatalf("copy restore: content %q mode %v, want old content and 0604", readFile(t, f.aliasesPath()), info.Mode().Perm())
 	}
 	mustNotExist(t, f.confPath())
+}
+
+// A backup that is written back as a copy is a new file, which has no SELinux
+// label of its own yet. Not parallel: the observer is process-wide.
+func TestCopiedBackupIsReportedAsCreated(t *testing.T) {
+	var created []string
+	defer selinux.Observe(func(path string) { created = append(created, path) })()
+	path := filepath.Join(t.TempDir(), "aliases")
+	backup := &copiedFile{data: []byte("old aliases\n"), uid: os.Getuid(), gid: os.Getgid(), mode: 0o604}
+	if err := newSystem().writeRestoredCopy(path, backup); err != nil {
+		t.Fatal(err)
+	}
+	if readFile(t, path) != "old aliases\n" || !slices.Equal(created, []string{path}) {
+		t.Errorf("reported %v, want %s", created, path)
+	}
 }
 
 func TestFailedRollbackKeepsBackupsAndSaysSo(t *testing.T) {

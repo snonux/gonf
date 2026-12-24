@@ -306,19 +306,29 @@ func (c *Cmd) run() error {
 		if err != nil {
 			return fmt.Errorf("failed to execute %s: %w", c.bin, err)
 		}
-		if exitCode != 0 && c.Sensitive {
-			return fmt.Errorf("%s exited %d (output withheld: %d bytes stdout, %d bytes stderr; the command carries secret material)",
-				c.bin, exitCode, len(stdout), len(stderr))
-		}
 		if exitCode != 0 {
-			return fmt.Errorf("%s exited %d\nstdout: %s\nstderr: %s",
-				c.bin, exitCode, stdout, stderr)
+			return c.exitError(exitCode, stdout, stderr)
 		}
 		if stdout != "" && !c.Sensitive {
 			logger.Debug("%s stdout: %s", c.id(), strings.TrimSpace(stdout))
 		}
 		return nil
 	})
+}
+
+// exitError describes a non-zero exit code. A command that a signal ended is
+// told apart (exec.ErrSignaled): the plan engine wants to know, because the
+// signal may have come from the host going down.
+func (c *Cmd) exitError(code int, stdout, stderr string) error {
+	err := fmt.Errorf("%s exited %d", c.bin, code)
+	if code == exec.Signaled {
+		err = fmt.Errorf("%s: %w", c.bin, exec.ErrSignaled)
+	}
+	if c.Sensitive {
+		return fmt.Errorf("%w (output withheld: %d bytes stdout, %d bytes stderr; the command carries secret material)",
+			err, len(stdout), len(stderr))
+	}
+	return fmt.Errorf("%w\nstdout: %s\nstderr: %s", err, stdout, stderr)
 }
 
 // commandLine is the command as logs and descriptions show it: bin and

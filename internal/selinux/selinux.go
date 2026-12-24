@@ -24,6 +24,7 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -33,8 +34,11 @@ const (
 	restorecon = "/usr/sbin/restorecon"
 	// enforce exists while the kernel has SELinux enabled, enforcing or not.
 	enforce = "/sys/fs/selinux/enforce"
-	timeout = 2 * time.Minute
 )
+
+// timeout bounds one run of restorecon. A variable only for this package's
+// tests.
+var timeout = 2 * time.Minute
 
 // ErrUnsupported means that the file system holds no labels (NFS, vfat).
 var ErrUnsupported = errors.New("the file system does not support labels")
@@ -57,7 +61,8 @@ func Created(path string) {
 	}
 }
 
-// MkdirAll is os.MkdirAll that reports the directories it created.
+// MkdirAll is os.MkdirAll that reports the directories it created, also those
+// it created before it failed.
 func MkdirAll(path string, mode os.FileMode) error {
 	var missing []string
 	for dir := filepath.Clean(path); ; dir = filepath.Dir(dir) {
@@ -66,13 +71,16 @@ func MkdirAll(path string, mode os.FileMode) error {
 		}
 		missing = append(missing, dir)
 	}
-	if err := os.MkdirAll(path, mode); err != nil {
-		return err
-	}
+	err := os.MkdirAll(path, mode)
 	for _, dir := range slices.Backward(missing) {
+		if err != nil {
+			if _, statErr := os.Lstat(dir); statErr != nil {
+				break
+			}
+		}
 		Created(dir)
 	}
-	return nil
+	return err
 }
 
 // Enabled reports whether files on this host carry labels.
@@ -82,11 +90,13 @@ func Enabled() bool {
 }
 
 // Restore gives paths the labels the policy names for them and returns
-// restorecon's report of what it changed. A path that is gone is skipped.
+// restorecon's report of what it changed. A path that is gone is skipped. The
+// error is a context.DeadlineExceeded when restorecon did not finish in time.
 //
 // It deliberately does not run under the context of the apply: the files are
 // written, and an interrupted apply must not leave them mislabelled, because
-// the next one finds them converged.
+// the next one finds them converged. For the same reason restorecon gets a
+// process group of its own, which the Ctrl-C of a terminal does not reach.
 func Restore(paths []string) (report string, err error) {
 	return restoreWith(restorecon, paths)
 }
@@ -94,15 +104,36 @@ func Restore(paths []string) (report string, err error) {
 func restoreWith(tool string, paths []string) (report string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	// NUL separated on stdin: any number of paths, with any character.
 	cmd := exec.CommandContext(ctx, tool, "-v", "-i", "-0", "-f", "-")
-	cmd.Stdin = strings.NewReader(strings.Join(paths, "\x00"))
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Stdin = strings.NewReader(input(paths))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			err = ctx.Err()
+		}
 		return stdout.String(), failure(err, stderr.String())
 	}
 	return stdout.String(), nil
+}
+
+// globChars are the characters that glob(3) treats specially with the flags
+// restorecon passes it, tilde and braces included.
+var globChars = strings.NewReplacer(
+	`\`, `\\`, `*`, `\*`, `?`, `\?`, `[`, `\[`, `]`, `\]`, `{`, `\{`, `}`, `\}`, `~`, `\~`,
+)
+
+// input is paths as restorecon -0 -f - reads them. It takes every entry for a
+// pattern, so special characters are escaped. And it cuts the last byte off
+// every entry without looking at it, so the last one needs its NUL as well.
+func input(paths []string) string {
+	var b strings.Builder
+	for _, path := range paths {
+		b.WriteString(globChars.Replace(path))
+		b.WriteByte(0)
+	}
+	return b.String()
 }
 
 // failure explains a failed restorecon by what it printed.

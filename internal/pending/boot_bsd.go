@@ -3,17 +3,17 @@
 package pending
 
 import (
-	"strconv"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
 
-// currentBoot identifies the running boot by its time in Unix seconds, ""
-// when it cannot be told.
-func currentBoot() string {
+// currentBoot is the running boot. These systems give it no id, only a time,
+// which they correct together with the clock.
+func currentBoot() Boot {
 	tv, err := unix.SysctlTimeval("kern.boottime")
 	if err != nil {
-		return ""
+		return Boot{}
 	}
-	return strconv.FormatInt(int64(tv.Sec), 10)
+	return Boot{Began: time.Unix(tv.Unix())}
 }

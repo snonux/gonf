@@ -2,7 +2,9 @@ package plan_test
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"os"
 	"path/filepath"
@@ -10,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"git.buetow.org/gonf/api/options"
 	"git.buetow.org/gonf/internal/exec"
@@ -27,9 +30,10 @@ import (
 type owedHost struct {
 	t    *testing.T
 	set  *runners.Set
-	boot string
+	boot pending.Boot
 	ran  []string        // commands in the order they ran, reset by apply
 	fail map[string]bool // commands that fail
+	kill map[string]bool // commands that a signal ends
 	hook func(name string)
 }
 
@@ -37,14 +41,18 @@ func newOwedHost(t *testing.T) *owedHost {
 	t.Helper()
 	resource.ResetForTest()
 	t.Cleanup(resource.ResetForTest)
-	h := &owedHost{t: t, boot: "boot-1", fail: map[string]bool{}}
+	h := &owedHost{t: t, fail: map[string]bool{}, kill: map[string]bool{}}
+	h.bootAt("boot-1", -time.Hour)
 	run := func(name string, args ...string) (string, string, int, error) {
 		line := strings.Join(append([]string{name}, args...), " ")
 		h.ran = append(h.ran, line)
 		if h.hook != nil {
 			h.hook(line)
 		}
-		if h.fail[line] {
+		switch {
+		case h.kill[line]:
+			return "", "", exec.Signaled, nil
+		case h.fail[line]:
 			return "", "refused", 1, nil
 		}
 		return "", "", 0, nil
@@ -54,9 +62,14 @@ func newOwedHost(t *testing.T) *owedHost {
 			return run(name, args...)
 		}},
 		Systemd: &runners.SystemdRunners{Run: run},
-		Pending: &pending.Location{Base: t.TempDir(), Boot: func() string { return h.boot }},
+		Pending: &pending.Location{Base: t.TempDir(), Boot: func() pending.Boot { return h.boot }},
 	}
 	return h
+}
+
+// bootAt makes the host run in the boot id, which began that long from now.
+func (h *owedHost) bootAt(id string, fromNow time.Duration) {
+	h.boot = pending.Boot{ID: id, Began: time.Now().Add(fromNow)}
 }
 
 // apply applies ops and returns the commands that ran.
@@ -128,6 +141,15 @@ func onChange(name string, watch ...string) plan.Op {
 	return plan.Op{Op: plan.KindCommand, ID: "Command[" + name + "]", Payload: plan.CommandPayload{Bin: name}, IfChanged: true, Watch: watch}
 }
 
+// needsSystemd skips a test of the systemd kinds, which refuse to be applied
+// on any other system, whatever its runner is.
+func needsSystemd(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS != "linux" {
+		t.Skip("systemd is only supported on Linux")
+	}
+}
+
 func plainCommand(name string) plan.Op {
 	return plan.Op{Op: plan.KindCommand, ID: "Command[" + name + "]", Payload: plan.CommandPayload{Bin: name}}
 }
@@ -193,6 +215,26 @@ func checkedOp(path, content string, refused bool) plan.Op {
 	}
 	op.Payload = p
 	return op
+}
+
+// The same file can be declared twice. Taking back the second change leaves
+// the first one, which nobody acted on yet.
+func TestUndoneChangeKeepsAnEarlierOneOfTheSameFile(t *testing.T) {
+	for _, watchDir := range []bool{false, true} {
+		h := newOwedHost(t)
+		dir := t.TempDir()
+		path := filepath.Join(dir, "conf")
+		parent := plan.Op{Op: plan.KindDir, ID: "Directory[" + dir + "]", Path: dir, Mode: "0700"}
+		first := contentOp(path, "v2")
+		watch := first.ID
+		if watchDir {
+			watch = parent.ID
+		}
+		reload := onChange("reload", watch)
+		h.mustUndo(parent, first, plainCommand("between"), checkedOp(path, "v3", true), reload)
+		h.mustRun([]string{"reload"}, parent, first, reload)
+		h.wantMarkers(0)
+	}
 }
 
 // A change that a live validation took back leaves nothing to act on.
@@ -306,33 +348,87 @@ func TestUnusableMemoryOnlyWarns(t *testing.T) {
 }
 
 // A gated reboot never returns to say that it succeeded. It must not be
-// repeated by the first apply after the reboot, and must be when only the
-// apply was interrupted.
+// repeated by the first apply after the reboot, whoever was hit first by the
+// signal of the shutdown. It must be when only the apply was interrupted, also
+// when the host rebooted for another reason long after that.
 func TestRebootIsNotRepeated(t *testing.T) {
-	for name, tc := range map[string]struct {
-		boot string
-		want []string
-	}{
-		"the host went down":     {"boot-2", nil},
-		"only the apply stopped": {"boot-1", []string{"reboot"}},
-	} {
-		t.Run(name, func(t *testing.T) {
-			h := newOwedHost(t)
-			conf := contentOp(filepath.Join(t.TempDir(), "conf"), "new")
-			reboot := onChange("reboot", conf.ID)
-			ctx, cancel := context.WithCancel(context.Background())
-			defer cancel()
-			h.hook = func(string) { cancel() }
-			h.fail["reboot"] = true
-			if _, err := h.apply(ctx, conf, reboot); err == nil {
-				t.Fatal("the apply should have been interrupted")
-			}
-			h.hook, h.fail["reboot"], h.boot = nil, false, tc.boot
-			h.mustRun(tc.want, conf, reboot)
-			h.wantMarkers(0)
-			h.mustRun(nil, conf, reboot)
-		})
+	stops := map[string]func(h *owedHost, cancel func()){
+		"gonf gets the signal first": func(h *owedHost, cancel func()) {
+			h.fail["reboot"], h.hook = true, func(string) { cancel() }
+		},
+		"the command gets it first": func(h *owedHost, _ func()) { h.kill["reboot"] = true },
 	}
+	for name, tc := range map[string]struct {
+		boot  string
+		began time.Duration
+		want  []string
+	}{
+		"the host went down":     {"boot-2", 3 * time.Minute, nil},
+		"only the apply stopped": {"boot-1", -time.Hour, []string{"reboot"}},
+		"a boot hours later":     {"boot-2", 5 * time.Hour, []string{"reboot"}},
+	} {
+		for how, stop := range stops {
+			t.Run(name+", "+how, func(t *testing.T) {
+				h := newOwedHost(t)
+				conf := contentOp(filepath.Join(t.TempDir(), "conf"), "new")
+				reboot := onChange("reboot", conf.ID)
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				stop(h, cancel)
+				if _, err := h.apply(ctx, conf, reboot); err == nil {
+					t.Fatal("the apply should have been interrupted")
+				}
+				h.hook, h.fail["reboot"], h.kill["reboot"] = nil, false, false
+				h.bootAt(tc.boot, tc.began)
+				h.mustRun(tc.want, conf, reboot)
+				h.wantMarkers(0)
+				h.mustRun(nil, conf, reboot)
+			})
+		}
+	}
+}
+
+// When it cannot be recorded that a command runs, one that an earlier apply
+// left is not run: it might be a reboot, and then one after every apply. A
+// change of this apply still fires the gate, and what succeeded is settled.
+func TestUnrecordedCommandIsNotCaughtUp(t *testing.T) {
+	h := newOwedHost(t)
+	conf, other := contentOp(filepath.Join(t.TempDir(), "conf"), "new"), plainCommand("other")
+	reboot := onChange("reboot", conf.ID)
+	h.fail["other"] = true
+	h.mustFail(conf, other, reboot)
+	h.fail["other"] = false
+	h.wantMarkers(1)
+
+	// Something is in the way of the file, which another apply would be.
+	sum := sha256.Sum256([]byte(reboot.ID))
+	blocker := filepath.Join(h.set.Pending.Base, "gonf", "pending", hex.EncodeToString(sum[:12])+".running")
+	h.hook = func(line string) {
+		if line == "other" {
+			if err := os.Mkdir(blocker, 0o700); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	unblock := func() {
+		if err := os.Remove(blocker); err != nil {
+			t.Fatal(err)
+		}
+	}
+	log := testutil.CaptureLog(t, logger.LevelInfo)
+	h.mustRun([]string{"other"}, conf, other, reboot)
+	if !strings.Contains(log(), "Command[reboot]: not catching up on "+conf.ID) {
+		t.Errorf("the log does not say what is left:\n%s", log())
+	}
+	unblock()
+	h.wantMarkers(1)
+
+	newer := contentOp(conf.Path, "newer")
+	h.mustRun([]string{"other", "reboot"}, newer, other, reboot)
+	unblock()
+	h.wantMarkers(0)
+	h.hook = nil
+	h.mustRun([]string{"other"}, newer, other, reboot)
 }
 
 // Each task body has its own scope, so an id can occur twice in one plan. The
@@ -356,6 +452,7 @@ func TestSameActionInTwoScopes(t *testing.T) {
 // systemd_timer holds its reload back until a unit file changed: the same
 // gate, inside one op.
 func TestSystemdTimerCatchesUpOnItsReload(t *testing.T) {
+	needsSystemd(t)
 	h := newOwedHost(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -384,6 +481,7 @@ func TestSystemdTimerCatchesUpOnItsReload(t *testing.T) {
 // A reload that already ran in this apply came after everything an earlier
 // one changed.
 func TestOwedReloadIsShared(t *testing.T) {
+	needsSystemd(t)
 	h := newOwedHost(t)
 	unit := contentOp(filepath.Join(t.TempDir(), "x.service"), "[Unit]")
 	reload := func(id string) plan.Op {

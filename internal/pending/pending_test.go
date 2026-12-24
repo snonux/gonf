@@ -2,11 +2,13 @@ package pending
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
-	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -16,7 +18,15 @@ const (
 
 func location(t *testing.T) Location {
 	t.Helper()
-	return Location{Base: t.TempDir(), Boot: func() string { return "boot-1" }}
+	loc := Location{Base: t.TempDir()}
+	bootAt(&loc, "boot-1", -time.Hour)
+	return loc
+}
+
+// bootAt makes the host run in the boot id, which began that long from now.
+func bootAt(loc *Location, id string, fromNow time.Duration) {
+	boot := Boot{ID: id, Began: time.Now().Add(fromNow)}
+	loc.Boot = func() Boot { return boot }
 }
 
 func open(t *testing.T, loc Location) *Store {
@@ -116,7 +126,7 @@ func TestRunningAcrossAReboot(t *testing.T) {
 	}
 	must(t, same.Start(action)) // the .running file of the killed one is replaced
 
-	loc.Boot = func() string { return "boot-2" }
+	bootAt(&loc, "boot-2", time.Minute)
 	after := open(t, loc)
 	if got := after.Rebooted(); !slices.Equal(got, []string{action}) {
 		t.Fatalf("Rebooted() = %v, want the action", got)
@@ -140,9 +150,64 @@ func TestStopKeepsTheDebt(t *testing.T) {
 	must(t, s.Mark(action, change))
 	must(t, s.Start(action))
 	must(t, s.Stop(action))
-	loc.Boot = func() string { return "boot-2" }
+	bootAt(&loc, "boot-2", time.Minute)
 	if s = open(t, loc); !s.Owed(action, change) || len(s.Rebooted()) != 0 {
 		t.Fatal("a failed action must stay owed, also in the next boot")
+	}
+}
+
+// lastSeen makes action's .running file that much older than now.
+func lastSeen(t *testing.T, s *Store, ago time.Duration) {
+	t.Helper()
+	then := time.Now().Add(-ago)
+	must(t, os.Chtimes(filepath.Join(s.Dir(), runningName(action)), then, then))
+}
+
+// A command was running, and much later the host rebooted for another reason:
+// the command has not done its work yet. It gets one more try, not one after
+// every boot. Without boot ids the times alone tell.
+func TestUnrelatedRebootKeepsTheDebtOnce(t *testing.T) {
+	for _, ids := range [][]string{{"boot-1", "boot-2", "boot-3"}, {"", "", ""}} {
+		loc := location(t)
+		bootAt(&loc, ids[0], -10*time.Hour)
+		s := open(t, loc)
+		must(t, s.Mark(action, change))
+		must(t, s.Start(action))
+		lastSeen(t, s, 9*time.Hour)
+
+		bootAt(&loc, ids[1], -4*time.Hour)
+		if s = open(t, loc); !s.Owed(action, change) || len(s.Rebooted()) != 0 {
+			t.Fatalf("boot ids %q: given up because of an unrelated reboot", ids)
+		}
+		must(t, s.Start(action))
+		if s = open(t, loc); !s.Owed(action, change) { // killed again, no boot yet
+			t.Fatalf("boot ids %q: given up without another boot", ids)
+		}
+		must(t, s.Start(action))
+		lastSeen(t, s, 3*time.Hour)
+
+		bootAt(&loc, ids[2], -time.Hour)
+		if s = open(t, loc); s.Owed(action, change) || !slices.Equal(s.Rebooted(), []string{action}) {
+			t.Fatalf("boot ids %q: a third try", ids)
+		}
+	}
+}
+
+// The moment a command was last seen running counts, not its start.
+func TestInterruptMovesTheTime(t *testing.T) {
+	loc := location(t)
+	s := open(t, loc)
+	must(t, s.Interrupt(action)) // nothing was started
+	must(t, s.Mark(action, change))
+	must(t, s.Start(action))
+	lastSeen(t, s, 5*time.Hour)
+	bootAt(&loc, "boot-2", time.Minute)
+	if got := open(t, loc).Rebooted(); len(got) != 0 {
+		t.Fatalf("Rebooted() = %v hours after the command was last seen", got)
+	}
+	must(t, s.Interrupt(action))
+	if got := open(t, loc).Rebooted(); !slices.Equal(got, []string{action}) {
+		t.Fatalf("Rebooted() = %v right after the interrupt, want the action", got)
 	}
 }
 
@@ -153,11 +218,22 @@ func TestTornRunningFile(t *testing.T) {
 	s := open(t, loc)
 	must(t, s.Mark(action, change))
 	must(t, os.WriteFile(filepath.Join(s.Dir(), runningName(action)), nil, 0o600))
-	loc.Boot = func() string { return "boot-2" }
+	bootAt(&loc, "boot-2", time.Minute)
 	if s = open(t, loc); !s.Owed(action, change) || len(s.Rebooted()) != 0 {
 		t.Fatal("an unreadable .running file must not cancel the debt")
 	}
 	must(t, s.Start(action))
+
+	other := open(t, loc)
+	if err := open(t, loc).remove(runningName(action)); err != nil {
+		t.Fatal(err)
+	}
+	must(t, other.write(runningName(action), marker{Action: action})) // meanwhile
+	fresh := &Store{loc: loc, names: map[string]struct{}{}}
+	if err := fresh.Start(action); err == nil {
+		t.Fatal("another apply runs the action already")
+	}
+	must(t, fresh.Mark(action, change)) // while a marker made meanwhile is as good
 }
 
 func TestOpenRefusesAnUntrustedDirectory(t *testing.T) {
@@ -198,6 +274,59 @@ func TestMissingBase(t *testing.T) {
 	}
 }
 
+// Hosts that share a home keep their markers apart.
+func TestHostsAreSeparate(t *testing.T) {
+	here := location(t)
+	there := here
+	here.Host, there.Host = "here", "there"
+	s := open(t, here)
+	must(t, s.Mark(action, change))
+	if filepath.Base(s.Dir()) != "here" {
+		t.Errorf("Dir() = %s", s.Dir())
+	}
+	if open(t, there).Owed(action, change) || !open(t, here).Owed(action, change) {
+		t.Fatal("a marker must count on its own host only")
+	}
+	here.Host = "../elsewhere"
+	if err := open(t, location(t)).Mark(action, change); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(here); err == nil {
+		t.Fatal("a host name must not lead out of the store")
+	}
+}
+
+// Another apply may finish a command between the listing of the directory and
+// the look at its .running file.
+func TestOpenWhileAnotherApplyRuns(t *testing.T) {
+	loc := location(t)
+	other := open(t, loc)
+	must(t, other.Mark(action, change))
+	stop, done := make(chan struct{}), make(chan error, 1)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				done <- nil
+				return
+			default:
+			}
+			if err := errors.Join(other.Start(action), other.Stop(action)); err != nil {
+				done <- err
+				return
+			}
+		}
+	}()
+	for range 2000 {
+		if _, err := Open(loc); err != nil {
+			t.Errorf("Open: %v", err)
+			break
+		}
+	}
+	close(stop)
+	must(t, <-done)
+}
+
 func TestDefaultLocationIsOffInTests(t *testing.T) {
 	if loc, ok, err := DefaultLocation(); ok || err != nil {
 		t.Fatalf("DefaultLocation() = %+v, %v, %v in a test binary", loc, ok, err)
@@ -212,25 +341,43 @@ func TestDefaultLocationIsOffInTests(t *testing.T) {
 	}
 }
 
-func TestSameBoot(t *testing.T) {
-	for _, tc := range []struct {
-		a, b string
-		want bool
+func TestLaterThan(t *testing.T) {
+	seen := time.Now()
+	for name, tc := range map[string]struct {
+		boot        Boot
+		id          string
+		later, soon bool
 	}{
-		{"x", "x", true},
-		{"x", "y", false},
-		{"", "y", true},
-		{"x", "", true},
-		{"1700000000", "1700000003", true}, // the clock was corrected
-		{"1700000003", "1700000000", true},
-		{"1700000000", "1700000060", false},
+		"same id":                {Boot{"x", seen.Add(time.Minute)}, "x", false, true},
+		"same id, clock moved":   {Boot{"x", seen.Add(time.Hour)}, "x", false, false},
+		"other id, soon after":   {Boot{"y", seen.Add(5 * time.Minute)}, "x", true, true},
+		"other id, much later":   {Boot{"y", seen.Add(time.Hour)}, "x", true, false},
+		"other id, wrong clock":  {Boot{"y", seen.Add(-time.Hour)}, "x", true, true},
+		"other id, time unknown": {Boot{ID: "y"}, "x", true, true},
+		"no ids, before":         {Boot{Began: seen.Add(-time.Hour)}, "", false, true},
+		"no ids, soon after":     {Boot{Began: seen.Add(time.Minute)}, "", true, true},
+		"no ids, much later":     {Boot{Began: seen.Add(time.Hour)}, "", true, false},
+		"nothing known":          {Boot{}, "", false, true},
 	} {
-		if got := sameBoot(tc.a, tc.b); got != tc.want {
-			t.Errorf("sameBoot(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.want)
+		if later := tc.boot.laterThan(tc.id, seen); later != tc.later {
+			t.Errorf("%s: laterThan = %v, want %v", name, later, tc.later)
+		}
+		if soon := tc.boot.soonAfter(seen); soon != tc.soon {
+			t.Errorf("%s: soonAfter = %v, want %v", name, soon, tc.soon)
 		}
 	}
-	if id := currentBoot(); strings.ContainsAny(id, " \n") {
-		t.Errorf("currentBoot() = %q", id)
+}
+
+func TestCurrentBoot(t *testing.T) {
+	boot := currentBoot()
+	if again := currentBoot(); boot != again {
+		t.Errorf("one boot is %+v, then %+v", boot, again)
+	}
+	if boot.Began.IsZero() || boot.Began.After(time.Now()) {
+		t.Errorf("the boot began at %v", boot.Began)
+	}
+	if hasID := boot.ID != ""; hasID != (runtime.GOOS == "linux") {
+		t.Errorf("boot id %q on %s", boot.ID, runtime.GOOS)
 	}
 }
 

@@ -17,11 +17,24 @@ type Location struct {
 	// CreateBase allows creating a missing Base (0700). It stays false for a
 	// system directory, which gonf never invents.
 	CreateBase bool
-	// Boot overrides the id of the running boot (tests only).
-	Boot func() string
+	// Host, when set, names a directory of its own for this host below
+	// gonf/pending. Several hosts may share an account's home (NFS), and none
+	// of them may act on, and then forget, what another one still has to do.
+	Host string
+	// Boot overrides the running boot (tests only).
+	Boot func() Boot
 }
 
-func (l Location) bootID() string {
+// dirs are the store's own directories below Base, made 0700.
+func (l Location) dirs() []string {
+	dirs := []string{"gonf", "pending"}
+	if l.Host != "" {
+		dirs = append(dirs, l.Host)
+	}
+	return dirs
+}
+
+func (l Location) boot() Boot {
 	if l.Boot != nil {
 		return l.Boot()
 	}
@@ -32,9 +45,9 @@ func (l Location) bootID() string {
 //
 //   - root: /var/lib on Linux, /var/db on the BSDs and macOS. Both survive a
 //     reboot and only root can write them.
-//   - any other account: ~/.local/state (the XDG state directory). The home
-//     comes from the account database, not from $HOME, so that every session
-//     of the account finds the same markers.
+//   - any other account: ~/.local/state (the XDG state directory), with a
+//     directory for each host. The home comes from the account database, not
+//     from $HOME, so that every session of the account finds the same markers.
 //
 // ok is false in a test binary: tests apply plans by the hundred and must
 // neither write to the home of whoever runs them nor depend on what an
@@ -55,7 +68,11 @@ func DefaultLocation() (loc Location, ok bool, err error) {
 	if !filepath.IsAbs(account.HomeDir) {
 		return Location{}, false, fmt.Errorf("uid %d has no absolute home directory (%q)", uid, account.HomeDir)
 	}
-	return Location{Base: filepath.Join(account.HomeDir, ".local", "state"), CreateBase: true}, true, nil
+	host, err := os.Hostname()
+	if err != nil {
+		return Location{}, false, fmt.Errorf("look up the host name: %w", err)
+	}
+	return Location{Base: filepath.Join(account.HomeDir, ".local", "state"), CreateBase: true, Host: host}, true, nil
 }
 
 // rootBase is root's state directory on goos.

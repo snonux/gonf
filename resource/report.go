@@ -108,22 +108,32 @@ func Changing(id string) {
 // failed after it, and put back what had been there. So nothing changed for
 // the gates watching id, and the summary does not count it. A resource whose
 // undoing failed must not call it.
+//
+// An earlier change of the same id in this apply stands, and so does what the
+// gates owe for it: the same file can be declared in two tasks.
 func Undone(id string) {
-	pending.Retract(id)
+	if !dropLastChange(id) {
+		pending.Retract(id)
+	}
+}
+
+// dropLastChange removes the change of id from the report when it is what was
+// noted last, and reports whether an earlier change of id remains.
+func dropLastChange(id string) (earlier bool) {
 	reportMu.Lock()
 	defer reportMu.Unlock()
-	last := len(notes) - 1
-	if last < 0 || notes[last].id != id || !isChangeStatus(notes[last].st) {
-		return
-	}
-	notes = notes[:last]
-	changedNotes = changedNotes[:len(changedNotes)-1]
-	delete(changedAt, id)
-	for _, i := range changedNotes {
-		if notes[i].id == id { // an earlier change of the same id stands
-			changedAt[id] = i
+	if last := len(notes) - 1; last >= 0 && notes[last].id == id && isChangeStatus(notes[last].st) {
+		notes = notes[:last]
+		changedNotes = changedNotes[:len(changedNotes)-1]
+		delete(changedAt, id)
+		for _, i := range changedNotes {
+			if notes[i].id == id {
+				changedAt[id] = i
+			}
 		}
 	}
+	_, earlier = changedAt[id]
+	return earlier
 }
 
 // Note records the outcome for a resource id. A change is announced here as
@@ -183,6 +193,18 @@ func AnyChanged(ids ...string) bool {
 	reportMu.Lock()
 	defer reportMu.Unlock()
 	return anyChangedFrom(0, ids)
+}
+
+// AllNoted reports whether every one of ids has an outcome in this apply. One
+// without is applied elsewhere (each privilege has an apply of its own) or
+// belongs to a block that is not active on this host.
+func AllNoted(ids ...string) bool {
+	reportMu.Lock()
+	defer reportMu.Unlock()
+	return !slices.ContainsFunc(ids, func(id string) bool {
+		forms := watchForms(id)
+		return !slices.ContainsFunc(notes, func(n note) bool { return slices.Contains(forms, n.id) })
+	})
 }
 
 // ChangedSince is AnyChanged restricted to the notes recorded after the

@@ -177,8 +177,9 @@ in `/var/lib/gonf/pending` for root (`/var/db/gonf/pending` on macOS and the
 BSDs) and in `~/.local/state/gonf/pending` for everybody else. So a recipe
 needs no checksum files to notice an unfinished restart.
 
-One thing is not repeated: a command that was running when the machine went
-down. Otherwise a gated reboot would reboot the machine again and again.
+One thing is not repeated: a command that was running shortly before the
+machine went down. Otherwise a gated reboot would reboot the machine again and
+again.
 
 ## What the plan carries
 

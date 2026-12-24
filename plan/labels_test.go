@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -67,9 +66,7 @@ func TestCreatedPathsAreLabelledAfterEachOp(t *testing.T) {
 // A failing op labels what it wrote before it failed: the next apply finds
 // that converged.
 func TestFailedOpIsLabelled(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("the op that fails halfway is a systemd timer")
-	}
+	needsSystemd(t)
 	h := labelledHost(t, nil)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
@@ -107,6 +104,19 @@ func TestLabelFailuresDoNotFailTheApply(t *testing.T) {
 				t.Errorf("warned %d times, want %d:\n%s", n, tc.warns, log())
 			}
 		})
+	}
+}
+
+// A restorecon that hangs costs its timeout once, not after every op, and
+// the log names what is left.
+func TestHangingLabellerIsAskedOnce(t *testing.T) {
+	h := labelledHost(t, fmt.Errorf("restorecon: %w", context.DeadlineExceeded))
+	tmp := t.TempDir()
+	one, two := contentOp(filepath.Join(tmp, "one"), "1"), contentOp(filepath.Join(tmp, "two"), "2")
+	log := testutil.CaptureLog(t, logger.LevelInfo)
+	h.mustRun([]string{"label " + one.Path}, one, two)
+	if n := strings.Count(log(), "cannot restore the SELinux labels of "+one.Path+" and of whatever else"); n != 1 {
+		t.Errorf("warned %d times, want once:\n%s", n, log())
 	}
 }
 

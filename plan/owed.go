@@ -2,10 +2,12 @@ package plan
 
 import (
 	"context"
+	"errors"
 	"math"
 	"slices"
 	"strings"
 
+	"git.buetow.org/gonf/internal/exec"
 	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/internal/pending"
 	"git.buetow.org/gonf/internal/runners"
@@ -29,8 +31,8 @@ type owedActions struct {
 	// the ids whose change made it: a watch on a directory covers several.
 	// Only the other markers are a debt of an earlier apply.
 	mine map[owedPair]map[string]struct{}
-	// broken is set once the store failed, so that it warns only once.
-	broken bool
+	// warned is set once the store failed, so that it warns only once.
+	warned bool
 }
 
 // watchGate is one change gate of the plan: the op at body index at runs its
@@ -142,12 +144,11 @@ func hostFactFails(preds []Predicate, facts Facts) bool {
 	})
 }
 
-// dropRebooted gives up the actions that took the host down with them, or
-// went down with it.
+// dropRebooted gives up the actions that probably took the host down.
 func (o *owedActions) dropRebooted() {
 	for _, action := range o.store.Rebooted() {
-		logger.Warn("%s was running when the host went down; it is not repeated", action)
-		o.write(func() error { return o.store.Forget(action) })
+		logger.Warn("%s was running when the host went down, which it may have caused; it is not repeated", action)
+		o.update(func() error { return o.store.Forget(action) })
 	}
 }
 
@@ -189,25 +190,24 @@ func (o *owedActions) mark(action, change, id string) {
 	if o.store.Owed(action, change) {
 		return
 	}
-	o.write(func() error {
-		err := o.store.Mark(action, change)
-		if err == nil {
-			o.mine[pair] = map[string]struct{}{id: {}}
-		}
-		return err
-	})
+	if o.update(func() error { return o.store.Mark(action, change) }) {
+		o.mine[pair] = map[string]struct{}{id: {}}
+	}
 }
 
-// write runs one update of the store, except in a dry run or after an
-// earlier update failed.
-func (o *owedActions) write(update func() error) {
-	if o.broken || resource.DryRun() {
-		return
+// update changes the store, except in a dry run, and reports whether that
+// worked. One failure does not end the attempts: on a full disk no marker can
+// be made, but one that is settled can still be removed, and has to be.
+func (o *owedActions) update(change func() error) bool {
+	if resource.DryRun() {
+		return false
 	}
-	if err := update(); err != nil {
-		o.broken = true
+	err := change()
+	if err != nil && !o.warned {
+		o.warned = true
 		warnForgetful(err)
 	}
+	return err == nil
 }
 
 // during applies the active op at body index at with step. What an earlier
@@ -223,18 +223,26 @@ func (o *owedActions) during(ctx context.Context, at int, step func() error) err
 		return step()
 	}
 	gate := o.gates[i]
+	debt, held := o.start(gate)
 	err := func() error {
-		defer pending.SetOwed(o.start(gate))()
+		defer pending.SetOwed(debt)()
 		return step()
 	}()
+	if err == nil && held && !resource.AnyChanged(gate.watch...) {
+		return nil // nothing ran, so the action is still owed
+	}
 	o.end(ctx, gate, err)
 	return err
 }
 
 // start returns the changes of an earlier apply that still owe g's action,
 // and records that a command is about to run when anything owes it.
-func (o *owedActions) start(g watchGate) []string {
-	var debt []string
+//
+// When that cannot be recorded, what an earlier apply left is held back:
+// without the record nobody could tell afterwards that the command took the
+// host down, and a gated reboot would follow every apply until the disk has
+// room again. A change of this apply still fires the gate, once.
+func (o *owedActions) start(g watchGate) (debt []string, held bool) {
 	due := false
 	for _, change := range g.watch {
 		if !o.store.Owed(g.action, change) {
@@ -245,18 +253,24 @@ func (o *owedActions) start(g watchGate) []string {
 			debt = append(debt, change)
 		}
 	}
+	if due && g.command && !resource.DryRun() {
+		started := o.update(func() error { return o.store.Start(g.action) })
+		if !started && len(debt) > 0 {
+			logger.Warn("%s: not catching up on %s, because it cannot be recorded that it runs", g.action, strings.Join(debt, ", "))
+			return nil, true
+		}
+	}
 	if len(debt) > 0 {
 		logger.Info("%s: catching up on %s, changed by an earlier apply that stopped before acting on it", g.action, strings.Join(debt, ", "))
 	}
-	if due && g.command {
-		o.write(func() error { return o.store.Start(g.action) })
-	}
-	return debt
+	return debt, false
 }
 
-// end settles g's action, or keeps it owed when it failed. An interrupted
-// one also stays recorded as running: when the interrupt came from the host
-// going down, the next apply must not repeat what took it down.
+// end settles g's action, or keeps it owed when it failed. A command that
+// was stopped by something else than its own failure also stays recorded as
+// running: when that was the host going down, the next apply must not repeat
+// what took it down. The signal of a shutdown can reach the command before it
+// reaches gonf, so a command that a signal ended counts as well.
 func (o *owedActions) end(ctx context.Context, g watchGate, err error) {
 	if err == nil {
 		o.settle(g.action, g.watch...)
@@ -267,13 +281,17 @@ func (o *owedActions) end(ctx context.Context, g watchGate, err error) {
 			o.mark(g.action, change, change)
 		}
 	}
-	if g.command && ctx.Err() == nil {
-		o.write(func() error { return o.store.Stop(g.action) })
+	switch {
+	case !g.command:
+	case ctx.Err() != nil, errors.Is(err, exec.ErrSignaled):
+		o.update(func() error { return o.store.Interrupt(g.action) })
+	default:
+		o.update(func() error { return o.store.Stop(g.action) })
 	}
 }
 
 func (o *owedActions) settle(action string, changes ...string) {
-	o.write(func() error { return o.store.Settle(action, changes...) })
+	o.update(func() error { return o.store.Settle(action, changes...) })
 	for _, change := range changes {
 		delete(o.mine, owedPair{action, change})
 	}

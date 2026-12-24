@@ -10,19 +10,29 @@
 // it once the gated action succeeded. A marker found by a later apply means
 // "this change still owes that action", and the gate fires for it.
 //
-// Markers are small files in a private directory of the applying account:
+// Markers are small files in a private directory of the applying account
+// (Store.Dir):
 //
-//	<base>/gonf/pending/<action>-<change>.json   the change owes the action
-//	<base>/gonf/pending/<action>.running         the action was started
+//	<action>-<change>.json   the change owes the action
+//	<action>.running         the action was started
 //
-// with <base> as DefaultLocation says and <action> and <change> the first 24
-// hex digits of the SHA-256 of the resource ids. The bodies repeat the ids
-// for an operator; removing the directory forgets everything owed.
+// with <action> and <change> the first 24 hex digits of the SHA-256 of the
+// resource ids. The bodies repeat the ids for an operator; removing the
+// directory forgets everything owed.
 //
 // The .running file exists for commands that take the host down. Without it a
 // gated "reboot" would never be seen to finish, stay owed, and reboot the
-// host again on every apply. It records the boot the command was started in:
-// when a later apply runs in another boot, the command is not repeated.
+// host again on every apply. Its body names the boot the command was started
+// in, and its modification time is when the command was last seen running: at
+// its start, or when the apply was interrupted in it. A later apply that finds
+// the host booted again since then decides by that time:
+//
+//   - The boot came soon after it (causeSpan). The command probably brought
+//     it about, and is given up.
+//   - The boot came later. The command was interrupted, and the host went
+//     down for another reason. It runs once more, and is given up when a boot
+//     follows that run as well. So no command can reboot a host over and
+//     over, whatever the clock says.
 //
 // Everything else errs on the side of acting once too often. A marker is
 // durable before the change it announces, but its removal is not made
@@ -55,15 +65,14 @@ const (
 	runningSuffix = ".running"
 )
 
-// storeDirs are the store's own directories below its base, made 0700.
-var storeDirs = []string{"gonf", "pending"}
-
 // marker is the body of both kinds of file.
 type marker struct {
 	Action string `json:"action"`
 	Change string `json:"change,omitempty"`
 	Boot   string `json:"boot,omitempty"`
-	Time   string `json:"time"`
+	// Again marks the one repetition of a command that a boot followed.
+	Again bool   `json:"again,omitempty"`
+	Time  string `json:"time"`
 }
 
 // Store is one account's markers, as read by Open and changed by this
@@ -73,8 +82,9 @@ type marker struct {
 type Store struct {
 	loc   Location
 	names map[string]struct{}
-	// lost are the actions the host went down on (see Rebooted).
-	lost []string
+	// lost are the actions that count as the cause of a boot (see Rebooted),
+	// again those that get one more try although a boot followed them.
+	lost, again []string
 }
 
 // Open reads the markers at loc. A directory that does not exist yet holds
@@ -104,7 +114,7 @@ func Open(loc Location) (*Store, error) {
 
 // Dir is the directory the markers live in.
 func (s *Store) Dir() string {
-	return filepath.Join(append([]string{s.loc.Base}, storeDirs...)...)
+	return filepath.Join(append([]string{s.loc.Base}, s.loc.dirs()...)...)
 }
 
 // Owed reports whether change still owes action.
@@ -113,8 +123,9 @@ func (s *Store) Owed(action, change string) bool {
 	return ok && !slices.Contains(s.lost, action)
 }
 
-// Rebooted returns the actions that were running when the host went down.
-// They are not owed any more; Forget removes their files.
+// Rebooted returns the actions that were running when the host went down, as
+// far as the package comment lets them count as the cause. They are not owed
+// any more; Forget removes their files.
 func (s *Store) Rebooted() []string { return slices.Clone(s.lost) }
 
 // Mark records durably that change owes action. The caller makes the change
@@ -127,13 +138,32 @@ func (s *Store) Mark(action, change string) error {
 }
 
 // Start records that action is about to run, together with the boot it runs
-// in (see the package comment).
+// in (see the package comment). It fails while another apply runs action.
 func (s *Store) Start(action string) error {
 	name := runningName(action)
 	if err := s.remove(name); err != nil { // left by an apply that was killed
 		return err
 	}
-	return s.write(name, marker{Action: action, Boot: s.loc.bootID()})
+	return s.write(name, marker{Action: action, Boot: s.loc.boot().ID, Again: slices.Contains(s.again, action)})
+}
+
+// Interrupt records that action was still running just now, when something
+// stopped it. Should that have been the host going down, a boot follows soon.
+func (s *Store) Interrupt(action string) error {
+	name := runningName(action)
+	if _, ok := s.names[name]; !ok {
+		return nil
+	}
+	dir, err := s.openDir(false)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = unix.Close(dir) }()
+	now := unix.NsecToTimespec(time.Now().UnixNano())
+	if err := unix.UtimesNanoAt(dir, name, []unix.Timespec{now, now}, unix.AT_SYMLINK_NOFOLLOW); err != nil {
+		return fmt.Errorf("touch %s: %w", filepath.Join(s.Dir(), name), err)
+	}
+	return nil
 }
 
 // Stop records that action failed: it is not running any more, and stays
@@ -166,23 +196,35 @@ func (s *Store) Forget(action string) error {
 	return nil
 }
 
-// findRebooted collects the actions whose .running file names another boot
-// than the current one. A file without a readable body was cut off by a crash
-// before Start returned, so its action never ran and stays owed.
+// findRebooted decides about the actions that a .running file was left for,
+// in the way the package comment describes. A file without a readable body
+// was cut off by a crash before Start returned, so its action never ran and
+// stays owed.
 func (s *Store) findRebooted(dirFD int) error {
 	for name := range s.names {
 		if !strings.HasSuffix(name, runningSuffix) {
 			continue
 		}
-		data, err := readFile(dirFD, name, filepath.Join(s.Dir(), name))
+		data, seen, err := readFile(dirFD, name, filepath.Join(s.Dir(), name))
+		if errors.Is(err, unix.ENOENT) { // a concurrent apply is done with it
+			delete(s.names, name)
+			continue
+		}
 		if err != nil {
 			return err
 		}
 		var running marker
-		if json.Unmarshal(data, &running) != nil || sameBoot(running.Boot, s.loc.bootID()) {
+		if json.Unmarshal(data, &running) != nil {
 			continue
 		}
-		s.lost = append(s.lost, running.Action)
+		boot := s.loc.boot()
+		rebooted := boot.laterThan(running.Boot, seen)
+		switch {
+		case rebooted && (running.Again || boot.soonAfter(seen)):
+			s.lost = append(s.lost, running.Action)
+		case rebooted || running.Again:
+			s.again = append(s.again, running.Action)
+		}
 	}
 	slices.Sort(s.lost)
 	return nil
@@ -190,41 +232,47 @@ func (s *Store) findRebooted(dirFD int) error {
 
 // write creates the file name with body and makes it durable, creating the
 // store's directory when it is missing. A marker says everything by its name,
-// which the directory fsync covers; only the boot in a .running file is read
-// back, so only that file is synced as well.
-func (s *Store) write(name string, body marker) (err error) {
-	body.Time = time.Now().UTC().Format(time.RFC3339)
-	data, err := json.Marshal(body)
-	if err != nil {
-		return err
-	}
+// which the directory fsync covers, so it counts even when a full disk had no
+// room for its body. The body of a .running file is read back: that file is
+// synced as well, and does not stay when it could not be filled.
+func (s *Store) write(name string, body marker) error {
 	dir, err := s.openDir(true)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = unix.Close(dir) }()
 	path := filepath.Join(s.Dir(), name)
+	running := strings.HasSuffix(name, runningSuffix)
 	fd, err := unix.Openat(dir, name, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0o600)
-	if errors.Is(err, unix.EEXIST) { // a concurrent apply was faster
+	if errors.Is(err, unix.EEXIST) && !running { // a concurrent apply was faster
 		s.names[name] = struct{}{}
 		return nil
 	}
 	if err != nil {
 		return fmt.Errorf("create %s: %w", path, err)
 	}
-	f := os.NewFile(uintptr(fd), path)
-	_, err = f.Write(append(data, '\n'))
-	if err == nil && body.Boot != "" {
+	if err := fill(os.NewFile(uintptr(fd), path), body, running); err != nil && running {
+		_ = unix.Unlinkat(dir, name, 0)
+		return err
+	}
+	s.names[name] = struct{}{}
+	return syncDir(dir, s.Dir())
+}
+
+// fill writes body to f and closes it, synced before when durable is set.
+func fill(f *os.File, body marker, durable bool) error {
+	body.Time = time.Now().UTC().Format(time.RFC3339)
+	data, err := json.Marshal(body)
+	if err == nil {
+		_, err = f.Write(append(data, '\n'))
+	}
+	if err == nil && durable {
 		err = f.Sync()
 	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	if err != nil {
-		return fmt.Errorf("write %s: %w", path, err)
-	}
-	s.names[name] = struct{}{}
-	return syncDir(dir, s.Dir())
+	return err
 }
 
 // remove deletes the files among names that this store knows.
@@ -266,7 +314,7 @@ func (s *Store) openDir(create bool) (int, error) {
 		return -1, fmt.Errorf("open %s: %w", s.loc.Base, err)
 	}
 	defer func() { _ = unix.Close(base) }()
-	dir, err := safepath.Walk{Create: create, Check: checkPrivate}.OpenAt(base, s.loc.Base, storeDirs)
+	dir, err := safepath.Walk{Create: create, Check: checkPrivate}.OpenAt(base, s.loc.Base, s.loc.dirs())
 	if err != nil {
 		return -1, err
 	}
@@ -296,17 +344,22 @@ func checkPrivate(c safepath.Component) error {
 	return nil
 }
 
-func readFile(dirFD int, name, path string) ([]byte, error) {
+// readFile returns the content of a file of the store and when it was last
+// modified.
+func readFile(dirFD int, name, path string) (data []byte, modified time.Time, err error) {
 	f, err := safepath.OpenRegularAt(dirFD, name, path)
 	if err != nil {
-		return nil, fmt.Errorf("open %s: %w", path, err)
+		return nil, modified, fmt.Errorf("open %s: %w", path, err)
 	}
 	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, 1<<16))
-	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", path, err)
+	info, err := f.Stat()
+	if err == nil {
+		data, err = io.ReadAll(io.LimitReader(f, 1<<16))
 	}
-	return data, nil
+	if err != nil {
+		return nil, modified, fmt.Errorf("read %s: %w", path, err)
+	}
+	return data, info.ModTime(), nil
 }
 
 func syncDir(fd int, path string) error {

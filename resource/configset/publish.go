@@ -15,6 +15,7 @@ import (
 	"golang.org/x/sys/unix"
 
 	"git.buetow.org/gonf/internal/logger"
+	"git.buetow.org/gonf/internal/selinux"
 	"git.buetow.org/gonf/resource/file"
 )
 
@@ -303,5 +304,8 @@ func (sys *system) writeRestoredCopy(path string, c *copiedFile) (err error) {
 	if err = tmp.Close(); err != nil {
 		return err
 	}
-	return os.Rename(tmp.Name(), path)
+	if err = os.Rename(tmp.Name(), path); err == nil {
+		selinux.Created(path)
+	}
+	return err
 }

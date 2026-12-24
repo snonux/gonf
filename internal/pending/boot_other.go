@@ -3,4 +3,4 @@
 package pending
 
 // currentBoot cannot tell boots apart on this system.
-func currentBoot() string { return "" }
+func currentBoot() Boot { return Boot{} }

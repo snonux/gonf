@@ -19,8 +19,9 @@ type labels struct {
 	restore func(paths []string) (report string, err error)
 	created []string // by the op being applied
 	stop    func()   // ends the collection
-	// warned is set once restoring failed, so that it warns only once.
-	warned bool
+	// warned is set once restoring failed, so that it warns only once, and
+	// gaveUp once it hung: another attempt after each op would hang as well.
+	warned, gaveUp bool
 }
 
 // trackLabels starts collecting what is created. A test binary labels
@@ -47,11 +48,11 @@ func (l *labels) during(step func() error) error {
 }
 
 func (l *labels) flush() {
-	if len(l.created) == 0 {
-		return
-	}
 	paths := l.created
 	l.created = nil
+	if len(paths) == 0 || l.gaveUp {
+		return
+	}
 	report, err := l.restore(paths)
 	if report = strings.TrimSpace(report); report != "" {
 		logger.Debug("%s", report)
@@ -60,6 +61,9 @@ func (l *labels) flush() {
 	case err == nil:
 	case errors.Is(err, selinux.ErrUnsupported):
 		logger.Debug("SELinux labels: %v", err)
+	case errors.Is(err, context.DeadlineExceeded):
+		l.gaveUp = true
+		logger.Warn("cannot restore the SELinux labels of %s and of whatever else this apply creates, a confined service may fail to read them: %v", strings.Join(paths, ", "), err)
 	case !l.warned:
 		l.warned = true
 		logger.Warn("cannot restore the SELinux labels of new files, a confined service may fail to read them: %v", err)

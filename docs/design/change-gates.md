@@ -41,22 +41,35 @@ marker is not made durable, so a power loss right after a restart may repeat
 it. Restarting a daemon twice is harmless, and never restarting it is not.
 
 **Reboots** are the exception. A gated `reboot` never returns, so it would
-stay owed and reboot the host on every apply. Before a command that is owed
-starts, the apply records the current boot. When a later apply runs in another
-boot, that command is given up with a warning, not repeated.
+stay owed and reboot the host on every apply. So before a command that is owed
+starts, the apply records the current boot, and it notes the time when a
+signal ends the command, as a shutdown does. A later apply that runs in another
+boot then decides by the time between the two:
+
+- Up to 15 minutes: the command probably caused the boot. It is given up with
+  a warning.
+- Longer: something else took the host down. The command gets one more try,
+  and is given up if a boot follows that one, too.
+
+When the apply cannot record that the command starts, for example on a full
+disk, it does not catch up on it and says so. Otherwise the reboot would
+repeat until there is room again.
 
 ## Where the markers are
 
 One directory per account: `/var/lib/gonf/pending` for root on Linux,
-`/var/db/gonf/pending` for root elsewhere, `~/.local/state/gonf/pending` for
-others. The privileged and the unprivileged chunk of a plan therefore have one
-each, which fits, because a gate cannot watch across chunks. The directory
-must belong to the applying account and be writable by nobody else, since who
-can plant a marker can trigger an action.
+`/var/db/gonf/pending` for root elsewhere, and
+`~/.local/state/gonf/pending/<hostname>` for others, because several hosts may
+share a home directory. The privileged and the unprivileged chunk of a plan
+therefore have one each, which fits, because a gate cannot watch across
+chunks. The directory must belong to the applying account and be writable by
+nobody else, since who can plant a marker can trigger an action.
 
 When the markers cannot be written, the apply warns once and carries on. What
 it was asked to do matters more than what a later apply could catch up on. A
-plan without gates never looks at the directory, and a dry run only reads it.
+full disk rarely stops it: a marker says everything by its name, so an empty
+one counts. A plan without gates never looks at the directory, and a dry run
+only reads it.
 
 ## What a resource kind has to do
 
@@ -66,7 +79,8 @@ plan without gates never looks at the directory, and a dry run only reads it.
   `TestChangesAreAnnouncedFirst` checks every kind of file change.
 - **Take back.** A kind that undoes its change calls `resource.Undone(id)`, as
   `WithLiveValidation` does when it puts the old file back. Otherwise the next
-  apply would restart a daemon for a change that is not there.
+  apply would restart a daemon for a change that is not there. Only the last
+  change of that ID is taken back. An earlier one in the same apply stands.
 - **Name its own steps.** `SystemdTimer` reloads systemd only when it wrote a
   unit file, inside one op. Its handler implements `plan.PartWatcher` and
   returns the IDs of those files, so that reload is remembered, too.
@@ -82,6 +96,9 @@ it removes them, so there is no moment at which neither remembers.
 - Two applies on one host at the same time share the directory and may settle
   each other's markers, as they may overwrite each other's files.
 - Renaming a resource gives it another ID. What the old one owed is forgotten.
+- A command that is interrupted, by Ctrl-C for example, less than 15 minutes
+  before the host happens to reboot counts as the cause of that reboot. The
+  next apply warns that it gives the command up.
 
 See also: [command.md](command.md), [service.md](service.md),
 [config-set.md](config-set.md), [docs index](README.md).
