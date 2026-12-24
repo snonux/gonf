@@ -274,6 +274,11 @@ func TestOpJSONTagsMatchPlanExamples(t *testing.T) {
 			want: `{"op":"noop","id":"Noop[ping]","name":"ping"}`,
 		},
 		{
+			name: "ensure_file if it exists",
+			op:   Op{Op: KindEnsureFile, Path: "/f", Mode: "0600", IfExists: true},
+			want: `{"op":"ensure_file","path":"/f","mode":"0600","if_exists":true}`,
+		},
+		{
 			name: "require",
 			op: Op{Op: KindRequire, Name: "n", ID: "Require[n]", Payload: RequirePayload{
 				Message: "m",

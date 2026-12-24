@@ -170,6 +170,9 @@ type wireOp struct {
 	// Require-exclusive (plan.RequirePayload, schema v33).
 	Message string `json:"message,omitempty"`
 	Check   *Guard `json:"check,omitempty"`
+
+	// IfExists is core (schema v33): the file and directory kinds share it.
+	IfExists bool `json:"if_exists,omitempty"`
 }
 
 // normalizeWire trims every wireOp slice from empty-but-non-nil to nil, so

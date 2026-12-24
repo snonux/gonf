@@ -1,6 +1,8 @@
 package api
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +11,7 @@ import (
 	"git.buetow.org/gonf/internal/runners"
 	"git.buetow.org/gonf/plan"
 	"git.buetow.org/gonf/resource"
+	"git.buetow.org/gonf/resource/file"
 )
 
 // commandLog fakes every command and probe of an apply and logs them. A
@@ -159,5 +162,88 @@ func TestNoCronWithLegacyCommandPlan(t *testing.T) {
 	recordApplyOptionWithRunners(t, "nocron", set, body)
 	if tab != keep {
 		t.Errorf("crontab = %q, want %q", tab, keep)
+	}
+}
+
+// TestIfExistsPlan: a missing path stays missing and counts as skipped, an
+// existing one is managed as without the option. The destination decides.
+func TestIfExistsPlan(t *testing.T) {
+	requireHeaderVersion(t, plan.VersionNativePatterns, func() { Dir("/d", IfExists) })
+	source := t.TempDir()
+	mustWrite(t, filepath.Join(source, "new"), []byte("new"))
+	for name, exists := range map[string]bool{"missing": false, "existing": true} {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			at := func(name string) string { return filepath.Join(root, name) }
+			body := func() {
+				EnsureFile(at("ensure"), WithMode(0o600), IfExists)
+				File(at("content"), WithContent("new"), WithMode(0o600), IfExists)
+				File(at("lines"), WithLine("new"), WithMode(0o600), WithName("lines"), IfExists)
+				Dir(at("dir"), WithMode(0o700), IfExists)
+				Dir(at("tree"), WithSource(source), WithMode(0o700), IfExists)
+				Dir(at("glob"), WithSourceGlob(filepath.Join(source, "*")), WithMode(0o700), IfExists)
+			}
+			if exists {
+				for _, file := range List("ensure", "content", "lines") {
+					mustWrite(t, at(file), []byte("old\n"))
+				}
+				for _, dir := range List("dir", "tree", "glob") {
+					if err := os.Mkdir(at(dir), 0o755); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			recordApplyOption(t, "if_exists", body)
+			if !exists {
+				entries, err := os.ReadDir(root)
+				if err != nil || len(entries) != 0 {
+					t.Errorf("created %v (%v)", entries, err)
+				}
+				var summary strings.Builder
+				if resource.PrintSummary(&summary); summary.String() != "summary: 0 ok, 0 changed, 6 skipped, 0 would-change\n" {
+					t.Error(summary.String())
+				}
+				return
+			}
+			for file, want := range map[string]string{
+				"ensure": "old\n", "content": "new", "lines": "old\nnew\n", "tree/new": "new", "glob/new": "new",
+			} {
+				if got, err := os.ReadFile(at(file)); err != nil || string(got) != want {
+					t.Errorf("%s = %q (%v), want %q", file, got, err, want)
+				}
+			}
+			for path, want := range map[string]os.FileMode{"ensure": 0o600, "content": 0o600, "lines": 0o600, "dir": 0o700, "tree": 0o700, "glob": 0o700} {
+				if info, err := os.Stat(at(path)); err != nil || info.Mode().Perm() != want {
+					t.Errorf("%s: %v (%v), want %v", path, info.Mode(), err, want)
+				}
+			}
+		})
+	}
+}
+
+// TestIfExistsLooksAtTheDestinationTime: a path an earlier op of the same
+// apply creates counts, and what the check cannot see is an error.
+func TestIfExistsLooksAtTheDestinationTime(t *testing.T) {
+	root := t.TempDir()
+	path := filepath.Join(root, "f")
+	recordApplyOption(t, "created_before", func() {
+		created := File(path, WithContent("x"), WithName("create"))
+		EnsureFile(path, WithMode(0o600), IfExists, DependsOn(created))
+	})
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v (%v)", info.Mode(), err)
+	}
+	if err := file.EnsurePresent(filepath.Join(path, "below"), IfExists); err == nil {
+		t.Error("a path below a file is not a missing one")
+	}
+}
+
+func TestEnsureDirRefusesIfExists(t *testing.T) {
+	requireDeclErr(t, "use Dir(..., IfExists)", func() { EnsureDir(t.TempDir(), IfExists) })
+	ResetForTest()
+	t.Cleanup(ResetForTest)
+	Task("ensure", "", func() { EnsureDir("/d", IfExists) })
+	if _, err := RecordPlan("ensure", "", "ensure"); err == nil || !strings.Contains(err.Error(), "use Dir(..., IfExists)") {
+		t.Errorf("err = %v", err)
 	}
 }

@@ -655,9 +655,10 @@ func (op Op) toWire() (wireOp, error) {
 		Owner: op.Owner,
 		Group: op.Group,
 
-		Blob:   op.Blob,
-		Prune:  op.Prune,
-		Absent: op.Absent,
+		Blob:     op.Blob,
+		Prune:    op.Prune,
+		Absent:   op.Absent,
+		IfExists: op.IfExists,
 
 		Name: op.Name,
 		Env:  op.Env,
@@ -699,9 +700,10 @@ func fromWire(w wireOp) Op {
 		Owner: w.Owner,
 		Group: w.Group,
 
-		Blob:   w.Blob,
-		Prune:  w.Prune,
-		Absent: w.Absent,
+		Blob:     w.Blob,
+		Prune:    w.Prune,
+		Absent:   w.Absent,
+		IfExists: w.IfExists,
 
 		Name: w.Name,
 		Env:  w.Env,

@@ -36,6 +36,7 @@ import (
 type Dir struct {
 	embed.DependsOn
 	embed.Absence
+	embed.Existing
 	embed.Sensitivity
 	embed.Misuse
 	resource   resource.Resource
@@ -115,6 +116,7 @@ var (
 	_ opt.Excludable     = (*Dir)(nil)
 	_ opt.SourceBaseable = (*Dir)(nil)
 	_ opt.Sensitivable   = (*Dir)(nil)
+	_ opt.Existable      = (*Dir)(nil)
 	_ opt.MisuseReporter = (*Dir)(nil)
 )
 
@@ -160,6 +162,11 @@ func (d *Dir) apply() error {
 	d.ids = nil // ids resolved by an earlier apply may be stale
 	if d.Absent {
 		return ensureAbsent(d)
+	}
+	if d.IfExists {
+		if missing, err := resource.SkipMissing(resource.FormatID("Directory", d.path), d.path); missing || err != nil {
+			return err
+		}
 	}
 
 	if err := ensureDirectorySelf(d); err != nil {
@@ -534,12 +541,13 @@ func Present(path string, opts ...opt.DirOption) resource.Resource {
 
 func (d *Dir) planDraft() resource.PlanDraft {
 	draft := resource.PlanDraft{
-		ID:     d.resource.ID(),
-		Path:   d.path,
-		Mode:   opt.ModeToWire(d.mode),
-		Absent: d.Absent,
-		Prune:  d.prune,
-		Deps:   d.DependsOn.SortedIDs(),
+		ID:       d.resource.ID(),
+		Path:     d.path,
+		Mode:     opt.ModeToWire(d.mode),
+		Absent:   d.Absent,
+		IfExists: d.IfExists,
+		Prune:    d.prune,
+		Deps:     d.DependsOn.SortedIDs(),
 		// Sensitive is the explicit WithSensitive: the scan does not read
 		// a synced tree's blob, so only the recipe can mark it.
 		Sensitive: d.Sensitive,
@@ -599,6 +607,9 @@ func EnsurePlanDraft(path string, opts ...opt.DirOption) (resource.PlanDraft, er
 	d, err := build(path, opts...)
 	if err != nil {
 		return resource.PlanDraft{}, err
+	}
+	if d.IfExists {
+		return resource.PlanDraft{}, fmt.Errorf("directory %s: EnsureDir with IfExists would never do anything; use Dir(..., IfExists)", path)
 	}
 	draft := resource.PlanDraft{
 		Kind: "ensure_dir",

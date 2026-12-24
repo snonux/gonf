@@ -126,6 +126,8 @@ const CurrentVersion = 33
 //     included. An older destination would pass it on literally.
 //   - an absent cron op with legacy_command (NoCron with WithLegacyCommand).
 //     An older destination would refuse it halfway through the apply.
+//   - if_exists on a file or directory op (IfExists). An older destination
+//     would create the missing path.
 const VersionNativePatterns = 33
 
 // VersionGuardStdoutFields introduced field-wise command guard stdout.
@@ -531,6 +533,10 @@ type Op struct {
 	Prune bool `json:"prune,omitempty"`
 	// Absent marks NoFile / NoDir / NoLink / NoPackage style removal.
 	Absent bool `json:"absent,omitempty"`
+	// IfExists (schema v33, the IfExists option) skips a KindFile,
+	// KindEnsureFile, KindDir or KindSyncDir op when the destination has
+	// nothing at Path.
+	IfExists bool `json:"if_exists,omitempty"`
 	// Latest (KindPackage-exclusive, schema v10) moved onto PackagePayload
 	// (task 5e2, "Layer 2" of the PlanDraft/Op god-struct split — see
 	// docs/design/plan.md, "The PlanDraft/Op split"). Field doc (unchanged):

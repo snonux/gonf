@@ -132,6 +132,7 @@ var optionCases = []optionCase{
 	{"WithFileMode", WithFileMode(0o600), []string{"Dir"}, one("SetFileMode", os.FileMode(0o600))},
 	{"WithPrune", WithPrune, []string{"Dir"}, one("SetPrune", nil)},
 	{"IsAbsent", IsAbsent, famAbsent, one("SetAbsent", nil)},
+	{"IfExists", IfExists, famFileDir, one("SetIfExists", nil)},
 	{"IsLatest", IsLatest, []string{"Package"}, one("SetLatest", nil)},
 	{"WithRestart", WithRestart, famServiceTimer, one("SetRestart", nil)},
 	{"WithReload", WithReload, []string{"Service"}, one("SetReload", nil)},

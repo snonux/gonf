@@ -37,7 +37,7 @@ type ApplyContext struct {
 // resource-KIND imports: applyActive only ever calls through this interface,
 // never a concrete resource kind. The packages are layered, not cyclic:
 // plan imports only the kind-neutral core, resource (PlanDraft, the apply
-// report) and resource/options (the option constructors OwnerGroupOptions
+// report) and resource/options (the option constructors PathOptions
 // and GuardOptions build), while every resource/<kind> backend imports plan
 // to register its Handler, so plan must never import a resource/<kind>
 // package (that would be an import cycle; TestPlanImportsOnlyResourceCore

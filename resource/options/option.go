@@ -53,6 +53,15 @@ var IsAbsent = absentOption(func(target any) {
 	requires(target, "IsAbsent", func(r Absentable) { r.SetAbsent() })
 })
 
+// IfExists manages the path only when it already exists on the destination: a
+// missing file or directory is skipped, where the resource would otherwise
+// create it. The destination decides when the op applies, so a path created
+// earlier in the same apply counts. EnsureDir refuses it, because that only
+// ever acts on a missing directory.
+var IfExists = fileDirOption(func(target any) {
+	requires(target, "IfExists", func(r Existable) { r.SetIfExists() })
+})
+
 // IsLatest marks a package for upgrade to the newest version.
 var IsLatest = packageOption(func(target any) {
 	requires(target, "IsLatest", func(r Latestable) { r.SetLatest() })
@@ -136,6 +145,7 @@ type (
 	FileModed  interface{ SetFileMode(os.FileMode) }
 	Prunable   interface{ SetPrune() }
 	Absentable interface{ SetAbsent() }
+	Existable  interface{ SetIfExists() }
 	Latestable interface{ SetLatest() }
 	Dependable interface{ AddDependency(string) }
 	Named      interface{ SetName(string) }

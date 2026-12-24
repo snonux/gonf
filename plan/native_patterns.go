@@ -14,6 +14,9 @@ import (
 // requiresNativePatterns reports whether op uses a feature an older
 // destination would misinterpret or silently ignore.
 func requiresNativePatterns(op Op) bool {
+	if op.IfExists {
+		return true
+	}
 	switch op.Op {
 	case KindFile:
 		return keepsAttributes(op)

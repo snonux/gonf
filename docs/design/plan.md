@@ -548,7 +548,7 @@ fallback switch cases and no `resource/<kind>` imports of their own — this is
 also what lets `plan` be a pure types/codec/split/pushwire/blob-store
 package. The packages are layered, not mutually dependent: `plan` imports
 only the kind-neutral core (`resource` for `PlanDraft` and the apply report,
-`resource/options` for the option constructors behind `OwnerGroupOptions`
+`resource/options` for the option constructors behind `PathOptions`
 and `GuardOptions`), and every `resource/<kind>` backend imports `plan` to
 register its `Handler`, so `plan` must never import a `resource/<kind>`
 package. `TestPlanImportsOnlyResourceCore` (`plan/layering_test.go`) pins
@@ -574,7 +574,7 @@ class of bug that motivated task j5.
    `resource/pkg/planwire.go` for the shape), registered via
    `plan.RegisterHandler` from an `init()`. `Apply` validates required fields
    (e.g. `name`, `path`, `schedule`) before any mutation, then delegates to
-   the resource `Ensure`; `plan.OwnerGroupOptions`/`plan.GuardOptions`/
+   the resource `Ensure`; `plan.PathOptions`/`plan.GuardOptions`/
    `plan.ParseMode` are shared wire-decoding helpers worth reusing instead of
    re-deriving `opt.Option`s from `Op` fields by hand. `ToOp` copies every
    slice, map and pointer it takes from the draft (`slices.Clone`,

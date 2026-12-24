@@ -53,6 +53,7 @@ type (
 	BlockSettable          = resourceoptions.BlockSettable
 	FileModed              = resourceoptions.FileModed
 	Prunable               = resourceoptions.Prunable
+	Existable              = resourceoptions.Existable
 	Excludable             = resourceoptions.Excludable
 	Absentable             = resourceoptions.Absentable
 	Latestable             = resourceoptions.Latestable
@@ -189,6 +190,7 @@ var (
 // the same gate and watch list.
 var (
 	IsAbsent       = resourceoptions.IsAbsent
+	IfExists       = resourceoptions.IfExists
 	IsLatest       = resourceoptions.IsLatest
 	WithRestart    = resourceoptions.WithRestart
 	WithReload     = resourceoptions.WithReload

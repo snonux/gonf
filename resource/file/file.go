@@ -53,6 +53,7 @@ import (
 type File struct {
 	embed.DependsOn
 	embed.Absence
+	embed.Existing
 	embed.Sensitivity
 	embed.Misuse
 	resource resource.Resource
@@ -345,6 +346,12 @@ func (f *File) resourceName() string {
 func (f *File) apply() error {
 	if f.Absent {
 		return ensureAbsentWithID(f.targetPath(), f.reportID(f.targetPath()))
+	}
+	if f.IfExists {
+		path := f.targetPath()
+		if missing, err := resource.SkipMissing(f.reportID(path), path); missing || err != nil {
+			return err
+		}
 	}
 	if f.preserveContent {
 		if f.validationSet {

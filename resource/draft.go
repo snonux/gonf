@@ -177,6 +177,9 @@ type PlanDraft struct {
 	Prune bool
 	// Absent marks NoFile/NoDir/NoLink/NoPackage style removal.
 	Absent bool
+	// IfExists skips the op when nothing is at Path (file, ensure_file, dir
+	// and sync_dir drafts).
+	IfExists bool
 
 	// Name is a package name, command registry name, file resource identity,
 	// or similar label. A named file keeps its identity independently of Path.

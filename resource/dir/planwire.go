@@ -32,15 +32,16 @@ func init() {
 // ToOp lowers a "dir" resource draft to a plan.Op.
 func (dirHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 	return plan.Op{
-		Op:     plan.KindDir,
-		ID:     d.ID,
-		Path:   d.Path,
-		Absent: d.Absent,
-		Prune:  d.Prune,
-		Mode:   d.Mode,
-		Owner:  d.Owner,
-		Group:  d.Group,
-		Deps:   slices.Clone(d.Deps),
+		Op:       plan.KindDir,
+		ID:       d.ID,
+		Path:     d.Path,
+		Absent:   d.Absent,
+		IfExists: d.IfExists,
+		Prune:    d.Prune,
+		Mode:     d.Mode,
+		Owner:    d.Owner,
+		Group:    d.Group,
+		Deps:     slices.Clone(d.Deps),
 	}, nil
 }
 
@@ -54,24 +55,30 @@ func (dirHandler) Apply(op plan.Op, _ plan.ApplyContext) error {
 	if path == "" {
 		return fmt.Errorf("dir: missing path")
 	}
-	var opts []opt.DirOption
+	opts, err := pathOptions(op)
+	if err != nil {
+		return err
+	}
 	if op.Absent {
 		opts = append(opts, opt.IsAbsent)
 	}
 	if op.Prune {
 		opts = append(opts, opt.WithPrune)
 	}
-	if op.Mode != "" {
-		mode, err := plan.ParseMode(op.Mode)
-		if err != nil {
-			return fmt.Errorf("dir: %w", err)
-		}
-		opts = append(opts, opt.WithMode(mode))
-	}
-	for _, ownerOpt := range plan.OwnerGroupOptions(op) {
-		opts = append(opts, ownerOpt)
-	}
 	return Ensure(path, opts...)
+}
+
+// pathOptions is plan.PathOptions as directory options.
+func pathOptions(op plan.Op) ([]opt.DirOption, error) {
+	shared, err := plan.PathOptions(op)
+	if err != nil {
+		return nil, err
+	}
+	opts := make([]opt.DirOption, 0, len(shared)+2)
+	for _, o := range shared {
+		opts = append(opts, o)
+	}
+	return opts, nil
 }
 
 // ToOp lowers a "sync_dir" resource draft to a plan.Op. The Blob field is
@@ -89,15 +96,16 @@ func (syncDirHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 		return plan.Op{}, fmt.Errorf("sync_dir: draft missing dir.SyncPayload (got %T)", d.Payload)
 	}
 	return plan.Op{
-		Op:    plan.KindSyncDir,
-		ID:    d.ID,
-		Path:  d.Path,
-		Blob:  d.Blob,
-		Mode:  d.Mode,
-		Owner: d.Owner,
-		Group: d.Group,
-		Prune: d.Prune,
-		Deps:  slices.Clone(d.Deps),
+		Op:       plan.KindSyncDir,
+		ID:       d.ID,
+		Path:     d.Path,
+		IfExists: d.IfExists,
+		Blob:     d.Blob,
+		Mode:     d.Mode,
+		Owner:    d.Owner,
+		Group:    d.Group,
+		Prune:    d.Prune,
+		Deps:     slices.Clone(d.Deps),
 		Payload: plan.SyncDirPayload{
 			SourceDir: p.SourceDir,
 			Glob:      p.SourceGlob != "",
@@ -168,14 +176,18 @@ func syncDirBlobTree(blob, planDir string) (string, error) {
 // syncDirOptions translates a sync_dir op's recorded fields into the
 // DirOptions the direct WithSource / WithSourceGlob path would use, sourcing
 // from the resolved blob tree src. SourceDir/Glob/FileMode come from the
-// op's SyncDirPayload (task 9e2); Mode/Owner/Group/Prune/Sensitive stay
+// op's SyncDirPayload (task 9e2); Mode/Owner/Group/IfExists/Prune/Sensitive stay
 // core Op fields (Prune is genuinely shared with KindDir — see Op.Prune's
 // doc comment, plan/types.go). p reads as the zero SyncDirPayload for a
 // decoded or mistyped Payload, same as Apply's own read (see
 // plan.PayloadOf's doc comment).
 func syncDirOptions(op plan.Op, src string) ([]opt.DirOption, error) {
 	p := plan.PayloadOf[plan.SyncDirPayload](op)
-	opts := []opt.DirOption{syncDirSourceOption(p, src), opt.WithExclude(p.Exclude...)}
+	opts, err := pathOptions(op)
+	if err != nil {
+		return nil, err
+	}
+	opts = append(opts, syncDirSourceOption(p, src), opt.WithExclude(p.Exclude...))
 	// source_dir is the recipe's declared source directory (the glob
 	// pattern's directory for the glob flavor): .tmpl files inside the
 	// synced tree render {{.Param}} from it instead of the ephemeral blob
@@ -185,22 +197,12 @@ func syncDirOptions(op plan.Op, src string) ([]opt.DirOption, error) {
 	if p.SourceDir != "" {
 		opts = append(opts, opt.WithSourceBase(p.SourceDir))
 	}
-	if op.Mode != "" {
-		mode, err := plan.ParseMode(op.Mode)
-		if err != nil {
-			return nil, fmt.Errorf("sync_dir: %w", err)
-		}
-		opts = append(opts, opt.WithMode(mode))
-	}
 	if p.FileMode != "" {
 		mode, err := plan.ParseMode(p.FileMode)
 		if err != nil {
 			return nil, fmt.Errorf("sync_dir: file_mode: %w", err)
 		}
 		opts = append(opts, opt.WithFileMode(mode))
-	}
-	for _, ownerOpt := range plan.OwnerGroupOptions(op) {
-		opts = append(opts, ownerOpt)
 	}
 	if op.Prune {
 		opts = append(opts, opt.WithPrune)
@@ -379,16 +381,9 @@ func (ensureDirHandler) Apply(op plan.Op, _ plan.ApplyContext) error {
 		resource.Note(resource.FormatID("Directory", path), resource.StatusOK)
 		return nil
 	}
-	var opts []opt.DirOption
-	if op.Mode != "" {
-		mode, err := plan.ParseMode(op.Mode)
-		if err != nil {
-			return fmt.Errorf("ensure_dir: %w", err)
-		}
-		opts = append(opts, opt.WithMode(mode))
-	}
-	for _, ownerOpt := range plan.OwnerGroupOptions(op) {
-		opts = append(opts, ownerOpt)
+	opts, err := pathOptions(op)
+	if err != nil {
+		return err
 	}
 	return Ensure(path, opts...)
 }

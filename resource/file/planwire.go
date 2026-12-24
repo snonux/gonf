@@ -52,31 +52,33 @@ func (planHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 		fp.TemplateData = slices.Clone(p.TemplateData)
 	}
 	return plan.Op{
-		Op:      plan.KindFile,
-		ID:      d.ID,
-		Name:    d.Name,
-		Path:    d.Path,
-		Mode:    d.Mode,
-		Owner:   d.Owner,
-		Group:   d.Group,
-		Blob:    d.Blob,
-		Absent:  d.Absent,
-		Deps:    slices.Clone(d.Deps),
-		Payload: fp,
+		Op:       plan.KindFile,
+		ID:       d.ID,
+		Name:     d.Name,
+		Path:     d.Path,
+		Mode:     d.Mode,
+		Owner:    d.Owner,
+		Group:    d.Group,
+		Blob:     d.Blob,
+		Absent:   d.Absent,
+		IfExists: d.IfExists,
+		Deps:     slices.Clone(d.Deps),
+		Payload:  fp,
 	}, nil
 }
 
 // ToOp lowers an ensure_file resource draft to a plan.Op.
 func (ensureFileHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 	return plan.Op{
-		Op:    plan.KindEnsureFile,
-		ID:    d.ID,
-		Name:  d.Name,
-		Path:  d.Path,
-		Mode:  d.Mode,
-		Owner: d.Owner,
-		Group: d.Group,
-		Deps:  slices.Clone(d.Deps),
+		Op:       plan.KindEnsureFile,
+		ID:       d.ID,
+		Name:     d.Name,
+		Path:     d.Path,
+		IfExists: d.IfExists,
+		Mode:     d.Mode,
+		Owner:    d.Owner,
+		Group:    d.Group,
+		Deps:     slices.Clone(d.Deps),
 	}, nil
 }
 
@@ -107,14 +109,37 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 		return Ensure(path, opts...)
 	}
 
-	// Empty owner/group means "not recorded": leaving them unset keeps the
-	// build() defaults (apply-side user) identical to direct resource use.
-	ownership := plan.OwnerGroupOptions(op)
-
-	if p.EditsLines() {
-		return applyFileLines(path, op, p, ownership)
+	shared, err := sharedOptions(op)
+	if err != nil {
+		return err
 	}
-	return applyFileContent(path, op, p, ownership, ctx)
+	if p.EditsLines() {
+		return applyFileLines(path, op, p, shared)
+	}
+	return applyFileContent(path, op, p, shared, ctx)
+}
+
+// sharedOptions are the options of a present file op that do not depend on
+// how its content comes about. What the op does not record stays unset, so
+// build's defaults apply as in a direct run. A sensitive op (scan-detected or
+// WithSensitive at record time) rebuilds a sensitive File, which withholds
+// validator and template details.
+func sharedOptions(op plan.Op) ([]opt.FileOption, error) {
+	attributes, err := plan.PathOptions(op)
+	if err != nil {
+		return nil, err
+	}
+	var opts []opt.FileOption
+	if op.Name != "" {
+		opts = append(opts, opt.WithName(op.Name))
+	}
+	if op.Sensitive {
+		opts = append(opts, opt.WithSensitive)
+	}
+	for _, o := range attributes {
+		opts = append(opts, o)
+	}
+	return opts, nil
 }
 
 // validatePlanValidation rejects malformed validation-bearing file ops before
@@ -151,19 +176,9 @@ func (ensureFileHandler) Apply(op plan.Op, _ plan.ApplyContext) error {
 	if path == "" {
 		return fmt.Errorf("ensure_file: missing path")
 	}
-	opts := make([]opt.FileOption, 0, 3)
-	if op.Name != "" {
-		opts = append(opts, opt.WithName(op.Name))
-	}
-	if op.Mode != "" {
-		mode, err := plan.ParseMode(op.Mode)
-		if err != nil {
-			return fmt.Errorf("ensure_file: %w", err)
-		}
-		opts = append(opts, opt.WithMode(mode))
-	}
-	for _, ownerOpt := range plan.OwnerGroupOptions(op) {
-		opts = append(opts, ownerOpt)
+	opts, err := sharedOptions(op)
+	if err != nil {
+		return err
 	}
 	return EnsurePresent(path, opts...)
 }
@@ -185,13 +200,9 @@ func planLines(p plan.FilePayload) (addLines, removeLines []string) {
 	return addLines, removeLines
 }
 
-func applyFileLines(path string, op plan.Op, p plan.FilePayload, ownership []opt.FileDirOption) error {
+func applyFileLines(path string, op plan.Op, p plan.FilePayload, opts []opt.FileOption) error {
 	if p.ContentB64 != "" || op.Blob != "" {
 		return fmt.Errorf("file: blocks/add_line/remove_line/keyed_lines cannot combine with content_b64/blob")
-	}
-	var opts []opt.FileOption
-	if op.Name != "" {
-		opts = append(opts, opt.WithName(op.Name))
 	}
 	for _, block := range p.Blocks {
 		opts = append(opts, opt.WithBlock(block.Name, block.Lines...))
@@ -206,29 +217,19 @@ func applyFileLines(path string, op plan.Op, p plan.FilePayload, ownership []opt
 	if len(addLines) != 0 {
 		opts = append(opts, opt.WithLines(addLines...))
 	}
-	if op.Mode != "" {
-		mode, err := plan.ParseMode(op.Mode)
-		if err != nil {
-			return fmt.Errorf("file: %w", err)
-		}
-		opts = append(opts, opt.WithMode(mode))
-	}
-	for _, ownerOpt := range ownership {
-		opts = append(opts, ownerOpt)
-	}
 	return Ensure(path, opts...)
 }
 
-func applyFileContent(path string, op plan.Op, p plan.FilePayload, ownership []opt.FileDirOption, ctx plan.ApplyContext) error {
+func applyFileContent(path string, op plan.Op, p plan.FilePayload, opts []opt.FileOption, ctx plan.ApplyContext) error {
 	content, err := fileContent(p, op.Blob, ctx.PlanDir)
 	if err != nil {
 		return err
 	}
-	opts, err := fileContentOptions(op, p, content, ownership)
+	contentOpts, err := fileContentOptions(p, content)
 	if err != nil {
 		return err
 	}
-	return ensureWithFacts(path, templateFacts(ctx.Facts), opts...)
+	return ensureWithFacts(path, templateFacts(ctx.Facts), append(opts, contentOpts...)...)
 }
 
 func fileContent(p plan.FilePayload, blob, planDir string) ([]byte, error) {
@@ -256,11 +257,8 @@ func fileContent(p plan.FilePayload, blob, planDir string) ([]byte, error) {
 	}
 }
 
-func fileContentOptions(op plan.Op, p plan.FilePayload, content []byte, ownership []opt.FileDirOption) ([]opt.FileOption, error) {
+func fileContentOptions(p plan.FilePayload, content []byte) ([]opt.FileOption, error) {
 	opts := []opt.FileOption{opt.WithContent(string(content))}
-	if op.Name != "" {
-		opts = append(opts, opt.WithName(op.Name))
-	}
 	if p.Template {
 		// The wire content is raw template text (packageDraft/RecordPlan
 		// reads a .tmpl source's bytes verbatim), and by now neither path
@@ -283,21 +281,6 @@ func fileContentOptions(op plan.Op, p plan.FilePayload, content []byte, ownershi
 			return nil, fmt.Errorf("file: decode template_data: %w", err)
 		}
 		opts = append(opts, opt.WithTemplateData(data))
-	}
-	if op.Mode != "" {
-		mode, err := plan.ParseMode(op.Mode)
-		if err != nil {
-			return nil, fmt.Errorf("file: %w", err)
-		}
-		opts = append(opts, opt.WithMode(mode))
-	}
-	for _, ownerOpt := range ownership {
-		opts = append(opts, ownerOpt)
-	}
-	// A sensitive op (scan-detected or WithSensitive at record time) rebuilds
-	// a sensitive File, which withholds validator and template details.
-	if op.Sensitive {
-		opts = append(opts, opt.WithSensitive)
 	}
 	return opts, nil
 }
@@ -342,6 +325,7 @@ func (f *File) planDraft() resource.PlanDraft {
 		Path:      f.targetPath(),
 		Mode:      opt.ModeToWire(f.mode),
 		Absent:    f.Absent,
+		IfExists:  f.IfExists,
 		Deps:      f.DependsOn.SortedIDs(),
 		Sensitive: f.Sensitive,
 	}

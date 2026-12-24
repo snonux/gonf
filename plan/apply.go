@@ -423,7 +423,7 @@ func whenActive(stack []bool) bool {
 // kind" — so this package needs no resource/<kind> imports: it only knows
 // the Handler interface, never a concrete resource kind. (plan does import
 // the kind-neutral resource core and resource/options, e.g. for the apply
-// report and OwnerGroupOptions/GuardOptions below; see Handler in
+// report and PathOptions/GuardOptions below; see Handler in
 // handler.go for the layering.)
 func applyActive(op Op, planDir string) error {
 	return applyActiveWithFacts(context.Background(), op, planDir, Facts{})
@@ -449,21 +449,30 @@ func applyActiveWithFacts(ctx context.Context, op Op, planDir string, facts Fact
 	return fmt.Errorf("unknown op %q", op.Op)
 }
 
-// OwnerGroupOptions converts an op's recorded owner/group into options. Both
-// are only appended when non-empty: an omitted field must leave ownership to
-// the apply-side defaults instead of forcing WithOwner(""). Shared by every
-// resource kind's plan.Handler.Apply that carries owner/group on the wire
-// (file, dir, sync_dir, ensure_dir, ensure_file), so the "empty means unset" rule cannot
-// drift between them.
-func OwnerGroupOptions(op Op) []opt.FileDirOption {
+// PathOptions converts what every op with a destination path shares (mode,
+// owner, group, if_exists) into options. An omitted field adds none: it must
+// leave the apply-side defaults alone instead of forcing WithOwner(""). The
+// handlers of all these kinds (file, dir, sync_dir, ensure_dir, ensure_file)
+// use it, so the "empty means unset" rule cannot drift between them.
+func PathOptions(op Op) ([]opt.FileDirOption, error) {
 	var opts []opt.FileDirOption
+	if op.Mode != "" {
+		mode, err := ParseMode(op.Mode)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", op.Op, err)
+		}
+		opts = append(opts, opt.WithMode(mode))
+	}
 	if op.Owner != "" {
 		opts = append(opts, opt.WithOwner(op.Owner))
 	}
 	if op.Group != "" {
 		opts = append(opts, opt.WithGroup(op.Group))
 	}
-	return opts
+	if op.IfExists {
+		opts = append(opts, opt.IfExists)
+	}
+	return opts, nil
 }
 
 // GuardOptions converts a recorded Guard into the single Unless or OnlyIf

@@ -33,6 +33,8 @@ func TestRequiredVersionNativePatterns(t *testing.T) {
 		{"cron with a legacy line", Op{Op: KindCron, Payload: CronPayload{LegacyCommand: "x"}}, VersionConfigSet},
 		{"absent cron with a legacy line", Op{Op: KindCron, Absent: true, Payload: CronPayload{LegacyCommand: "x"}}, VersionNativePatterns},
 		{"absent cron", Op{Op: KindCron, Absent: true, Payload: CronPayload{}}, VersionConfigSet},
+		{"directory, if it exists", Op{Op: KindDir, Path: "/d", IfExists: true}, VersionNativePatterns},
+		{"file, if it exists", Op{Op: KindEnsureFile, Path: "/f", IfExists: true}, VersionNativePatterns},
 		{"line payload on another kind", Op{Op: KindDir, Path: "/d", Payload: lines}, VersionConfigSet},
 	} {
 		if got := RequiredVersion([]Op{tc.op}); got != tc.want {
