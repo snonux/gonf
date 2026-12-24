@@ -40,6 +40,9 @@ func TestChangesAreAnnouncedFirst(t *testing.T) {
 		"file created": func(t *testing.T, tmp string) []string {
 			return []string{file.Present(filepath.Join(tmp, "f"), opt.WithContent(text)).ID()}
 		},
+		"file created with its parents": func(t *testing.T, tmp string) []string {
+			return []string{file.Present(filepath.Join(tmp, "d", "f"), opt.WithContent(text), opt.WithParents).ID()}
+		},
 		"file replaced": func(t *testing.T, tmp string) []string {
 			return []string{file.Present(write(t, filepath.Join(tmp, "f")), opt.WithContent(text)).ID()}
 		},

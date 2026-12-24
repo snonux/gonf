@@ -204,6 +204,9 @@ type PlanDraft struct {
 	// IfExists skips the op when nothing is at Path (file, ensure_file, dir
 	// and sync_dir drafts).
 	IfExists bool
+	// Parents creates missing directories above Path (file and ensure_file
+	// drafts).
+	Parents bool
 
 	// Name is a package name, command registry name, file resource identity,
 	// or similar label. A named file keeps its identity independently of Path.

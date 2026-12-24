@@ -133,6 +133,9 @@ const CurrentVersion = 33
 //     refuse the other halfway through the apply.
 //   - columns on a keyed line (WithKeyedRow). An older destination would
 //     replace every line that merely starts with the key.
+//   - parents on a file or ensure_file op (WithParents), and syntax_check on
+//     a file op (WithSyntaxCheck). An older destination would fail on the
+//     missing directory and install the broken script.
 const VersionNativePatterns = 33
 
 // VersionGuardStdoutFields introduced field-wise command guard stdout.
@@ -545,6 +548,9 @@ type Op struct {
 	// KindEnsureFile, KindDir or KindSyncDir op when the destination has
 	// nothing at Path.
 	IfExists bool `json:"if_exists,omitempty"`
+	// Parents (schema v33, WithParents) creates the missing directories above
+	// the Path of a KindFile or KindEnsureFile op.
+	Parents bool `json:"parents,omitempty"`
 	// Latest (KindPackage-exclusive, schema v10) moved onto PackagePayload
 	// (task 5e2, "Layer 2" of the PlanDraft/Op god-struct split — see
 	// docs/design/plan.md, "The PlanDraft/Op split"). Field doc (unchanged):

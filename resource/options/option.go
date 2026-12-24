@@ -144,17 +144,19 @@ type (
 	BlockSettable     interface {
 		SetBlock(name string, lines []string)
 	}
-	FileModed  interface{ SetFileMode(os.FileMode) }
-	Prunable   interface{ SetPrune() }
-	Absentable interface{ SetAbsent() }
-	Existable  interface{ SetIfExists() }
-	Latestable interface{ SetLatest() }
-	Dependable interface{ AddDependency(string) }
-	Named      interface{ SetName(string) }
-	Dirable    interface{ SetDir(string) }
-	Envable    interface{ SetEnv(map[string]string) }
-	Creatable  interface{ SetCreates(string) }
-	Guardable  interface {
+	FileModed       interface{ SetFileMode(os.FileMode) }
+	Prunable        interface{ SetPrune() }
+	Absentable      interface{ SetAbsent() }
+	Existable       interface{ SetIfExists() }
+	Parentable      interface{ SetParents() }
+	SyntaxCheckable interface{ SetSyntaxCheck() }
+	Latestable      interface{ SetLatest() }
+	Dependable      interface{ AddDependency(string) }
+	Named           interface{ SetName(string) }
+	Dirable         interface{ SetDir(string) }
+	Envable         interface{ SetEnv(map[string]string) }
+	Creatable       interface{ SetCreates(string) }
+	Guardable       interface {
 		SetUnless(*Guard)
 		SetOnlyIf(*Guard)
 	}
@@ -698,6 +700,29 @@ func WithValidation(bin string, args []string) fileOption {
 		requires(target, "WithValidation", func(r Validatable) { r.SetValidation(bin, args) })
 	})
 }
+
+// WithSyntaxCheck has a script's own interpreter check its syntax before the
+// script is installed or replaced, as "bash -n" does. The interpreter is the
+// one its #! line names. gonf knows how to ask the shells sh, ash, bash, dash,
+// ksh, mksh, zsh and fish, and Python 3 and Ruby; a script for another one,
+// or for one that is not installed, goes in unchecked.
+//
+// The script is only parsed, from memory, and never run. So the check also
+// works in a dry run, and wherever the file goes. It is part of api.Script.
+//
+// bash -n does not carry out the script's own "shopt -s extglob", and refuses
+// the patterns that need it.
+var WithSyntaxCheck = fileOption(func(target any) {
+	requires(target, "WithSyntaxCheck", func(r SyntaxCheckable) { r.SetSyntaxCheck() })
+})
+
+// WithParents creates the directories above the file that are missing, with
+// mode 0755 and as the applying account's, right before the file itself is
+// written. Existing ones stay as they are. Use EnsureDir for a directory that
+// needs another mode or owner.
+var WithParents = fileOption(func(target any) {
+	requires(target, "WithParents", func(r Parentable) { r.SetParents() })
+})
 
 // WithLiveValidation checks the live configuration once the file is in place:
 //

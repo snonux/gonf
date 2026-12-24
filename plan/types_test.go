@@ -279,6 +279,11 @@ func TestOpJSONTagsMatchPlanExamples(t *testing.T) {
 			want: `{"op":"ensure_file","path":"/f","mode":"0600","if_exists":true}`,
 		},
 		{
+			name: "script with its parents",
+			op:   Op{Op: KindFile, Path: "/f", Parents: true, Payload: FilePayload{HasContent: true, SyntaxCheck: true}},
+			want: `{"op":"file","path":"/f","has_content":true,"syntax_check":true,"parents":true}`,
+		},
+		{
 			name: "file with a live validation",
 			op: Op{Op: KindFile, Path: "/f", Absent: true, Payload: FilePayload{
 				LiveValidation: &Argv{Bin: "sshd", Args: []string{"-t"}},

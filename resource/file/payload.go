@@ -59,6 +59,8 @@ type Payload struct {
 	ValidationArgs []string
 	// LiveValidation is the WithLiveValidation argv, nil without one.
 	LiveValidation *resource.PlanArgv
+	// SyntaxCheck is set by WithSyntaxCheck.
+	SyntaxCheck bool
 	// AddLines appends lines to a file when missing (line-in-file).
 	AddLines []string
 	// RemoveLines removes matching lines from a file.

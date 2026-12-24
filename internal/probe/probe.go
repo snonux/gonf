@@ -39,7 +39,7 @@ type Result struct {
 // exists and could not be run.
 func Run(run Runner, g *opt.Guard) (Result, error) {
 	stdout, stderr, exitCode, err := run(g.Name, g.Args...)
-	if errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist) {
+	if NotInstalled(err) {
 		return Result{Missing: true, Why: "is not installed"}, nil
 	}
 	if err != nil {
@@ -58,6 +58,12 @@ func Run(run Runner, g *opt.Guard) (Result, error) {
 		r.Holds = true
 	}
 	return r, nil
+}
+
+// NotInstalled reports whether a command could not start because its program
+// does not exist.
+func NotInstalled(err error) bool {
+	return errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist)
 }
 
 // stdoutMatches applies g's one constraint on stdout, if it has any.

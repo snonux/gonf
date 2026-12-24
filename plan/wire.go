@@ -176,6 +176,10 @@ type wireOp struct {
 
 	// File-exclusive (plan.FilePayload, schema v33).
 	LiveValidation *Argv `json:"live_validation,omitempty"`
+	SyntaxCheck    bool  `json:"syntax_check,omitempty"`
+
+	// Parents is core (schema v33): the file and ensure_file kinds share it.
+	Parents bool `json:"parents,omitempty"`
 }
 
 // normalizeWire trims every wireOp slice from empty-but-non-nil to nil, so

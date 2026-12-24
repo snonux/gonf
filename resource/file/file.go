@@ -122,6 +122,10 @@ type File struct {
 	validationSet   bool
 	// live is the WithLiveValidation check (live.go), nil without one.
 	live *resource.PlanArgv
+	// syntaxCheck and parents are set by WithSyntaxCheck and WithParents
+	// (script.go).
+	syntaxCheck bool
+	parents     bool
 }
 
 // SetName implements opt.Named. It overrides this resource's identity but
@@ -255,6 +259,8 @@ var (
 	_ opt.TemplateDataable  = (*File)(nil)
 	_ opt.Validatable       = (*File)(nil)
 	_ opt.LiveValidatable   = (*File)(nil)
+	_ opt.SyntaxCheckable   = (*File)(nil)
+	_ opt.Parentable        = (*File)(nil)
 	_ opt.Existable         = (*File)(nil)
 	_ opt.Sensitivable      = (*File)(nil)
 	_ opt.MisuseReporter    = (*File)(nil)
@@ -343,9 +349,9 @@ func (f *File) validateConfiguration(path string) error {
 // checkPreserving refuses the options that contradict EnsureFile, which never
 // writes the content of an existing file.
 func (f *File) checkPreserving(path string) error {
-	if f.contentSet || f.lineEdit() || f.Absent || f.validationSet || f.live != nil {
+	if f.contentSet || f.lineEdit() || f.Absent || f.validationSet || f.live != nil || f.syntaxCheck {
 		return fmt.Errorf("file %s: EnsureFile cannot combine WithContent/WithSource, WithLine(s)/WithoutLine(s)/WithKeyedLine/WithBlock, "+
-			"WithValidation/WithLiveValidation, or IsAbsent", path)
+			"WithValidation/WithLiveValidation/WithSyntaxCheck, or IsAbsent", path)
 	}
 	return nil
 }

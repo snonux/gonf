@@ -40,6 +40,7 @@ func (planHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 		TemplateParam:  p.TemplateParam,
 		ValidationBin:  p.ValidationBin,
 		ValidationArgs: slices.Clone(p.ValidationArgs),
+		SyntaxCheck:    p.SyntaxCheck,
 		AddLines:       slices.Clone(p.AddLines),
 		RemoveLines:    slices.Clone(p.RemoveLines),
 		KeyedLines:     wireKeyedLines(p.KeyedLines),
@@ -65,6 +66,7 @@ func (planHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 		Blob:     d.Blob,
 		Absent:   d.Absent,
 		IfExists: d.IfExists,
+		Parents:  d.Parents,
 		Deps:     slices.Clone(d.Deps),
 		Payload:  fp,
 	}, nil
@@ -78,6 +80,7 @@ func (ensureFileHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 		Name:     d.Name,
 		Path:     d.Path,
 		IfExists: d.IfExists,
+		Parents:  d.Parents,
 		Mode:     d.Mode,
 		Owner:    d.Owner,
 		Group:    d.Group,
@@ -145,6 +148,9 @@ func sharedOptions(op plan.Op) ([]opt.FileOption, error) {
 	if op.Sensitive {
 		opts = append(opts, opt.WithSensitive)
 	}
+	if op.Parents {
+		opts = append(opts, opt.WithParents)
+	}
 	for _, o := range attributes {
 		opts = append(opts, o)
 	}
@@ -170,6 +176,9 @@ func validationOptions(p plan.FilePayload) ([]opt.FileOption, error) {
 		if err := add(candidate, p.ValidationBin, p.ValidationArgs); err != nil {
 			return nil, err
 		}
+	}
+	if p.SyntaxCheck {
+		opts = append(opts, opt.WithSyntaxCheck)
 	}
 	if p.LiveValidation != nil {
 		live := func(bin string, args []string) opt.FileOption { return opt.WithLiveValidation(bin, args) }
@@ -330,6 +339,7 @@ func (f *File) planDraft() resource.PlanDraft {
 		Mode:      opt.ModeToWire(f.mode),
 		Absent:    f.Absent,
 		IfExists:  f.IfExists,
+		Parents:   f.parents,
 		Deps:      f.DependsOn.SortedIDs(),
 		Sensitive: f.Sensitive,
 	}
@@ -362,6 +372,7 @@ func (f *File) planDraft() resource.PlanDraft {
 		ValidationBin:  f.validationBin,
 		ValidationArgs: slices.Clone(f.validationArgs),
 		LiveValidation: f.live,
+		SyntaxCheck:    f.syntaxCheck,
 	}
 	f.contentDraft(&p)
 	f.templateDraft(&p)

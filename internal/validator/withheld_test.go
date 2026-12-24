@@ -37,7 +37,7 @@ func TestRunInWithheldReportsOnlyOutputSize(t *testing.T) {
 			t.Errorf("%s: err = %q, want suffix %q and no secret", tc.name, err, tc.want)
 		}
 	}
-	err := RunWithheld("sh", []string{"-c", "echo " + fakeSecret + " >&2; exit 1"})
+	err := RunWithheld(nil, "sh", []string{"-c", "echo " + fakeSecret + " >&2; exit 1"})
 	if err == nil || strings.Contains(err.Error(), fakeSecret) {
 		t.Fatalf("RunWithheld: err = %v, want a failure without the output", err)
 	}

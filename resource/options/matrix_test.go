@@ -129,6 +129,8 @@ var optionCases = []optionCase{
 	{"WithLine", WithLine("e"), []string{"File"}, one("SetAddLine", "e")},
 	{"WithoutLine", WithoutLine("f"), []string{"File"}, one("SetRemoveLine", "f")},
 	{"WithKeyedLine", WithKeyedLine("k=", "k=v"), []string{"File"}, one("SetKeyedLine", []any{"k=", "k=v"})},
+	{"WithSyntaxCheck", WithSyntaxCheck, []string{"File"}, one("SetSyntaxCheck", nil)},
+	{"WithParents", WithParents, []string{"File"}, one("SetParents", nil)},
 	{"WithKeyedRow", WithKeyedRow("/log 600"), []string{"File"}, one("SetKeyedRow", "/log 600")},
 	{"WithBlock", WithBlock("hosts", "a", "b"), []string{"File"}, one("SetBlock", []any{"hosts", []string{"a", "b"}})},
 	{"WithFileMode", WithFileMode(0o600), []string{"Dir"}, one("SetFileMode", os.FileMode(0o600))},

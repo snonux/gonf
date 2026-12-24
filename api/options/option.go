@@ -39,6 +39,8 @@ type (
 	TemplateDataable       = resourceoptions.TemplateDataable
 	Validatable            = resourceoptions.Validatable
 	LiveValidatable        = resourceoptions.LiveValidatable
+	Parentable             = resourceoptions.Parentable
+	SyntaxCheckable        = resourceoptions.SyntaxCheckable
 	Contented              = resourceoptions.Contented
 	LineAddable            = resourceoptions.LineAddable
 	LineRemovable          = resourceoptions.LineRemovable
@@ -162,6 +164,8 @@ var (
 	WithTemplateData   = resourceoptions.WithTemplateData
 	WithValidation     = resourceoptions.WithValidation
 	WithLiveValidation = resourceoptions.WithLiveValidation
+	WithSyntaxCheck    = resourceoptions.WithSyntaxCheck
+	WithParents        = resourceoptions.WithParents
 	WithSourceBase     = resourceoptions.WithSourceBase
 	WithContent        = resourceoptions.WithContent
 	WithContentFrom    = resourceoptions.WithContentFrom

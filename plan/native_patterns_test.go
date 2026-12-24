@@ -41,6 +41,8 @@ func TestRequiredVersionNativePatterns(t *testing.T) {
 		{"validator below home", owned(FilePayload{HasContent: true, ValidationBin: "x", ValidationArgs: []string{"${HOME}/x"}}), VersionNativePatterns},
 		{"config set", Op{Op: KindConfigSet, Payload: ConfigSetPayload{Validators: []Argv{{Bin: "x"}}}}, VersionConfigSet},
 		{"config set validator below home", Op{Op: KindConfigSet, Payload: ConfigSetPayload{Validators: []Argv{{Bin: "x", Args: []string{"${HOME}/x"}}}}}, VersionNativePatterns},
+		{"syntax check", owned(FilePayload{HasContent: true, SyntaxCheck: true}), VersionNativePatterns},
+		{"file with parents", Op{Op: KindEnsureFile, Path: "/f", Parents: true}, VersionNativePatterns},
 		{"keyed line", owned(FilePayload{KeyedLines: []KeyedLine{{Key: "a", Line: "a b"}}}), VersionKeyedLines},
 		{"keyed row", owned(FilePayload{KeyedLines: []KeyedLine{{Key: "a", Line: "a b", Columns: true}}}), VersionNativePatterns},
 		{"line payload on another kind", Op{Op: KindDir, Path: "/d", Payload: lines}, VersionConfigSet},

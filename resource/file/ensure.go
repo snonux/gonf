@@ -53,7 +53,7 @@ func (f *File) ensurePresent() error {
 	path := f.targetPath()
 	info, err := os.Lstat(path)
 	if os.IsNotExist(err) {
-		return f.ensureFile(path, []byte{})
+		return f.ensureValidatedFile(path, []byte{})
 	}
 	if err != nil {
 		return fmt.Errorf("failed to stat %s: %w", path, err)

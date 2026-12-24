@@ -45,7 +45,7 @@ func (f *File) convergeLive() error {
 		return fmt.Errorf("WithLiveValidation has to be able to undo a change: %w", err)
 	}
 	if err = f.converge(); err == nil {
-		err = f.runValidator("live validation", f.live.Bin, f.live.Args)
+		err = f.runValidator("live validation", nil, f.live.Bin, f.live.Args)
 	}
 	if err != nil {
 		return before.undo(err)

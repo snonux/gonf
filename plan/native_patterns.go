@@ -14,7 +14,7 @@ import (
 // requiresNativePatterns reports whether op uses a feature an older
 // destination would misinterpret or silently ignore.
 func requiresNativePatterns(op Op) bool {
-	if op.IfExists {
+	if op.IfExists || op.Parents {
 		return true
 	}
 	switch op.Op {
@@ -46,10 +46,10 @@ func commandNeedsNative(p CommandPayload) bool {
 }
 
 // validationNeedsNative reports whether a file is validated in a way that
-// older destinations do not know: live, or a candidate made by line edits, or
-// by an argument starting with ${HOME}.
+// older destinations do not know: live, by its interpreter, a candidate made
+// by line edits, or by an argument starting with ${HOME}.
 func validationNeedsNative(p FilePayload) bool {
-	return p.LiveValidation != nil || p.ValidationBin != "" && p.EditsLines() || startsWithHome(p.ValidationBin, p.ValidationArgs)
+	return p.LiveValidation != nil || p.SyntaxCheck || p.ValidationBin != "" && p.EditsLines() || startsWithHome(p.ValidationBin, p.ValidationArgs)
 }
 
 func startsWithHome(bin string, args []string) bool {
