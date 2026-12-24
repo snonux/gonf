@@ -205,10 +205,11 @@ func cloneBlocks(blocks []resource.Block) []resource.Block {
 	return out
 }
 
-// wireBlocks and draftBlocks convert managed blocks between the draft and
-// wire types (plan imports resource, so neither can be the other). Both keep
-// nil for no blocks and for an empty block's lines, so an op encodes the
-// same whether a recipe passed no lines or an empty slice.
+// wireBlocks converts managed blocks from the draft to the wire type (plan
+// imports resource, so neither can be the other). It keeps nil for no blocks
+// and for an empty block's lines, so an op encodes the same whether a recipe
+// passed no lines or an empty slice. The handler passes a block back as the
+// WithBlock option, so nothing converts the other way.
 func wireBlocks(blocks []resource.Block) []plan.Block {
 	if len(blocks) == 0 {
 		return nil
@@ -216,17 +217,6 @@ func wireBlocks(blocks []resource.Block) []plan.Block {
 	out := make([]plan.Block, len(blocks))
 	for i, block := range blocks {
 		out[i] = plan.Block{Name: block.Name, Lines: nilIfEmpty(block.Lines)}
-	}
-	return out
-}
-
-func draftBlocks(blocks []plan.Block) []resource.Block {
-	if len(blocks) == 0 {
-		return nil
-	}
-	out := make([]resource.Block, len(blocks))
-	for i, block := range blocks {
-		out[i] = resource.Block{Name: block.Name, Lines: nilIfEmpty(block.Lines)}
 	}
 	return out
 }

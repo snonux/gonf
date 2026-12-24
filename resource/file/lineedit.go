@@ -63,13 +63,6 @@ type lineSet struct {
 	seen map[string]struct{}
 }
 
-// newLineSet returns the set of lines.
-func newLineSet(lines []string) lineSet {
-	var s lineSet
-	s.add(lines...)
-	return s
-}
-
 // add appends the lines not in s yet, skipping empty ones.
 func (s *lineSet) add(lines ...string) {
 	if s.seen == nil {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -66,6 +67,9 @@ func TestCreatedPathsAreLabelledAfterEachOp(t *testing.T) {
 // A failing op labels what it wrote before it failed: the next apply finds
 // that converged.
 func TestFailedOpIsLabelled(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the op that fails halfway is a systemd timer")
+	}
 	h := labelledHost(t, nil)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
