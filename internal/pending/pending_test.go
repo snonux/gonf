@@ -1,0 +1,259 @@
+package pending
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+const (
+	action = "Service[httpd]"
+	change = "File[/etc/httpd.conf]"
+)
+
+func location(t *testing.T) Location {
+	t.Helper()
+	return Location{Base: t.TempDir(), Boot: func() string { return "boot-1" }}
+}
+
+func open(t *testing.T, loc Location) *Store {
+	t.Helper()
+	s, err := Open(loc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func files(t *testing.T, s *Store) []string {
+	t.Helper()
+	entries, err := os.ReadDir(s.Dir())
+	must(t, err)
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	return names
+}
+
+func TestMarkOutlivesTheProcess(t *testing.T) {
+	loc := location(t)
+	s := open(t, loc)
+	if s.Owed(action, change) {
+		t.Fatal("a fresh store owes something")
+	}
+	if _, err := os.Lstat(filepath.Join(loc.Base, "gonf")); !os.IsNotExist(err) {
+		t.Fatalf("opening a store must not create it: %v", err)
+	}
+	must(t, s.Mark(action, change))
+	must(t, s.Mark(action, change)) // a second time is no error
+
+	again := open(t, loc)
+	if !again.Owed(action, change) {
+		t.Fatal("the marker was not found again")
+	}
+	if again.Owed(action, "File[/etc/other]") || again.Owed("Service[other]", change) {
+		t.Fatal("the marker counts for another pair")
+	}
+	must(t, again.Settle(action, change, "File[/etc/other]"))
+	if again.Owed(action, change) || open(t, loc).Owed(action, change) {
+		t.Fatal("a settled action is still owed")
+	}
+}
+
+func TestMarkerFilesArePrivateAndReadable(t *testing.T) {
+	loc := location(t)
+	s := open(t, loc)
+	must(t, s.Mark(action, change))
+	for _, dir := range []string{filepath.Join(loc.Base, "gonf"), s.Dir()} {
+		info, err := os.Stat(dir)
+		must(t, err)
+		if info.Mode().Perm() != 0o700 {
+			t.Errorf("%s has mode %v, want 0700", dir, info.Mode().Perm())
+		}
+	}
+	names := files(t, s)
+	if len(names) != 1 {
+		t.Fatalf("files = %v, want one", names)
+	}
+	path := filepath.Join(s.Dir(), names[0])
+	info, err := os.Stat(path)
+	must(t, err)
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("marker has mode %v, want 0600", info.Mode().Perm())
+	}
+	data, err := os.ReadFile(path)
+	must(t, err)
+	var m marker
+	must(t, json.Unmarshal(data, &m))
+	if m.Action != action || m.Change != change || m.Time == "" {
+		t.Errorf("marker says %+v", m)
+	}
+}
+
+// A command that was running when the host went down is not owed any more,
+// and says so until it is forgotten.
+func TestRunningAcrossAReboot(t *testing.T) {
+	loc := location(t)
+	s := open(t, loc)
+	must(t, s.Mark(action, change))
+	must(t, s.Mark("Service[other]", change))
+	must(t, s.Start(action))
+
+	same := open(t, loc)
+	if !same.Owed(action, change) || len(same.Rebooted()) != 0 {
+		t.Fatal("within one boot a killed action stays owed")
+	}
+	must(t, same.Start(action)) // the .running file of the killed one is replaced
+
+	loc.Boot = func() string { return "boot-2" }
+	after := open(t, loc)
+	if got := after.Rebooted(); !slices.Equal(got, []string{action}) {
+		t.Fatalf("Rebooted() = %v, want the action", got)
+	}
+	if after.Owed(action, change) || !after.Owed("Service[other]", change) {
+		t.Fatal("only the action that was running is given up")
+	}
+	must(t, after.Forget(action))
+	if len(after.Rebooted()) != 0 || len(files(t, after)) != 1 {
+		t.Fatalf("Forget left %v, %v", after.Rebooted(), files(t, after))
+	}
+	must(t, after.Mark(action, change))
+	if !after.Owed(action, change) {
+		t.Fatal("a forgotten action can be owed again")
+	}
+}
+
+func TestStopKeepsTheDebt(t *testing.T) {
+	loc := location(t)
+	s := open(t, loc)
+	must(t, s.Mark(action, change))
+	must(t, s.Start(action))
+	must(t, s.Stop(action))
+	loc.Boot = func() string { return "boot-2" }
+	if s = open(t, loc); !s.Owed(action, change) || len(s.Rebooted()) != 0 {
+		t.Fatal("a failed action must stay owed, also in the next boot")
+	}
+}
+
+// A power loss while Start wrote its file can leave it empty. The action had
+// not begun, so it is still owed.
+func TestTornRunningFile(t *testing.T) {
+	loc := location(t)
+	s := open(t, loc)
+	must(t, s.Mark(action, change))
+	must(t, os.WriteFile(filepath.Join(s.Dir(), runningName(action)), nil, 0o600))
+	loc.Boot = func() string { return "boot-2" }
+	if s = open(t, loc); !s.Owed(action, change) || len(s.Rebooted()) != 0 {
+		t.Fatal("an unreadable .running file must not cancel the debt")
+	}
+	must(t, s.Start(action))
+}
+
+func TestOpenRefusesAnUntrustedDirectory(t *testing.T) {
+	for name, spoil := range map[string]func(t *testing.T, s *Store){
+		"writable by others": func(t *testing.T, s *Store) { must(t, os.Chmod(s.Dir(), 0o707)) },
+		"symlink": func(t *testing.T, s *Store) {
+			moved := s.Dir() + ".moved"
+			must(t, os.Rename(s.Dir(), moved))
+			must(t, os.Symlink(moved, s.Dir()))
+		},
+		"parent writable by others": func(t *testing.T, s *Store) { must(t, os.Chmod(filepath.Dir(s.Dir()), 0o777)) },
+		"marker is a symlink": func(t *testing.T, s *Store) {
+			must(t, os.Symlink("/dev/null", filepath.Join(s.Dir(), runningName(action))))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			loc := location(t)
+			s := open(t, loc)
+			must(t, s.Mark(action, change))
+			spoil(t, s)
+			if _, err := Open(loc); err == nil {
+				t.Fatal("Open accepted it")
+			}
+		})
+	}
+}
+
+func TestMissingBase(t *testing.T) {
+	loc := location(t)
+	loc.Base = filepath.Join(loc.Base, "a", "b")
+	if err := open(t, loc).Mark(action, change); err == nil {
+		t.Fatal("a missing system directory must not be invented")
+	}
+	loc.CreateBase = true
+	must(t, open(t, loc).Mark(action, change))
+	if !open(t, loc).Owed(action, change) {
+		t.Fatal("the marker was not found again")
+	}
+}
+
+func TestDefaultLocationIsOffInTests(t *testing.T) {
+	if loc, ok, err := DefaultLocation(); ok || err != nil {
+		t.Fatalf("DefaultLocation() = %+v, %v, %v in a test binary", loc, ok, err)
+	}
+	if got := rootBase("linux"); got != "/var/lib" {
+		t.Errorf("rootBase(linux) = %s", got)
+	}
+	for _, goos := range []string{"freebsd", "openbsd", "netbsd", "darwin"} {
+		if got := rootBase(goos); got != "/var/db" {
+			t.Errorf("rootBase(%s) = %s", goos, got)
+		}
+	}
+}
+
+func TestSameBoot(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"x", "x", true},
+		{"x", "y", false},
+		{"", "y", true},
+		{"x", "", true},
+		{"1700000000", "1700000003", true}, // the clock was corrected
+		{"1700000003", "1700000000", true},
+		{"1700000000", "1700000060", false},
+	} {
+		if got := sameBoot(tc.a, tc.b); got != tc.want {
+			t.Errorf("sameBoot(%q, %q) = %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+	if id := currentBoot(); strings.ContainsAny(id, " \n") {
+		t.Errorf("currentBoot() = %q", id)
+	}
+}
+
+func TestSignals(t *testing.T) {
+	var seen []string
+	Announce("nobody listens")
+	stop := Observe(func(id string) { seen = append(seen, id) })
+	Announce(change)
+	stop()
+	Announce("nobody listens again")
+	if !slices.Equal(seen, []string{change}) {
+		t.Errorf("observed %v", seen)
+	}
+
+	if AnyOwed([]string{change}) {
+		t.Error("owed before SetOwed")
+	}
+	clear := SetOwed([]string{change})
+	if !AnyOwed([]string{"x", change}) || AnyOwed([]string{"x"}) || AnyOwed(nil) {
+		t.Error("AnyOwed does not match SetOwed")
+	}
+	clear()
+	if AnyOwed([]string{change}) {
+		t.Error("still owed after clear")
+	}
+}

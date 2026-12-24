@@ -28,7 +28,8 @@ const dryRunPrefix = "dry-run: would "
 // It records id as StatusWouldChange, logs the dry-run line, and returns
 // nil.
 //
-// Otherwise Mutate calls fn. A nil return records id as StatusChanged. A
+// Otherwise Mutate announces the change (Changing) and calls fn. A nil
+// return records id as StatusChanged. A
 // non-nil return is passed through unchanged and no note is recorded,
 // mirroring the ad-hoc checks this replaces (a failed mutation is not a
 // completed one, so callers keep deciding their own error-path notes, if
@@ -39,6 +40,7 @@ func Mutate(id, desc string, fn func() error) error {
 		logger.Info("%s", dryRunPrefix+desc)
 		return nil
 	}
+	Changing(id)
 	if err := fn(); err != nil {
 		return err
 	}

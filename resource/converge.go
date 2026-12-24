@@ -25,10 +25,10 @@ type Action interface {
 //     (NoteIdle).
 //   - Dry run: every action is only logged (LogLines' would line), none is
 //     performed, and the resource is noted as would-change.
-//   - Otherwise each action is performed and then logged (LogLines' did
-//     line); the resource is noted changed. The first failing action aborts
-//     the rest and its error is returned unwrapped; nothing is noted in that
-//     case.
+//   - Otherwise the change is announced (Changing), each action is performed
+//     and then logged (LogLines' did line), and the resource is noted
+//     changed. The first failing action aborts the rest and its error is
+//     returned unwrapped; nothing is noted in that case.
 func Converge(id string, actions []Action, held bool) error {
 	if len(actions) == 0 {
 		NoteIdle(id, held)
@@ -42,6 +42,7 @@ func Converge(id string, actions []Action, held bool) error {
 		NoteResult(id, true)
 		return nil
 	}
+	Changing(id)
 	for _, a := range actions {
 		if err := a.Do(); err != nil {
 			return err

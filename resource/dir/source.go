@@ -129,6 +129,9 @@ func createSourceDir(d *Dir, id, target string) error {
 	// admin's configured path); the FINAL component is what
 	// applyAttributesTo's O_NOFOLLOW|O_DIRECTORY open protects, so a
 	// symlink planted at target is refused (ELOOP) instead of followed.
+	if !existed {
+		resource.Changing(id)
+	}
 	if err := os.MkdirAll(target, d.mode); err != nil {
 		return fmt.Errorf("failed to create directory %s: %w", target, err)
 	}
@@ -368,6 +371,7 @@ func pruneTree(d *Dir) error {
 		}
 
 		logger.Debug("pruning %s", path)
+		resource.Changing(resource.FormatID("File", path))
 		if err := os.RemoveAll(path); err != nil {
 			return fmt.Errorf("failed to prune %s: %w", path, err)
 		}
@@ -500,6 +504,7 @@ func pruneGlob(d *Dir, matches []string) error {
 			continue
 		}
 		logger.Debug("pruning %s", path)
+		resource.Changing(resource.FormatID("File", path))
 		if err := os.Remove(path); err != nil {
 			return fmt.Errorf("failed to prune %s: %w", path, err)
 		}

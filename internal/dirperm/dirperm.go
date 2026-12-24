@@ -3,8 +3,9 @@
 // checks accept and refuse the same things. Every such check uses it: plan
 // output directories (plan/private.go), the file validator's candidate parent
 // and its ancestors (resource/file/validation.go), the crontab lock parent
-// (resource/cron/lock_setup.go) and the remote cross-build dir
-// (internal/remote/crossbuild.go). A new check of this kind should call
+// (resource/cron/lock_setup.go), the remote cross-build dir
+// (internal/remote/crossbuild.go) and the directory of owed actions
+// (internal/pending). A new check of this kind should call
 // IDs.IsPrivateGroup rather than restate the rule.
 package dirperm
 

@@ -235,6 +235,7 @@ func ensureDirectorySelf(d *Dir) error {
 		// symlink planted there between MkdirAll and the open is refused
 		// (ELOOP) instead of followed.
 		logger.Debug("creating directory %s with mode %v", d.path, d.mode)
+		resource.Changing(id)
 		if err := os.MkdirAll(d.path, d.mode); err != nil {
 			return fmt.Errorf("failed to create directory %s: %w", d.path, err)
 		}
@@ -273,6 +274,7 @@ func ensureAbsent(d *Dir) error {
 		remove = os.RemoveAll
 	}
 
+	resource.Changing(id)
 	if err := remove(d.path); err != nil {
 		if os.IsNotExist(err) {
 			resource.Note(id, resource.StatusOK)

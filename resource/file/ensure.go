@@ -32,6 +32,7 @@ func ensureAbsentWithID(path, id string) error {
 		return nil
 	}
 
+	resource.Changing(id)
 	if err := os.Remove(path); err != nil {
 		if os.IsNotExist(err) {
 			resource.Note(id, resource.StatusOK)
@@ -76,6 +77,7 @@ func (f *File) ensurePresent() error {
 		return nil
 	}
 
+	resource.Changing(id)
 	if err := f.explicitAttributes(info).applyAttributesTo(path); err != nil {
 		return err
 	}

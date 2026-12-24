@@ -72,6 +72,7 @@ func repointSymlink(l *Link, id string) error {
 		logger.Info("dry-run: would repoint symlink %s", l.path)
 		return nil
 	}
+	resource.Changing(id)
 	if err := os.Remove(l.path); err != nil {
 		return fmt.Errorf("failed to remove stale symlink %s: %w", l.path, err)
 	}
@@ -89,6 +90,7 @@ func replaceExistingSymlink(l *Link, id string) error {
 		logger.Info("dry-run: would replace %s with symlink", l.path)
 		return nil
 	}
+	resource.Changing(id)
 	if err := replaceWithLink(l.path, func() error {
 		if err := os.Symlink(l.target, l.path); err != nil {
 			return fmt.Errorf("failed to create symlink %s -> %s: %w", l.path, l.target, err)
@@ -103,6 +105,7 @@ func replaceExistingSymlink(l *Link, id string) error {
 }
 
 func createSymlink(l *Link, id string) error {
+	resource.Changing(id)
 	if err := os.Symlink(l.target, l.path); err != nil {
 		return fmt.Errorf("failed to create symlink %s -> %s: %w", l.path, l.target, err)
 	}

@@ -37,10 +37,9 @@ import (
 // and an operator can delete it.
 //
 // What this guarantees: a signal survives a crash (or a failed apply) between
-// a member's rename and the end of its set's apply. What it does not: the
-// marker is removed when the set reports the change, before any gated Command
-// or Service runs, so a crash after that point, or a failing gated action,
-// loses the signal; change reports are process-local. Marker handling errs on
+// a member's rename and the end of its set's apply. From there on the gates
+// watching the set or the member remember it themselves (spec.announce and
+// internal/pending), until their action has succeeded. Marker handling errs on
 // the side of over-signalling: a marker that cannot be unlinked after
 // reporting (a warning) or during a rollback stays, so the next apply signals
 // its member once more; one that was unlinked but whose directory fsync

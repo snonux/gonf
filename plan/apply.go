@@ -144,20 +144,31 @@ func ApplyWithContext(ctx context.Context, ops []Op, facts Facts, planDir string
 // up by ApplyWithContext. ctx also carries this run's injected backend
 // runners, if any (internal/runners.WithSet), which applyLine reads back out
 // (internal/runners.FromContext) to populate each op's ApplyContext.Runners
-// — a value scoped to this one call, never a package-global.
+// — a value scoped to this one call, never a package-global. The change gates
+// it fires, or stops short of, are remembered across applies (owed.go).
 func applyBody(ctx context.Context, body []planLine, facts Facts, planDir string) error {
+	owed := trackOwed(ctx, body, facts)
+	completed := false // stays false when an op fails or panics
+	defer func() { owed.finish(completed) }()
+
 	var stack []bool
-	for _, l := range body {
+	for i, l := range body {
 		if err := ctx.Err(); err != nil {
 			return fmt.Errorf("plan: apply %s before line %d: %w", stopCause(err), l.line, err)
 		}
-		if err := applyLine(ctx, l.op, facts, planDir, &stack); err != nil {
+		step := func() error { return applyLine(ctx, l.op, facts, planDir, &stack) }
+		apply := step
+		if whenActive(stack) {
+			apply = func() error { return owed.during(ctx, i, step) }
+		}
+		if err := apply(); err != nil {
 			return fmt.Errorf("plan: apply line %d: %w", l.line, err)
 		}
 	}
 	if len(stack) != 0 {
 		return fmt.Errorf("plan: apply: %d unclosed when_begin", len(stack))
 	}
+	completed = true
 	return nil
 }
 

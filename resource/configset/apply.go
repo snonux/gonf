@@ -26,7 +26,8 @@ import (
 //     live rename, so a failure here cannot strand published members;
 //  6. publish: back up, then for each differing member create its pending
 //     marker and replace it, rolling back on the first failure (publish.go);
-//  7. report the published and pending members, then remove their markers.
+//  7. report the published and pending members to the gates watching them,
+//     then remove their markers.
 //
 // Under dry-run it skips the ownership lookup and stops after the diff:
 // nothing is staged and no validator runs, so a dry-run proves neither that
@@ -93,7 +94,6 @@ func (s *spec) applyLocked(targets []*file.Target, live [][]byte) error {
 	if err != nil {
 		return err
 	}
-	s.finish(changed, pendingOnly(changed, pending))
 	reported := map[string]bool{}
 	for key := range changed {
 		reported[key] = true
@@ -101,8 +101,27 @@ func (s *spec) applyLocked(targets []*file.Target, live [][]byte) error {
 	for key := range pending {
 		reported[key] = true
 	}
+	s.announce(reported)
+	s.finish(changed, pendingOnly(changed, pending))
 	s.removeMarkers(reported)
 	return nil
+}
+
+// announce hands the change of the reported members over from their pending
+// markers to the gates watching the set or one of its member handles
+// (resource.Changing). The markers, which only say that nobody has been told
+// yet, may go afterwards: from then on the gates remember what they owe,
+// although the member handles note their change only later in the plan.
+func (s *spec) announce(reported map[string]bool) {
+	if len(reported) == 0 {
+		return
+	}
+	resource.Changing(setID(s.name))
+	for _, m := range s.members {
+		if reported[m.key] {
+			resource.Changing(memberID(s.name, m.key))
+		}
+	}
 }
 
 // stageValidatePublish stages and validates the complete set, repairs the
