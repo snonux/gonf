@@ -37,7 +37,6 @@ import (
 	"strings"
 
 	"git.buetow.org/gonf/internal/atomicfile"
-	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/embed"
 	opt "git.buetow.org/gonf/resource/options"
@@ -355,16 +354,7 @@ func (f *File) apply() error {
 	}
 
 	if f.lineEdit() {
-		finalPath, content, noop, err := f.resolveLine()
-		if err != nil {
-			return fmt.Errorf("failed to resolve line edits for %s: %w", f.path, err)
-		}
-		if noop {
-			logger.Debug("no line edits needed for missing file %s", finalPath)
-			resource.Note(f.reportID(finalPath), resource.StatusSkipped)
-			return nil
-		}
-		return f.ensureValidatedFile(finalPath, content)
+		return f.applyLineEdit()
 	}
 
 	finalPath, content, err := f.resolveFromSourceOrContent()

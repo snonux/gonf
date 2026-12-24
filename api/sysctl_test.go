@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"os"
+	"os/user"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -292,7 +293,13 @@ func TestSysctlsMultiFieldValueConverges(t *testing.T) {
 	t.Cleanup(ResetForTest)
 	path := filepath.Join(t.TempDir(), "sysctl.conf")
 	key := "net.ipv4.ip_local_port_range"
-	Task("sysctls", "", func() { Sysctls(path, List(key, "32768 60999")) })
+	account, err := user.Current()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Every attribute is named, so only the guard decides the header version.
+	owned := resourceoptions.Perm(0o644, account.Username+":"+account.Gid)
+	Task("sysctls", "", func() { Sysctls(path, List(key, "32768 60999"), owned) })
 	ops, err := RecordPlan("test", "", "sysctls")
 	if err != nil {
 		t.Fatal(err)

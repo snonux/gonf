@@ -130,7 +130,9 @@ func TestKeyedLinesSurvivePlanRoundTrip(t *testing.T) {
 	if err := os.WriteFile(path, []byte("a\nexport PKG_PATH=old\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	f, err := build(path, WithKeyedLine(pkgKey, pkgQuoted), WithLine("z"), WithMode(0o644))
+	// Every attribute is named: leaving one out would raise the header to v33.
+	uname, gid, _ := currentOwnerForTest(t)
+	f, err := build(path, WithKeyedLine(pkgKey, pkgQuoted), WithLine("z"), WithMode(0o644), WithOwner(uname), WithGroup(gid))
 	if err != nil {
 		t.Fatal(err)
 	}

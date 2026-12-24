@@ -108,7 +108,18 @@ import "encoding/json"
 // VersionGuardStdoutFields): an older destination would compare exactly, so
 // an OnlyIf guard would silently skip its command. Only plans using it
 // declare v32.
-const CurrentVersion = 32
+// Version 33 adds the native patterns of gonf v0.28.0 (VersionNativePatterns
+// lists them, native_patterns.go decides which op needs them). Only plans
+// using one of them declare v33.
+const CurrentVersion = 33
+
+// VersionNativePatterns introduced, together, what gonf v0.28.0 made
+// expressible without a shell script or a wrapper around the resource:
+//
+//   - a file op with line edits that leaves out mode, owner or group keeps
+//     the edited file's own. An older destination would reset them to 0640
+//     and the applying account.
+const VersionNativePatterns = 33
 
 // VersionGuardStdoutFields introduced field-wise command guard stdout.
 const VersionGuardStdoutFields = 32
@@ -223,6 +234,7 @@ var supportedVersions = map[int]struct{}{
 	29:             {},
 	30:             {},
 	31:             {},
+	32:             {},
 	CurrentVersion: {},
 }
 

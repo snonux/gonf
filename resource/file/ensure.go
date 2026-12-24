@@ -76,18 +76,7 @@ func (f *File) ensurePresent() error {
 		return nil
 	}
 
-	attrs := *f
-	attrs.ids = nil // resolved for f's user and group, not the narrowed ones
-	if !attrs.modeSet {
-		attrs.mode = info.Mode()
-	}
-	if !attrs.userSet {
-		attrs.user = ""
-	}
-	if !attrs.groupSet {
-		attrs.group = ""
-	}
-	if err := attrs.applyAttributesTo(path); err != nil {
+	if err := f.explicitAttributes(info).applyAttributesTo(path); err != nil {
 		return err
 	}
 	resource.Note(id, resource.StatusChanged)

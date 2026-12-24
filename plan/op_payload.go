@@ -522,6 +522,13 @@ type FilePayload struct {
 	RemoveLine string `json:"remove_line,omitempty"`
 }
 
+// EditsLines reports whether p edits lines of a shared file instead of
+// writing its whole content.
+func (p FilePayload) EditsLines() bool {
+	return len(p.AddLines) != 0 || len(p.RemoveLines) != 0 || len(p.KeyedLines) != 0 ||
+		len(p.Blocks) != 0 || p.AddLine != "" || p.RemoveLine != ""
+}
+
 // SetFileContentB64 sets b64 onto op's FilePayload.ContentB64 in place. It
 // is the one home for this knowledge (task eg2): api's packager and
 // internal/testapply both package a recorded source file into an op AFTER

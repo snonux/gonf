@@ -22,6 +22,40 @@ func (f *File) lineEdit() bool {
 	return len(f.addLines.list) != 0 || len(f.removeLines.list) != 0 || len(f.keyedLines) != 0 || len(f.blocks) != 0
 }
 
+// lineResult is what the line edits make of the current file.
+type lineResult struct {
+	path    string
+	content []byte
+	// noop reports a missing file of which only lines were to be removed:
+	// they are absent already, so nothing is written.
+	noop bool
+	// current describes the file the edits started from (through a symlink:
+	// its target); nil when it does not exist yet.
+	current os.FileInfo
+}
+
+// applyLineEdit reads the file, edits its lines and writes the result. An
+// existing file keeps the mode and ownership the recipe did not name
+// (keepAttributes); only a file the edit creates gets build's defaults.
+func (f *File) applyLineEdit() error {
+	edit, err := f.resolveLine()
+	if err != nil {
+		return fmt.Errorf("failed to resolve line edits for %s: %w", f.path, err)
+	}
+	if edit.noop {
+		logger.Debug("no line edits needed for missing file %s", edit.path)
+		resource.Note(f.reportID(edit.path), resource.StatusSkipped)
+		return nil
+	}
+	if edit.current == nil {
+		return f.ensureValidatedFile(edit.path, edit.content)
+	}
+	if err := f.keepAttributes(edit.current); err != nil {
+		return err
+	}
+	return f.keptOwnerHint(edit.current, f.ensureValidatedFile(edit.path, edit.content))
+}
+
 // lineSet is an ordered list of distinct, non-empty lines: the lines of one
 // kind of whole-line edit in declaration order. The zero value is empty.
 type lineSet struct {
@@ -57,12 +91,12 @@ func (s *lineSet) has(line string) bool {
 }
 
 // resolveLine applies WithBlock, then WithoutLine, then WithKeyedLine, then
-// WithLine to the on-disk file, in that order. Blocks go first so that the
+// WithLine to the lines of the on-disk file, in that order. Blocks go first so that the
 // other edits only ever see the block's declared lines, which validateBlocks
 // keeps disjoint from them: a stale line inside an old block region is
 // replaced before a WithoutLine or keyed edit could act on it, so one pass
-// converges. noop is true when the file is missing and only removal was
-// requested (already absent — nothing to write); a missing file with
+// converges. The result is a noop when the file is missing and only removal
+// was requested (already absent — nothing to write); a missing file with
 // blocks, keyed or added lines is created holding exactly those lines. A
 // non-regular, non-symlink entry at the target (planted FIFO, socket, device
 // node, directory) is a loud user error naming the path and the entry type
@@ -76,21 +110,23 @@ func (s *lineSet) has(line string) bool {
 // docs/design/file-dir-link.md's "every other line ... left alone" promise for line
 // endings too (task bc2 finding (a)). A brand-new file (missing before this
 // edit) is written with "\n", matching the prior behavior.
-func (f *File) resolveLine() (path string, content []byte, noop bool, err error) {
-	path = f.path
-	lines, term, exists, err := f.currentLines(path)
+func (f *File) resolveLine() (lineResult, error) {
+	path := f.path
+	lines, term, current, err := f.currentLines(path)
 	if err != nil {
-		return "", nil, false, err
+		return lineResult{}, err
 	}
-	if !exists && len(f.keyedLines) == 0 && len(f.addLines.list) == 0 && len(f.blocks) == 0 {
-		return path, nil, true, nil
+	result := lineResult{path: path, current: current}
+	if current == nil && len(f.keyedLines) == 0 && len(f.addLines.list) == 0 && len(f.blocks) == 0 {
+		result.noop = true
+		return result, nil
 	}
 	if err := refuseNestedBlocks(lines, f.blocks); err != nil {
-		return "", nil, false, fmt.Errorf("file %s: %w", path, err)
+		return lineResult{}, fmt.Errorf("file %s: %w", path, err)
 	}
 	for _, block := range f.blocks {
 		if lines, err = applyBlock(lines, block); err != nil {
-			return "", nil, false, fmt.Errorf("file %s: %w", path, err)
+			return lineResult{}, fmt.Errorf("file %s: %w", path, err)
 		}
 	}
 
@@ -103,10 +139,11 @@ func (f *File) resolveLine() (path string, content []byte, noop bool, err error)
 	kept = applyKeyedLines(path, kept, f.keyedLines)
 	kept = appendMissingLines(kept, f.addLines.list)
 
-	if len(kept) == 0 {
-		return path, []byte{}, false, nil
+	result.content = []byte{}
+	if len(kept) != 0 {
+		result.content = []byte(strings.Join(kept, term) + term)
 	}
-	return path, []byte(strings.Join(kept, term) + term), false, nil
+	return result, nil
 }
 
 // appendMissingLines appends every line of add that lines does not hold yet.
@@ -127,25 +164,20 @@ func appendMissingLines(lines, add []string) []string {
 }
 
 // currentLines returns the file's lines, its dominant line terminator (see
-// dominantTerminator), and whether the file exists at all. exists is an
-// explicit signal instead of the former nil-vs-empty-slice convention on
-// lines alone (missing file: nil; existing empty file: an empty non-nil
-// slice) that 100 Go Mistakes #22 flags as fragile — a later edit could
-// collapse that distinction (e.g. by initializing lines to []string{} up
-// front) without any test noticing, since both a nil and an empty slice
-// range over zero elements. This is a pure internal refactor: resolveLine's
-// noop check observes the same behavior as before, just through exists
-// instead of a `lines == nil` comparison.
-func (f *File) currentLines(path string) (lines []string, term string, exists bool, err error) {
-	raw, err := readForLineEdit(path)
+// dominantTerminator) and the info of the file they were read from. info is
+// nil exactly when the file does not exist: that, and not a nil lines slice
+// (an existing empty file has none either), is how a caller tells a missing
+// file from an empty one.
+func (f *File) currentLines(path string) (lines []string, term string, info os.FileInfo, err error) {
+	raw, info, err := readForLineEdit(path)
 	if err != nil {
 		// errors.Is, not os.IsNotExist: the raw os error is wrapped on the
 		// way out of readForLineEdit, and os.IsNotExist does not unwrap %w
 		// chains.
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, "\n", false, nil
+			return nil, "\n", nil, nil
 		}
-		return nil, "", false, err
+		return nil, "", nil, err
 	}
 	lines = []string{}
 	scanner := bufio.NewScanner(bytes.NewReader(raw))
@@ -157,9 +189,9 @@ func (f *File) currentLines(path string) (lines []string, term string, exists bo
 		lines = append(lines, scanner.Text())
 	}
 	if err := scanner.Err(); err != nil {
-		return nil, "", false, fmt.Errorf("failed to scan file %s: %w", path, err)
+		return nil, "", nil, fmt.Errorf("failed to scan file %s: %w", path, err)
 	}
-	return lines, dominantTerminator(raw), true, nil
+	return lines, dominantTerminator(raw), info, nil
 }
 
 // dominantTerminator reports the line terminator raw predominantly uses:

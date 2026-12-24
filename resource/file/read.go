@@ -52,21 +52,29 @@ func entryTypeName(mode os.FileMode) string {
 //     itself, so an entry swapped in between the caller's Lstat and this
 //     open cannot slip past the check either;
 //   - a regular file reads identically with O_NONBLOCK set.
-func readFollowNonBlocking(path string) ([]byte, error) {
+//
+// The returned info is that fstat, so a caller that needs the file's mode or
+// ownership (a line edit, see File.keepAttributes) gets those of the very
+// file whose bytes it read.
+func readFollowNonBlocking(path string) ([]byte, os.FileInfo, error) {
 	fd, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read file %s: %w", path, err)
+		return nil, nil, fmt.Errorf("failed to read file %s: %w", path, err)
 	}
 	defer func() { _ = fd.Close() }()
 
-	if fi, statErr := fd.Stat(); statErr == nil && !fi.Mode().IsRegular() {
-		return nil, fmt.Errorf("file %s: cannot read from a %s at that path", path, entryTypeName(fi.Mode()))
+	info, err := fd.Stat()
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to stat file %s: %w", path, err)
+	}
+	if !info.Mode().IsRegular() {
+		return nil, nil, fmt.Errorf("file %s: cannot read from a %s at that path", path, entryTypeName(info.Mode()))
 	}
 	raw, err := io.ReadAll(fd)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read file %s: %w", path, err)
+		return nil, nil, fmt.Errorf("failed to read file %s: %w", path, err)
 	}
-	return raw, nil
+	return raw, info, nil
 }
 
 // readForLineEdit reads the current content at path for a line edit,
@@ -84,14 +92,15 @@ func readFollowNonBlocking(path string) ([]byte, error) {
 // node, directory — is a loud user error naming the path and the entry
 // type: line edits manage regular files, and unlike the content path there
 // is no "replace with new content" semantics to fall back on. The read
-// itself never blocks on a planted FIFO (see readFollowNonBlocking).
-func readForLineEdit(path string) ([]byte, error) {
-	info, err := os.Lstat(path)
+// itself never blocks on a planted FIFO (see readFollowNonBlocking). The
+// returned info describes the file that was read (a symlink's target).
+func readForLineEdit(path string) ([]byte, os.FileInfo, error) {
+	entry, err := os.Lstat(path)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read file %s: %w", path, err)
+		return nil, nil, fmt.Errorf("failed to read file %s: %w", path, err)
 	}
-	if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
-		return nil, fmt.Errorf("file %s: cannot apply line edits to a %s", path, entryTypeName(info.Mode()))
+	if !entry.Mode().IsRegular() && entry.Mode()&os.ModeSymlink == 0 {
+		return nil, nil, fmt.Errorf("file %s: cannot apply line edits to a %s", path, entryTypeName(entry.Mode()))
 	}
 	return readFollowNonBlocking(path)
 }
@@ -115,5 +124,6 @@ func readForSource(path string) ([]byte, error) {
 	if !info.Mode().IsRegular() && info.Mode()&os.ModeSymlink == 0 {
 		return nil, fmt.Errorf("cannot read %s: not a regular file (found %s)", path, entryTypeName(info.Mode()))
 	}
-	return readFollowNonBlocking(path)
+	raw, _, err := readFollowNonBlocking(path)
+	return raw, err
 }

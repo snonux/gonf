@@ -111,7 +111,7 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 	// build() defaults (apply-side user) identical to direct resource use.
 	ownership := plan.OwnerGroupOptions(op)
 
-	if len(p.AddLines) != 0 || len(p.RemoveLines) != 0 || len(p.KeyedLines) != 0 || len(p.Blocks) != 0 || p.AddLine != "" || p.RemoveLine != "" {
+	if p.EditsLines() {
 		return applyFileLines(path, op, p, ownership)
 	}
 	return applyFileContent(path, op, p, ownership, ctx)
@@ -348,9 +348,12 @@ func (f *File) planDraft() resource.PlanDraft {
 	if f.preserveContent {
 		d.Kind = "ensure_file"
 		d.Absent = false
-		if !f.modeSet {
-			d.Mode = ""
-		}
+	}
+	// Both leave an existing file's mode alone unless the recipe names one,
+	// so an unnamed mode must reach the destination as unset instead of as
+	// build's default.
+	if !f.modeSet && (f.preserveContent || f.lineEdit()) {
+		d.Mode = ""
 	}
 	// Only explicitly configured ownership is recorded: build()'s
 	// user.Current() default must not be pushed to remote hosts. Absent files
