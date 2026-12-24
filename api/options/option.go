@@ -61,6 +61,7 @@ type (
 	Envable                = resourceoptions.Envable
 	Creatable              = resourceoptions.Creatable
 	Guardable              = resourceoptions.Guardable
+	Expectable             = resourceoptions.Expectable
 	Linkable               = resourceoptions.Linkable
 	Restartable            = resourceoptions.Restartable
 	Reloadable             = resourceoptions.Reloadable

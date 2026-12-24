@@ -104,6 +104,28 @@ func Changing(id string) {
 	}
 }
 
+// Undone takes back the change id announced and maybe noted: the resource
+// failed after it, and put back what had been there. So nothing changed for
+// the gates watching id, and the summary does not count it. A resource whose
+// undoing failed must not call it.
+func Undone(id string) {
+	pending.Retract(id)
+	reportMu.Lock()
+	defer reportMu.Unlock()
+	last := len(notes) - 1
+	if last < 0 || notes[last].id != id || !isChangeStatus(notes[last].st) {
+		return
+	}
+	notes = notes[:last]
+	changedNotes = changedNotes[:len(changedNotes)-1]
+	delete(changedAt, id)
+	for _, i := range changedNotes {
+		if notes[i].id == id { // an earlier change of the same id stands
+			changedAt[id] = i
+		}
+	}
+}
+
 // Note records the outcome for a resource id. A change is announced here as
 // well (Changing), for a kind that did not do so before it mutated: its gates
 // then at least survive a later failure.

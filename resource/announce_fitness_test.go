@@ -123,12 +123,12 @@ func TestChangesAreAnnouncedFirst(t *testing.T) {
 				before[id] = lookAt(id)
 			}
 			seen := map[string]bool{}
-			stop := pending.Observe(func(id string) {
+			stop := pending.Observe(pending.Observer{Changing: func(id string) {
 				if want, tracked := before[id]; tracked && !seen[id] && lookAt(id) != want {
 					t.Errorf("%s was announced after it changed: %s, was %s", id, lookAt(id), want)
 				}
 				seen[id] = true
-			})
+			}})
 			defer stop()
 			if err := testapply.Apply(); err != nil {
 				t.Fatal(err)
@@ -177,7 +177,7 @@ func TestCommandsAreAnnouncedFirst(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			resource.ResetForTest()
 			t.Cleanup(resource.ResetForTest)
-			defer pending.Observe(func(id string) { order = append(order, id) })()
+			defer pending.Observe(pending.Observer{Changing: func(id string) { order = append(order, id) }})()
 			order = nil
 			if err := apply(); err != nil {
 				t.Fatal(err)

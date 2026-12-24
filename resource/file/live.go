@@ -48,7 +48,7 @@ func (f *File) convergeLive() error {
 		err = f.runValidator("live validation", nil, f.live.Bin, f.live.Args)
 	}
 	if err != nil {
-		return before.undo(err)
+		return f.undo(before, err)
 	}
 	return nil
 }
@@ -84,19 +84,22 @@ func rememberFile(path string) (previousFile, error) {
 	return p, err
 }
 
-// undo puts the remembered file back and returns cause, saying in which state
-// the path is now.
-func (p previousFile) undo(cause error) error {
-	if p.untouched() {
-		return fmt.Errorf("%w; this apply had not changed %s", cause, p.path)
+// undo puts the file p remembers back and returns cause, saying in which
+// state the path is now. Unless that fails, what watches f has nothing to act
+// on (resource.Undone).
+func (f *File) undo(p previousFile, cause error) error {
+	done := "this apply had not changed " + p.path
+	if !p.untouched() {
+		if err := p.restore(); err != nil {
+			return fmt.Errorf("%w; the change of %s is still in place, undoing it failed: %v", cause, p.path, err)
+		}
+		done = "the previous " + p.path + " is back in place"
+		if p.info == nil {
+			done = "the new " + p.path + " was removed again"
+		}
 	}
-	if err := p.restore(); err != nil {
-		return fmt.Errorf("%w; the change of %s is still in place, undoing it failed: %v", cause, p.path, err)
-	}
-	if p.info == nil {
-		return fmt.Errorf("%w; the new %s was removed again", cause, p.path)
-	}
-	return fmt.Errorf("%w; the previous %s is back in place", cause, p.path)
+	resource.Undone(f.reportID(p.path))
+	return fmt.Errorf("%w; %s", cause, done)
 }
 
 // untouched reports whether path still holds the very file that was there.

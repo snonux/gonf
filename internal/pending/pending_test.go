@@ -236,12 +236,19 @@ func TestSameBoot(t *testing.T) {
 
 func TestSignals(t *testing.T) {
 	var seen []string
-	Announce("nobody listens")
-	stop := Observe(func(id string) { seen = append(seen, id) })
-	Announce(change)
+	both := func(id string) { Announce(id); Retract(id) }
+	both("nobody listens")
+	stop := Observe(Observer{
+		Changing: func(id string) { seen = append(seen, "changing "+id) },
+		Undone:   func(id string) { seen = append(seen, "undone "+id) },
+	})
+	both(change)
+	inner := Observe(Observer{}) // listens to neither
+	both("ignored")
+	inner()
 	stop()
-	Announce("nobody listens again")
-	if !slices.Equal(seen, []string{change}) {
+	both("nobody listens again")
+	if !slices.Equal(seen, []string{"changing " + change, "undone " + change}) {
 		t.Errorf("observed %v", seen)
 	}
 

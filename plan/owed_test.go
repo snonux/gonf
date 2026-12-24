@@ -80,10 +80,20 @@ func (h *owedHost) mustRun(want []string, ops ...plan.Op) {
 	}
 }
 
-func (h *owedHost) mustFail(ops ...plan.Op) {
+func (h *owedHost) mustFail(ops ...plan.Op) error {
 	h.t.Helper()
-	if _, err := h.apply(context.Background(), ops...); err == nil {
+	_, err := h.apply(context.Background(), ops...)
+	if err == nil {
 		h.t.Fatal("the apply should have failed")
+	}
+	return err
+}
+
+// mustUndo applies ops and expects a live validation to take a change back.
+func (h *owedHost) mustUndo(ops ...plan.Op) {
+	h.t.Helper()
+	if err := h.mustFail(ops...); !strings.Contains(err.Error(), "live validation by false failed") {
+		h.t.Fatalf("the apply failed for another reason: %v", err)
 	}
 }
 
@@ -170,6 +180,57 @@ func TestActedGateIsNotRepeated(t *testing.T) {
 	h.mustFail(ops...)
 	h.fail["second"] = false
 	h.mustRun([]string{"second", "third"}, ops...)
+}
+
+// checkedOp is contentOp with a live validation, which refuses the content or
+// accepts it.
+func checkedOp(path, content string, refused bool) plan.Op {
+	op := contentOp(path, content)
+	p := op.Payload.(plan.FilePayload)
+	p.LiveValidation = &plan.Argv{Bin: "true"}
+	if refused {
+		p.LiveValidation.Bin = "false"
+	}
+	op.Payload = p
+	return op
+}
+
+// A change that a live validation took back leaves nothing to act on.
+func TestUndoneChangeOwesNothing(t *testing.T) {
+	h := newOwedHost(t)
+	path := filepath.Join(t.TempDir(), "conf")
+	good, bad := checkedOp(path, "good", false), checkedOp(path, "bad", true)
+	reload := onChange("reload", good.ID)
+
+	h.mustRun([]string{"reload"}, good, reload)
+	log := testutil.CaptureLog(t, logger.LevelInfo)
+	h.mustUndo(bad, reload)
+	if strings.Contains(log(), "still to be done") {
+		t.Errorf("an undone change is still owed:\n%s", log())
+	}
+	var summary strings.Builder
+	resource.PrintSummary(&summary)
+	if !strings.Contains(summary.String(), " 0 changed") {
+		t.Errorf("an undone change is counted: %s", summary.String())
+	}
+	h.wantMarkers(0)
+	h.mustRun(nil, good, reload)
+}
+
+// Only the undone change is forgotten: neither that of another file below the
+// watched directory, nor what an earlier apply left.
+func TestUndoneChangeKeepsOtherDebts(t *testing.T) {
+	h := newOwedHost(t)
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	parent := plan.Op{Op: plan.KindDir, ID: "Directory[" + dir + "]", Path: dir, Mode: "0700"}
+	reload := onChange("reload", parent.ID)
+	h.mustUndo(parent, contentOp(a, "new"), checkedOp(b, "bad", true), reload)
+	h.wantMarkers(1)
+	h.mustUndo(parent, checkedOp(b, "bad", true), reload)
+	h.wantMarkers(1)
+	h.mustRun([]string{"reload"}, parent, contentOp(a, "new"), reload)
+	h.wantMarkers(0)
 }
 
 func TestOwedActionInADryRun(t *testing.T) {

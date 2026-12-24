@@ -11,21 +11,36 @@ import (
 // plan, which installs the observer, answers with the owed ids. Like the
 // report itself this is state of the one apply a process runs at a time.
 var (
-	observer atomic.Pointer[func(id string)]
+	observer atomic.Pointer[Observer]
 	owed     atomic.Pointer[[]string]
 )
 
-// Observe has fn called with the id of every resource right before it
-// changes, until the returned stop runs.
-func Observe(fn func(id string)) (stop func()) {
-	old := observer.Swap(&fn)
+// Observer is told what an apply does to its resources. A nil field is not
+// called.
+type Observer struct {
+	// Changing gets the id of every resource right before it changes.
+	Changing func(id string)
+	// Undone gets the id of a resource that took its announced change back.
+	Undone func(id string)
+}
+
+// Observe has o told about every change until the returned stop runs.
+func Observe(o Observer) (stop func()) {
+	old := observer.Swap(&o)
 	return func() { observer.Store(old) }
 }
 
 // Announce reports that the resource id is about to change.
 func Announce(id string) {
-	if fn := observer.Load(); fn != nil {
-		(*fn)(id)
+	if o := observer.Load(); o != nil && o.Changing != nil {
+		o.Changing(id)
+	}
+}
+
+// Retract reports that the announced change of the resource id was undone.
+func Retract(id string) {
+	if o := observer.Load(); o != nil && o.Undone != nil {
+		o.Undone(id)
 	}
 }
 

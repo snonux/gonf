@@ -25,9 +25,10 @@ type owedActions struct {
 	gates []watchGate // in apply order
 	stop  func()      // ends the observation of changes
 	at    int         // body index of the op being applied
-	// mine are the markers made by this apply and not settled yet. Only the
-	// others are a debt of an earlier apply.
-	mine map[owedPair]struct{}
+	// mine are the markers made by this apply and not settled yet, each with
+	// the ids whose change made it: a watch on a directory covers several.
+	// Only the other markers are a debt of an earlier apply.
+	mine map[owedPair]map[string]struct{}
 	// broken is set once the store failed, so that it warns only once.
 	broken bool
 }
@@ -74,9 +75,9 @@ func trackOwed(ctx context.Context, body []planLine, facts Facts) *owedActions {
 		warnForgetful(err)
 		return nil
 	}
-	o := &owedActions{store: store, gates: gates, mine: map[owedPair]struct{}{}}
+	o := &owedActions{store: store, gates: gates, mine: map[owedPair]map[string]struct{}{}}
 	o.dropRebooted()
-	o.stop = pending.Observe(o.changing)
+	o.stop = pending.Observe(pending.Observer{Changing: o.changing, Undone: o.undone})
 	return o
 }
 
@@ -159,20 +160,39 @@ func (o *owedActions) changing(id string) {
 		}
 		for _, watch := range g.watch {
 			if resource.WatchFires(watch, id) {
-				o.mark(g.action, watch)
+				o.mark(g.action, watch, id)
 			}
 		}
 	}
 }
 
-func (o *owedActions) mark(action, change string) {
+// undone drops the markers that only the change of id made, which did not
+// last. What an earlier apply still owes stays owed.
+func (o *owedActions) undone(id string) {
+	for pair, ids := range o.mine {
+		if _, made := ids[id]; !made {
+			continue
+		}
+		if delete(ids, id); len(ids) == 0 {
+			o.settle(pair.action, pair.change)
+		}
+	}
+}
+
+// mark records that change owes action, because the resource id changes.
+func (o *owedActions) mark(action, change, id string) {
+	pair := owedPair{action, change}
+	if ids, mine := o.mine[pair]; mine {
+		ids[id] = struct{}{}
+		return
+	}
 	if o.store.Owed(action, change) {
 		return
 	}
 	o.write(func() error {
 		err := o.store.Mark(action, change)
 		if err == nil {
-			o.mine[owedPair{action, change}] = struct{}{}
+			o.mine[pair] = map[string]struct{}{id: {}}
 		}
 		return err
 	})
@@ -244,7 +264,7 @@ func (o *owedActions) end(ctx context.Context, g watchGate, err error) {
 	}
 	for _, change := range g.watch {
 		if resource.AnyChanged(change) {
-			o.mark(g.action, change)
+			o.mark(g.action, change, change)
 		}
 	}
 	if g.command && ctx.Err() == nil {
