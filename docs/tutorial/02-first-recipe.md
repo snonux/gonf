@@ -50,14 +50,14 @@ Line by line:
 - `cli.Main()` hands over to gonf's command line, which parses flags, runs
   the tasks you name and exits with a status code.
 
-Fetch gonf and build. This historical capture uses v0.24.2; for the newer
-DSL examples later in this tutorial, use
-`go get git.buetow.org/gonf@v0.25.2` or a later release. To follow newer
-releases, use `@latest` instead of a fixed version:
+Fetch gonf and build. The later chapters use features of v0.28.0, so take
+that release or a newer one; `@latest` instead of a fixed version fetches the
+newest. Go refuses releases before v0.26.0 here, because they still had
+another module path:
 
 ```text
-$ go get git.buetow.org/gonf@v0.24.2
-go: added git.buetow.org/gonf v0.24.2
+$ go get git.buetow.org/gonf@v0.28.0
+go: added git.buetow.org/gonf v0.28.0
 $ go mod tidy
 $ go build -o gonf .
 ```
@@ -80,7 +80,7 @@ hello	Gonfy writes ~/hello.txt
 
 ```text
 $ ./gonf -n hello
-2026/09/26 08:25:12 dry-run: would update /home/paul/hello.txt
+2026/12/24 23:45:36 dry-run: would update /home/paul/hello.txt
 summary: 0 ok, 0 changed, 0 skipped, 1 would-change
 ```
 
@@ -94,7 +94,7 @@ Now apply it by naming the task:
 
 ```text
 $ ./gonf hello
-2026/09/26 08:25:12 updated /home/paul/hello.txt
+2026/12/24 23:45:36 updated /home/paul/hello.txt
 summary: 0 ok, 1 changed, 0 skipped, 0 would-change
 $ cat ~/hello.txt
 Hello from Gonfy the beaver!
@@ -113,10 +113,10 @@ nibble on the file behind gonf's back and look at the drift:
 ```text
 $ echo nibbled > ~/hello.txt
 $ ./gonf -n hello
-2026/09/26 08:25:12 dry-run: would update /home/paul/hello.txt
+2026/12/24 23:45:36 dry-run: would update /home/paul/hello.txt
 summary: 0 ok, 0 changed, 0 skipped, 1 would-change
 $ ./gonf hello
-2026/09/26 08:25:12 updated /home/paul/hello.txt
+2026/12/24 23:45:36 updated /home/paul/hello.txt
 summary: 0 ok, 1 changed, 0 skipped, 0 would-change
 ```
 
@@ -140,10 +140,10 @@ Rebuild, and the change shows up:
 ```text
 $ go build -o gonf .
 $ ./gonf -n hello
-2026/09/26 08:25:13 dry-run: would update /home/paul/hello.txt
+2026/12/24 23:45:36 dry-run: would update /home/paul/hello.txt
 summary: 0 ok, 0 changed, 0 skipped, 1 would-change
 $ ./gonf hello
-2026/09/26 08:25:13 updated /home/paul/hello.txt
+2026/12/24 23:45:36 updated /home/paul/hello.txt
 summary: 0 ok, 1 changed, 0 skipped, 0 would-change
 ```
 
@@ -165,7 +165,7 @@ itself.
 $ ./gonf -quiet hello
 summary: 1 ok, 0 changed, 0 skipped, 0 would-change
 $ ./gonf -version
-0.24.2
+0.28.0
 ```
 
 - `-quiet` keeps only warnings, errors and the summary. With the log lines

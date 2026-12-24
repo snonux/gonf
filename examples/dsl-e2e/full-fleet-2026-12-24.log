@@ -1,0 +1,44 @@
+# Full fleet convergence, 2026-12-24 (v0.28.0)
+
+Sanitized terminal summaries from the second (convergence) invocation.  No
+secret values, plans or payloads are included.  What was run and what was
+left out is recorded in RESULTS.md beside this file.
+
+```
+conf freebsd garage
+f0: summary: 131 ok, 0 changed, 31 skipped, 0 would-change
+f1: summary: 129 ok, 0 changed, 32 skipped, 0 would-change
+f2: summary: 105 ok, 0 changed, 29 skipped, 0 would-change
+
+conf frontends
+blowfish: summary: 164 ok, 3 changed, 15 skipped, 0 would-change
+fishfinger: summary: 166 ok, 3 changed, 15 skipped, 0 would-change
+repeat actions: pkg_add -u dtail; pkg_add -u gogios; publish-nsd-zones
+
+conf triggerfish
+triggerfish: summary: 19 ok, 0 changed, 3 skipped, 0 would-change
+
+conf pis_netbsd netbsd_goprecords_uptimed netbsd_goprecords_upload
+pi0, pi1: summary: 58 ok, 0 changed, 11 skipped, 0 would-change
+
+conf rocky pihole motioneye
+pi3: summary: 107 ok, 1 changed, 34 skipped, 0 would-change
+repeat action: rpmkeys --import
+
+conf rocky rnodes
+r0, r1, r2: summary: 96 ok, 1 changed, 21 skipped, 0 would-change
+repeat action: rpmkeys --import
+
+conf rocky
+rocky: summary: 18 ok, 0 changed, 4 skipped, 0 would-change
+
+conf earth
+workstation without system_wireguard: 51 ok, 0 changed, 1 skipped, 0 would-change
+camera_incam0: 4 ok, 0 changed, 1 skipped, 0 would-change
+
+dotfiles earth
+home without four tasks, home_goprecords_upload: 175 ok, 0 changed, 31 skipped, 0 would-change
+
+dotfiles rocky
+home: 136 ok, 0 changed, 14 skipped, 0 would-change
+```
