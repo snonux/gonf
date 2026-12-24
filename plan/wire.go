@@ -166,6 +166,10 @@ type wireOp struct {
 	// field docs. Appended last, like every field added after the split.
 	Flags    string `json:"flags,omitempty"`
 	HasFlags bool   `json:"has_flags,omitempty"`
+
+	// Require-exclusive (plan.RequirePayload, schema v33).
+	Message string `json:"message,omitempty"`
+	Check   *Guard `json:"check,omitempty"`
 }
 
 // normalizeWire trims every wireOp slice from empty-but-non-nil to nil, so
@@ -249,6 +253,11 @@ func normalizeWire(w *wireOp) {
 		g := *w.OnlyIf
 		normalizeGuard(&g)
 		w.OnlyIf = &g
+	}
+	if w.Check != nil {
+		g := *w.Check
+		normalizeGuard(&g)
+		w.Check = &g
 	}
 }
 

@@ -605,18 +605,34 @@ func TestRunDryRunDoesNotInvokeRunner(t *testing.T) {
 	}
 }
 
-// TestStdoutMatchesFieldsOnlyWhenAsked pins task 2x4: ExpectStdoutFields
-// treats any whitespace run as one separator, while ExpectStdout stays exact.
-func TestStdoutMatchesFieldsOnlyWhenAsked(t *testing.T) {
-	exact := &opt.Guard{ExpectStdout: "32768 60999"}
-	fields := &opt.Guard{ExpectStdout: "32768 60999", StdoutFields: true}
-	if stdoutMatches(exact, "32768\t60999\n") {
-		t.Fatal("ExpectStdout matched a tab-separated value")
+// TestGuardOfAMissingProgram: a guard asking a program that is not there
+// (yet) does not succeed, in a dry run as well. Before v0.28.0 it failed the
+// apply, so recipes wrapped such a guard in sh -c.
+func TestGuardOfAMissingProgram(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "not-installed")
+	for _, dryRun := range []bool{false, true} {
+		for name, tc := range map[string]struct {
+			guard opt.CommandOption
+			runs  bool
+		}{
+			"Unless":         {opt.Unless(missing, nil), true},
+			"OnlyIf":         {opt.OnlyIf(missing, nil), false},
+			"Unless in PATH": {opt.Unless("gonf-no-such-program", nil), true},
+		} {
+			resource.ResetForTest()
+			resource.SetDryRun(dryRun)
+			ran := false
+			cr := &runners.CommandRunners{Run: func(exec.Opts, string, ...string) (string, string, int, error) {
+				ran = true
+				return "", "", 0, nil
+			}}
+			if err := ensureWith(cr, "act", nil, []opt.CommandOption{opt.WithName("act"), tc.guard}); err != nil {
+				t.Errorf("%s (dry run %v): %v", name, dryRun, err)
+			}
+			if ran != (tc.runs && !dryRun) || resource.AnyChanged("Command[act]") != tc.runs {
+				t.Errorf("%s (dry run %v): ran = %v, reported a change = %v", name, dryRun, ran, resource.AnyChanged("Command[act]"))
+			}
+		}
 	}
-	if !stdoutMatches(fields, "32768\t60999\n") || !stdoutMatches(fields, " 32768  60999 ") {
-		t.Fatal("ExpectStdoutFields refused the same fields")
-	}
-	if stdoutMatches(fields, "32768\t61000\n") || stdoutMatches(fields, "3276860999") {
-		t.Fatal("ExpectStdoutFields matched different fields")
-	}
+	resource.ResetForTest()
 }

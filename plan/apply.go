@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -471,20 +472,52 @@ func OwnerGroupOptions(op Op) []opt.FileDirOption {
 // resource/cmd's plan.Handler.Apply (the only current caller) does not
 // duplicate the field mapping.
 func GuardOptions(g *Guard, unless bool) []opt.CommandOption {
-	var gopts []opt.GuardOption
-	switch {
-	case g.StdoutFields:
-		gopts = append(gopts, opt.ExpectStdoutFields(g.ExpectStdout))
-	case g.ExpectStdout != "":
-		gopts = append(gopts, opt.ExpectStdout(g.ExpectStdout))
-	}
-	if g.ExpectExit != nil {
-		gopts = append(gopts, opt.ExpectExit(*g.ExpectExit))
-	}
+	gopts := GuardExpectations(g)
 	if unless {
 		return []opt.CommandOption{opt.Unless(g.Bin, append([]string(nil), g.Args...), gopts...)}
 	}
 	return []opt.CommandOption{opt.OnlyIf(g.Bin, append([]string(nil), g.Args...), gopts...)}
+}
+
+// GuardExpectations converts what a recorded Guard expects of its probe into
+// options. An empty expect_stdout alone means any output: only a schema 33
+// plan can say that it wants none (StdoutEmpty).
+func GuardExpectations(g *Guard) []opt.GuardOption {
+	var expect []opt.GuardOption
+	switch {
+	case g.StdoutEmpty:
+		expect = append(expect, opt.ExpectNoStdout())
+	case g.StdoutLine:
+		expect = append(expect, opt.ExpectStdoutLine(g.ExpectStdout))
+	case g.StdoutFields:
+		expect = append(expect, opt.ExpectStdoutFields(g.ExpectStdout))
+	case g.ExpectStdout != "":
+		expect = append(expect, opt.ExpectStdout(g.ExpectStdout))
+	}
+	if g.ExpectExit != nil {
+		expect = append(expect, opt.ExpectExit(*g.ExpectExit))
+	}
+	return expect
+}
+
+// GuardFromDraft converts a package-neutral guard draft to its wire form.
+func GuardFromDraft(d *resource.PlanGuardDraft) *Guard {
+	if d == nil {
+		return nil
+	}
+	g := &Guard{
+		Bin:          d.Bin,
+		Args:         slices.Clone(d.Args),
+		ExpectStdout: d.ExpectStdout,
+		StdoutFields: d.StdoutFields,
+		StdoutLine:   d.StdoutLine,
+		StdoutEmpty:  d.StdoutEmpty,
+	}
+	if d.ExpectExit != nil {
+		exit := *d.ExpectExit
+		g.ExpectExit = &exit
+	}
+	return g
 }
 
 // EvalPredicates reports whether every predicate of preds holds for facts,

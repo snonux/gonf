@@ -27,3 +27,31 @@ func ExpandPath(p string) (string, error) {
 	}
 	return out, nil
 }
+
+// ExpandCommand expands a leading ${HOME} of bin and of every argument (see
+// pathtoken.ExpandArg), as api.DestHome builds it.
+func ExpandCommand(bin string, args []string) (string, []string, error) {
+	bin, err := pathtoken.ExpandArg(bin)
+	if err != nil {
+		return "", nil, fmt.Errorf("plan: %w", err)
+	}
+	expanded := make([]string, len(args))
+	for i, arg := range args {
+		if expanded[i], err = pathtoken.ExpandArg(arg); err != nil {
+			return "", nil, fmt.Errorf("plan: %w", err)
+		}
+	}
+	return bin, expanded, nil
+}
+
+// ExpandHome returns g with a leading ${HOME} of its binary and arguments
+// expanded (nil stays nil).
+func (g *Guard) ExpandHome() (*Guard, error) {
+	if g == nil {
+		return nil, nil
+	}
+	expanded := *g
+	var err error
+	expanded.Bin, expanded.Args, err = ExpandCommand(g.Bin, g.Args)
+	return &expanded, err
+}

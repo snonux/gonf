@@ -2,6 +2,7 @@ package options
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"git.buetow.org/gonf/resource"
@@ -90,6 +91,39 @@ func TestGuardsAreBuiltPerApplication(t *testing.T) {
 		t.Errorf("guard = %+v, want ExpectExit 3 (last wins) and ExpectStdout a", got)
 	}
 }
+
+// TestLastStdoutExpectationWins: a guard has one constraint on stdout, and
+// ExpectStdout("") is the one for no output.
+func TestLastStdoutExpectationWins(t *testing.T) {
+	all := []GuardOption{ExpectStdout("a"), ExpectStdoutFields("a"), ExpectStdoutLine("a"), ExpectNoStdout(), ExpectStdout("")}
+	for i, last := range all {
+		want := expecting(last)
+		for j, first := range all {
+			g := newGuard("probe", nil, first, last)
+			if g.Name = ""; !reflect.DeepEqual(*g, want) {
+				t.Errorf("option %d after option %d: guard = %+v, want %+v", i, j, *g, want)
+			}
+		}
+	}
+	if got := expecting(ExpectStdout("")); !got.StdoutEmpty {
+		t.Errorf("ExpectStdout(\"\") = %+v, want ExpectNoStdout", got)
+	}
+}
+
+// TestGuardOptionNeedsAProbe: next to a resource that is not decided by a
+// probe, a guard option is a mistake (it belongs inside Unless or OnlyIf).
+func TestGuardOptionNeedsAProbe(t *testing.T) {
+	target := &misuseOnly{}
+	ExpectExit(1).Apply(target)
+	if target.err == nil || !strings.Contains(target.err.Error(), "does not support a guard option") {
+		t.Errorf("misuse = %v", target.err)
+	}
+}
+
+// misuseOnly supports no option at all.
+type misuseOnly struct{ err error }
+
+func (m *misuseOnly) ReportMisuse(err error) { m.err = err }
 
 // TestLegacyAdaptersForwardErasedOptions checks every To*Options adapter
 // keeps order and length and that each adapted option runs the original

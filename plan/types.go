@@ -119,6 +119,13 @@ const CurrentVersion = 33
 //   - a file op with line edits that leaves out mode, owner or group keeps
 //     the edited file's own. An older destination would reset them to 0640
 //     and the applying account.
+//   - the require kind (Require), unknown to an older destination.
+//   - stdout_line and stdout_empty on a guard (ExpectStdoutLine,
+//     ExpectNoStdout). An older destination would accept any output.
+//   - ${HOME} at the start of a command's binary or argument, its guards'
+//     included. An older destination would pass it on literally.
+//   - an absent cron op with legacy_command (NoCron with WithLegacyCommand).
+//     An older destination would refuse it halfway through the apply.
 const VersionNativePatterns = 33
 
 // VersionGuardStdoutFields introduced field-wise command guard stdout.
@@ -278,6 +285,9 @@ const (
 	// KindNoop is a named op that changes nothing and always reports ok
 	// (api.Noop), e.g. to verify the push pipeline to a host.
 	KindNoop Kind = "noop"
+	// KindRequire checks a condition the host must meet (api.Require) and
+	// stops the apply, or its dry run, when it does not.
+	KindRequire Kind = "require"
 )
 
 // allKinds lists every Kind constant in stable declaration order.
@@ -303,6 +313,7 @@ var allKinds = []Kind{
 	KindConfigSet,
 	KindConfigSetMember,
 	KindNoop,
+	KindRequire,
 }
 
 // AllKinds returns a copy of every Kind constant in stable declaration order.
@@ -360,7 +371,8 @@ type Predicate struct {
 	PathExists string `json:"path_exists,omitempty"`
 }
 
-// Guard is a command probe used by unless / only_if on KindCommand lines.
+// Guard is a command probe: unless and only_if of a KindCommand line, check
+// of a KindRequire line.
 type Guard struct {
 	Bin          string   `json:"bin"`
 	Args         []string `json:"args,omitempty"`
@@ -368,6 +380,11 @@ type Guard struct {
 	// StdoutFields compares ExpectStdout field-wise (ExpectStdoutFields,
 	// schema 32) instead of trimmed and exact.
 	StdoutFields bool `json:"stdout_fields,omitempty"`
+	// StdoutLine looks for ExpectStdout among the lines of stdout
+	// (ExpectStdoutLine, schema 33).
+	StdoutLine bool `json:"stdout_line,omitempty"`
+	// StdoutEmpty wants no output (ExpectNoStdout, schema 33).
+	StdoutEmpty bool `json:"stdout_empty,omitempty"`
 	// ExpectExit is the exit code that makes the probe succeed. Nil means 0.
 	ExpectExit *int `json:"expect_exit,omitempty"`
 }

@@ -284,7 +284,8 @@ func (c *Cron) reconcile(id string) error {
 // in place by c's block when c has none yet). A job with WithCronEnv
 // runs with extra variables, so an unmanaged line without them is not the
 // same job and is left alone (pass WithLegacyCommand to adopt it anyway).
-// An absent job adopts nothing: NoCron removes only its own block.
+// An absent job removes the entry of its WithLegacyCommand, and nothing else
+// but its own block.
 func (c *Cron) adoption() adoption {
 	a := adoption{legacy: c.legacy}
 	if !c.Absent && len(c.env) == 0 {
@@ -316,13 +317,8 @@ func (c *Cron) validate() error {
 			return fmt.Errorf("command must not contain newlines")
 		}
 	}
-	if c.legacy != "" {
-		if c.Absent {
-			return fmt.Errorf("WithLegacyCommand cannot be used with an absent cron job")
-		}
-		if strings.TrimSpace(c.legacy) == "" || strings.ContainsAny(c.legacy, "\n\r") {
-			return fmt.Errorf("WithLegacyCommand must be a non-empty single-line command")
-		}
+	if c.legacy != "" && (strings.TrimSpace(c.legacy) == "" || strings.ContainsAny(c.legacy, "\n\r")) {
+		return fmt.Errorf("WithLegacyCommand must be a non-empty single-line command")
 	}
 	for _, field := range []struct {
 		label, value string

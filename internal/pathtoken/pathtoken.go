@@ -71,6 +71,30 @@ func Expand(p string) (string, error) {
 	return b.String(), nil
 }
 
+// LeadsWithHome reports whether arg is ${HOME} or a path below it, as
+// api.DestHome builds one, i.e. whether ExpandArg would change it.
+func LeadsWithHome(arg string) bool {
+	return arg == Home || strings.HasPrefix(arg, Home+"/")
+}
+
+// ExpandArg replaces a leading ${HOME} of a command argument and leaves
+// everything else alone. Unlike a path, an argument may hold a ${...} that is
+// not gonf's: a script handed to "sh -c", for example.
+func ExpandArg(arg string) (string, error) {
+	if !LeadsWithHome(arg) {
+		return arg, nil
+	}
+	home, err := Expand(Home)
+	if err != nil {
+		return "", err
+	}
+	rest := strings.TrimPrefix(arg, Home)
+	if home == "/" && rest != "" {
+		return rest, nil
+	}
+	return home + rest, nil
+}
+
 // lookup resolves one token name found in p.
 func lookup(p, name string) (string, error) {
 	switch name {

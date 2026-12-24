@@ -56,7 +56,9 @@ var opFieldClasses = map[string]fieldClass{
 	"deps[]": classIdentity, "watch[]": classIdentity, "after[]": classIdentity, "wants[]": classIdentity,
 	"bin": classIdentity, "dir": classIdentity, "creates": classIdentity, "home": classIdentity,
 	"validation_bin": classIdentity, "validators[].bin": classIdentity,
-	"unless.bin": classIdentity, "only_if.bin": classIdentity,
+	"unless.bin": classIdentity, "only_if.bin": classIdentity, "check.bin": classIdentity,
+	// The message of a Require is printed wherever the requirement fails.
+	"message":    classIdentity,
 	"source_dir": classIdentity, "exclude[]": classIdentity,
 	"chroot": classIdentity, "staging_dir": classIdentity,
 	"members[].key": classIdentity, "members[].path": classIdentity,
@@ -82,6 +84,7 @@ var opFieldClasses = map[string]fieldClass{
 	"validation_args[]": classPayload, "validators[].args[]": classPayload,
 	"unless.args[]": classPayload, "unless.expect_stdout": classPayload,
 	"only_if.args[]": classPayload, "only_if.expect_stdout": classPayload,
+	"check.args[]": classPayload, "check.expect_stdout": classPayload,
 	"all[].eq": classPayload, "all[].in[]": classPayload,
 	// Content.
 	"content_b64": classContent, "members[].content_b64": classContent,

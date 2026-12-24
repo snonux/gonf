@@ -41,24 +41,25 @@ var allFamilies = []family{
 	familyOf[DaemonReloadOption]("DaemonReload"),
 	familyOf[CommandOption]("Command"),
 	familyOf[LocalUserOption]("LocalUser"),
+	familyOf[RequireOption]("Require"),
 	familyOf[ConfigSetOption]("ConfigSet"),
 }
 
 // Family sets shared by several options; named after the unexported option
 // type that carries them.
 var (
-	famAll          = []string{"File", "Dir", "Link", "Package", "Service", "Cron", "Timer", "SystemdTimer", "DaemonReload", "Command", "LocalUser"}
+	famAll          = []string{"File", "Dir", "Link", "Package", "Service", "Cron", "Timer", "SystemdTimer", "DaemonReload", "Command", "LocalUser", "Require"}
 	famFileDir      = []string{"File", "Dir"}
 	famGroup        = []string{"File", "Dir", "LocalUser"}
 	famAbsent       = []string{"File", "Dir", "Link", "Package", "Service", "Cron", "Timer", "SystemdTimer"}
 	famServiceTimer = []string{"Service", "Timer", "SystemdTimer"}
 	famUser         = []string{"Service", "Timer", "SystemdTimer", "DaemonReload"}
-	famChangeGate   = []string{"Service", "Timer", "DaemonReload", "Command"}
+	famChangeGate   = []string{"Service", "Timer", "DaemonReload", "Command", "Require"}
 	famEnableOnly   = []string{"Service", "Timer", "SystemdTimer"}
 	famCronTimer    = []string{"Cron", "SystemdTimer"}
 	// famSensitive lists the payload-carrying kinds WithSensitive accepts;
 	// Link, Service, Timer, DaemonReload and LocalUser carry no payload.
-	famSensitive = []string{"File", "Dir", "Package", "Cron", "SystemdTimer", "Command", "ConfigSet"}
+	famSensitive = []string{"File", "Dir", "Package", "Cron", "SystemdTimer", "Command", "Require", "ConfigSet"}
 	// famDependsOn is famAll plus ConfigSet: DependsOn's allResourceOption
 	// also implements the config-set family (resource/options/configset.go),
 	// which AllResourceOption itself does not list.
@@ -135,7 +136,7 @@ var optionCases = []optionCase{
 	{"WithRestart", WithRestart, famServiceTimer, one("SetRestart", nil)},
 	{"WithReload", WithReload, []string{"Service"}, one("SetReload", nil)},
 	{"WithUser", WithUser, famUser, one("SetUser", nil)},
-	{"WithElevate", WithElevate, []string{"Command"}, one("SetElevate", nil)},
+	{"WithElevate", WithElevate, []string{"Command", "Require"}, one("SetElevate", nil)},
 	{"WithEnableOnly", WithEnableOnly, famEnableOnly, one("SetEnableOnly", nil)},
 	{"IfChanged", IfChanged, []string{"DaemonReload"}, one("SetChangeWatch", []string(nil))},
 	{"WithWatch", WithWatch("x", "y"), []string{"DaemonReload"}, one("SetWatch", []string{"x", "y"})},
@@ -160,12 +161,17 @@ var optionCases = []optionCase{
 	{"WithWants", WithWants("network-online.target"), []string{"SystemdTimer"}, one("AddWants", []string{"network-online.target"})},
 	{"WithSymlink", WithSymlink("/sym"), []string{"Link"}, one("SetSymlink", "/sym")},
 	{"WithHardlink", WithHardlink("/hard"), []string{"Link"}, one("SetHardlink", "/hard")},
-	{"WithName", WithName("renamed"), []string{"File", "Command"}, one("SetName", "renamed")},
+	{"WithName", WithName("renamed"), []string{"File", "Command", "Require"}, one("SetName", "renamed")},
 	{"WithDir", WithDir("/work"), []string{"Command"}, one("SetDir", "/work")},
 	{"WithEnv", WithEnv(map[string]string{"A": "B"}), []string{"Package", "Command"}, one("SetEnv", map[string]string{"A": "B"})},
 	{"Creates", Creates("/marker"), []string{"Command"}, one("SetCreates", "/marker")},
 	{"Unless", Unless("test", []string{"-e", "/x"}), []string{"Command"}, one("SetUnless", &Guard{Name: "test", Args: []string{"-e", "/x"}})},
 	{"OnlyIf", OnlyIf("probe", nil, ExpectExit(2), ExpectStdout("ok")), []string{"Command"}, one("SetOnlyIf", &Guard{Name: "probe", ExpectExit: 2, ExpectStdout: "ok"})},
+	{"ExpectExit", ExpectExit(2), []string{"Require"}, one("SetExpectation", Guard{ExpectExit: 2})},
+	{"ExpectStdout", ExpectStdout("ok"), []string{"Require"}, one("SetExpectation", Guard{ExpectStdout: "ok"})},
+	{"ExpectStdoutFields", ExpectStdoutFields("a b"), []string{"Require"}, one("SetExpectation", Guard{ExpectStdout: "a b", StdoutFields: true})},
+	{"ExpectStdoutLine", ExpectStdoutLine("ok"), []string{"Require"}, one("SetExpectation", Guard{ExpectStdout: "ok", StdoutLine: true})},
+	{"ExpectNoStdout", ExpectNoStdout(), []string{"Require"}, one("SetExpectation", Guard{StdoutEmpty: true})},
 	{"ConfigFile", ConfigFile("aliases", "/etc/mail/aliases", WithContent("x"), WithMode(0o644)), []string{"ConfigSet"},
 		one("AddMember", []any{"aliases", "/etc/mail/aliases", 2})},
 	{"WithSetValidation", WithSetValidation("smtpd", []string{"-n", "-f", MemberPath("smtpd.conf")}), []string{"ConfigSet"},

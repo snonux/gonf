@@ -43,8 +43,8 @@ func (planHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 			Args:    slices.Clone(p.Args),
 			Dir:     p.Dir,
 			Creates: p.Creates,
-			Unless:  planGuard(p.Unless),
-			OnlyIf:  planGuard(p.OnlyIf),
+			Unless:  plan.GuardFromDraft(p.Unless),
+			OnlyIf:  plan.GuardFromDraft(p.OnlyIf),
 		},
 	}
 	// Change gate (schema v11): OnChange arms IfChanged with the watched ids.
@@ -97,35 +97,39 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 	if len(op.Env) > 0 {
 		opts = append(opts, opt.WithEnv(op.Env))
 	}
-	if p.Unless != nil {
-		opts = append(opts, plan.GuardOptions(p.Unless, true)...)
+	guards, err := guardOptions(p)
+	if err != nil {
+		return err
 	}
-	if p.OnlyIf != nil {
-		opts = append(opts, plan.GuardOptions(p.OnlyIf, false)...)
-	}
+	opts = append(opts, guards...)
 	// A sensitive op (scan-detected or WithSensitive at record time)
 	// rebuilds a sensitive command, which withholds argv and output.
 	if op.Sensitive {
 		opts = append(opts, opt.WithSensitive)
 	}
-	return ensureWith(runners.CommandOf(ctx.Runners), p.Bin, append([]string(nil), p.Args...), opts)
+	bin, args, err := plan.ExpandCommand(p.Bin, p.Args)
+	if err != nil {
+		return err
+	}
+	return ensureWith(runners.CommandOf(ctx.Runners), bin, args, opts)
 }
 
-// planGuard converts a package-neutral guard draft to the plan wire Guard,
-// mirroring the api/plan.go draftGuard helper this replaces.
-func planGuard(g *resource.PlanGuardDraft) *plan.Guard {
-	if g == nil {
-		return nil
+// guardOptions rebuilds the recorded guards of p, with ${HOME} expanded.
+func guardOptions(p plan.CommandPayload) ([]opt.CommandOption, error) {
+	unless, err := p.Unless.ExpandHome()
+	if err != nil {
+		return nil, err
 	}
-	guard := &plan.Guard{
-		Bin:          g.Bin,
-		Args:         slices.Clone(g.Args),
-		ExpectStdout: g.ExpectStdout,
-		StdoutFields: g.StdoutFields,
+	onlyIf, err := p.OnlyIf.ExpandHome()
+	if err != nil {
+		return nil, err
 	}
-	if g.ExpectExit != nil {
-		exit := *g.ExpectExit
-		guard.ExpectExit = &exit
+	var opts []opt.CommandOption
+	if unless != nil {
+		opts = append(opts, plan.GuardOptions(unless, true)...)
 	}
-	return guard
+	if onlyIf != nil {
+		opts = append(opts, plan.GuardOptions(onlyIf, false)...)
+	}
+	return opts, nil
 }

@@ -359,6 +359,21 @@ func (p ConfigSetMemberPayload) applyToWire(w *wireOp) {
 	w.Member = p.Member
 }
 
+// RequirePayload holds the wire fields exclusive to KindRequire.
+type RequirePayload struct {
+	// Message tells the operator what is wrong when the check fails.
+	Message string `json:"message,omitempty"`
+	// Check is the probe that decides whether the requirement is met.
+	Check *Guard `json:"check,omitempty"`
+}
+
+// applyToWire copies the Check pointer only: the wire side never writes
+// through it (see CommandPayload.applyToWire).
+func (p RequirePayload) applyToWire(w *wireOp) {
+	w.Message = p.Message
+	w.Check = p.Check
+}
+
 // SyncDirPayload holds the wire fields exclusive to KindSyncDir (task 9e2,
 // Layer 2's fifth slice). resource/dir's planwire.go is the only other
 // non-test package that constructs or reads one — it always sets a
@@ -777,6 +792,9 @@ var payloadConstructors = map[Kind]func(wireOp) OpPayload{
 			OnlyIf:  w.OnlyIf,
 		}
 	},
+	KindRequire: func(w wireOp) OpPayload {
+		return RequirePayload{Message: w.Message, Check: w.Check}
+	},
 	KindConfigSet: func(w wireOp) OpPayload {
 		return ConfigSetPayload{
 			Members:    w.Members,
@@ -975,5 +993,6 @@ func OpPayloadExamples() map[Kind]OpPayload {
 		KindConfigSetMember: ConfigSetMemberPayload{},
 		KindSyncDir:         SyncDirPayload{},
 		KindFile:            FilePayload{},
+		KindRequire:         RequirePayload{},
 	}
 }

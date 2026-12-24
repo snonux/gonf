@@ -22,6 +22,17 @@ func TestRequiredVersionNativePatterns(t *testing.T) {
 		{"line edit without group", with(owned(lines), func(op *Op) { op.Group = "" }), VersionNativePatterns},
 		{"content without attributes", Op{Op: KindFile, Path: "/f", Payload: FilePayload{HasContent: true}}, VersionConfigSet},
 		{"absent file with lines", Op{Op: KindFile, Path: "/f", Absent: true, Payload: lines}, VersionConfigSet},
+		{"command", Op{Op: KindCommand, Payload: CommandPayload{Bin: "x", Args: []string{"a/${HOME}/b", "--f=${HOME}/x"}}}, VersionConfigSet},
+		{"command below home", Op{Op: KindCommand, Payload: CommandPayload{Bin: "${HOME}/bin/x"}}, VersionNativePatterns},
+		{"argument below home", Op{Op: KindCommand, Payload: CommandPayload{Bin: "x", Args: []string{"a", "${HOME}"}}}, VersionNativePatterns},
+		{"guard below home", Op{Op: KindCommand, Payload: CommandPayload{Bin: "x", OnlyIf: &Guard{Bin: "test", Args: []string{"-e", "${HOME}/x"}}}}, VersionNativePatterns},
+		{"guard wanting a line", Op{Op: KindCommand, Payload: CommandPayload{Bin: "x", Unless: &Guard{Bin: "y", ExpectStdout: "z", StdoutLine: true}}}, VersionNativePatterns},
+		{"guard wanting nothing", Op{Op: KindCommand, Payload: CommandPayload{Bin: "x", Unless: &Guard{Bin: "y", StdoutEmpty: true}}}, VersionNativePatterns},
+		{"command payload on another kind", Op{Op: KindDir, Payload: CommandPayload{Bin: "${HOME}/bin/x"}}, VersionConfigSet},
+		{"require", Op{Op: KindRequire, Payload: RequirePayload{Message: "m", Check: &Guard{Bin: "x"}}}, VersionNativePatterns},
+		{"cron with a legacy line", Op{Op: KindCron, Payload: CronPayload{LegacyCommand: "x"}}, VersionConfigSet},
+		{"absent cron with a legacy line", Op{Op: KindCron, Absent: true, Payload: CronPayload{LegacyCommand: "x"}}, VersionNativePatterns},
+		{"absent cron", Op{Op: KindCron, Absent: true, Payload: CronPayload{}}, VersionConfigSet},
 		{"line payload on another kind", Op{Op: KindDir, Path: "/d", Payload: lines}, VersionConfigSet},
 	} {
 		if got := RequiredVersion([]Op{tc.op}); got != tc.want {

@@ -15,14 +15,18 @@ type PlanGuardDraft struct {
 	ExpectStdout string
 	// StdoutFields compares ExpectStdout field-wise (ExpectStdoutFields).
 	StdoutFields bool
+	// StdoutLine looks for ExpectStdout among the lines (ExpectStdoutLine).
+	StdoutLine bool
+	// StdoutEmpty wants no output (ExpectNoStdout).
+	StdoutEmpty bool
 	// ExpectExit is the exit code that makes the probe succeed. Nil means 0.
 	ExpectExit *int
 }
 
 // ClonePlanGuardDraft deep-copies a guard probe, including its Args and
 // ExpectExit (nil stays nil). Exported (task 2e2) so every kind package
-// that embeds a *PlanGuardDraft in its own DraftPayload (currently
-// resource/cmd's Payload, for the Unless/OnlyIf guards) clones it through
+// that embeds a *PlanGuardDraft in its own DraftPayload (resource/cmd's for
+// the Unless/OnlyIf guards, resource/require's for its check) clones it through
 // this one definition next to the type, instead of a private per-package
 // copy: resource genuinely cannot reach INTO a kind package's payload type
 // to clone it generically, but it can export a clone function for its own

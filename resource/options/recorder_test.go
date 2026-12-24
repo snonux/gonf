@@ -54,6 +54,7 @@ func (r *recorder) SetEnv(v map[string]string)    { r.record("SetEnv", v) }
 func (r *recorder) SetCreates(v string)           { r.record("SetCreates", v) }
 func (r *recorder) SetUnless(v *Guard)            { r.record("SetUnless", v) }
 func (r *recorder) SetOnlyIf(v *Guard)            { r.record("SetOnlyIf", v) }
+func (r *recorder) SetExpectation(o GuardOption)  { r.record("SetExpectation", expecting(o)) }
 func (r *recorder) SetSymlink(v string)           { r.record("SetSymlink", v) }
 func (r *recorder) SetHardlink(v string)          { r.record("SetHardlink", v) }
 func (r *recorder) SetRestart()                   { r.record("SetRestart", nil) }
@@ -180,3 +181,10 @@ var (
 	_ Wantsable              = (*recorder)(nil)
 	_ Sensitivable           = (*recorder)(nil)
 )
+
+// expecting is a guard that o was applied to: functions cannot be compared.
+func expecting(o GuardOption) Guard {
+	var g Guard
+	o(&g)
+	return g
+}

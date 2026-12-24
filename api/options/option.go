@@ -113,6 +113,7 @@ type (
 	ServiceTimerOption     = resourceoptions.ServiceTimerOption
 	UserOption             = resourceoptions.UserOption
 	LocalUserOption        = resourceoptions.LocalUserOption
+	RequireOption          = resourceoptions.RequireOption
 	EnableOnlyOption       = resourceoptions.EnableOnlyOption
 	CronSystemdTimerOption = resourceoptions.CronSystemdTimerOption
 	ChangeGateOption       = resourceoptions.ChangeGateOption
@@ -125,6 +126,10 @@ var (
 	ExpectStdout = resourceoptions.ExpectStdout
 	// ExpectStdoutFields compares guard stdout field-wise.
 	ExpectStdoutFields = resourceoptions.ExpectStdoutFields
+	// ExpectStdoutLine looks for one line in guard stdout, ExpectNoStdout
+	// wants none at all.
+	ExpectStdoutLine = resourceoptions.ExpectStdoutLine
+	ExpectNoStdout   = resourceoptions.ExpectNoStdout
 )
 
 // Ownership and user-account options (files, directories, local users).

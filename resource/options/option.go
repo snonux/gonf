@@ -73,8 +73,8 @@ var WithUser = userOption(func(target any) {
 	requires(target, "WithUser", func(r UserService) { r.SetUser() })
 })
 
-// WithElevate marks a command for privileged execution.
-var WithElevate = commandOption(func(target any) {
+// WithElevate marks a command or a requirement for privileged execution.
+var WithElevate = commandRequireOption(func(target any) {
 	requires(target, "WithElevate", func(r Elevatable) { r.SetElevate() })
 })
 
@@ -251,6 +251,12 @@ type (
 		Apply(any)
 		localUserOption()
 	}
+	// RequireOption configures a Require. Every GuardOption is one too: it
+	// says what the check has to answer.
+	RequireOption interface {
+		Apply(any)
+		requireOption()
+	}
 
 	AllResourceOption interface {
 		FileOption
@@ -264,6 +270,7 @@ type (
 		DaemonReloadOption
 		CommandOption
 		LocalUserOption
+		RequireOption
 	}
 	FileDirOption interface {
 		FileOption
@@ -292,6 +299,7 @@ type (
 	}
 	ChangeGateOption interface {
 		CommandOption
+		RequireOption
 		ServiceOption
 		TimerOption
 		DaemonReloadOption
@@ -324,6 +332,7 @@ type (
 	systemdTimerOption     func(any)
 	daemonReloadOption     func(any)
 	commandOption          func(any)
+	commandRequireOption   func(any)
 	groupOption            func(any)
 	userAccountOption      func(any)
 	absentOption           func(any)
@@ -334,19 +343,41 @@ type (
 	changeGateOption       func(any)
 )
 
-// Guard describes an Unless/OnlyIf probe.
+// Guard describes the probe of an Unless, an OnlyIf or a Require: a program
+// that only looks, and the answer it has to give. internal/probe runs it.
 type Guard struct {
-	Name         string
-	Args         []string
-	ExpectExit   int
+	Name       string
+	Args       []string
+	ExpectExit int
+	// ExpectStdout is compared with stdout, both trimmed. Empty means any
+	// output, unless one of the following says otherwise. At most one is set.
 	ExpectStdout string
 	// StdoutFields compares ExpectStdout field-wise (strings.Fields, so any
 	// run of blanks, tabs or newlines matches any other) instead of exactly.
 	StdoutFields bool
+	// StdoutLine looks for ExpectStdout among the lines of stdout.
+	StdoutLine bool
+	// StdoutEmpty wants no output but blanks.
+	StdoutEmpty bool
 }
 
-// GuardOption configures a Guard built by Unless or OnlyIf.
+// expectStdout replaces every constraint on stdout by the one given.
+func (g *Guard) expectStdout(want string, fields, line, empty bool) {
+	g.ExpectStdout, g.StdoutFields, g.StdoutLine, g.StdoutEmpty = want, fields, line, empty
+}
+
+// GuardOption says what the probe of an Unless, an OnlyIf or a Require has to
+// answer.
 type GuardOption func(*Guard)
+
+// Expectable is the capability a GuardOption needs when it is given to a
+// resource instead of a guard: the resource is decided by one probe itself.
+type Expectable interface{ SetExpectation(GuardOption) }
+
+// Apply lets a GuardOption be an option of a Require.
+func (o GuardOption) Apply(target any) {
+	requires(target, "a guard option", func(r Expectable) { r.SetExpectation(o) })
+}
 
 // newGuard builds the Guard for Unless/OnlyIf: it probes name with args and,
 // before opts are applied, expects exit code 0 and places no constraint on
@@ -376,6 +407,7 @@ func (o cronOption) Apply(target any)             { o(target) }
 func (o systemdTimerOption) Apply(target any)     { o(target) }
 func (o daemonReloadOption) Apply(target any)     { o(target) }
 func (o commandOption) Apply(target any)          { o(target) }
+func (o commandRequireOption) Apply(target any)   { o(target) }
 func (o groupOption) Apply(target any)            { o(target) }
 func (o userAccountOption) Apply(target any)      { o(target) }
 func (o absentOption) Apply(target any)           { o(target) }
@@ -448,17 +480,30 @@ func ExpectExit(code int) GuardOption {
 	return func(g *Guard) { g.ExpectExit = code }
 }
 
-// ExpectStdout requires trimmed stdout to equal want for the guard to succeed.
+// ExpectStdout requires trimmed stdout to equal want for the guard to
+// succeed. ExpectStdout("") is ExpectNoStdout. A guard has one constraint on
+// stdout: a later Expect...Stdout option replaces an earlier one.
 func ExpectStdout(want string) GuardOption {
-	return func(g *Guard) { g.ExpectStdout, g.StdoutFields = want, false }
+	return func(g *Guard) { g.expectStdout(want, false, false, want == "") }
+}
+
+// ExpectNoStdout requires that the guard prints nothing but blanks, as a
+// check does that lists what is wrong.
+func ExpectNoStdout() GuardOption {
+	return func(g *Guard) { g.expectStdout("", false, false, true) }
+}
+
+// ExpectStdoutLine requires one line of stdout to equal want, both trimmed:
+// a name in the listing of all of them, for example.
+func ExpectStdoutLine(want string) GuardOption {
+	return func(g *Guard) { g.expectStdout(want, false, true, false) }
 }
 
 // ExpectStdoutFields requires stdout to hold the same whitespace-separated
 // fields as want for the guard to succeed: "32768 60999" matches the
-// tab-separated "32768\t60999\n" that sysctl -n prints. A later
-// ExpectStdout or ExpectStdoutFields replaces it.
+// tab-separated "32768\t60999\n" that sysctl -n prints.
 func ExpectStdoutFields(want string) GuardOption {
-	return func(g *Guard) { g.ExpectStdout, g.StdoutFields = want, true }
+	return func(g *Guard) { g.expectStdout(want, true, false, false) }
 }
 
 // DependsOn declares that the resource depends on every supplied resource.
@@ -950,8 +995,9 @@ func WithCronUser(user string) cronOption {
 }
 
 // WithLegacyCommand opts into adopting one unmanaged cron line whose parsed
-// command is exactly command. It never matches command substrings or lines in
-// a Gonf-managed block. Gonf serializes its own crontab updates, but callers
+// command is exactly command. NoCron removes that line instead: the one a job
+// ran under before gonf managed it. It never matches command substrings or
+// lines in a Gonf-managed block. Gonf serializes its own crontab updates, but callers
 // must ensure external crontab writers do not run concurrently.
 func WithLegacyCommand(command string) cronOption {
 	return cronOption(func(target any) {
@@ -1054,8 +1100,8 @@ func WithHardlink(target string) linkOption {
 	})
 }
 
-// WithName overrides a command's registry name or a file resource's
-// identity. A named File still manages its supplied path, but uses
+// WithName overrides the registry name of a command or a requirement, or a
+// file resource's identity. A named File still manages its supplied path, but uses
 // File[name] for registration, dependencies, and change reports. This lets
 // separate declarations safely manage distinct line edits to one path.
 func WithName(name string) fileCommandOption {
@@ -1092,14 +1138,16 @@ func Creates(path string) commandOption {
 	})
 }
 
-// Unless skips a command when the guard probe succeeds.
+// Unless skips a command when the guard probe succeeds. A probe whose program
+// is not installed does not succeed, so the command runs.
 func Unless(name string, args []string, opts ...GuardOption) commandOption {
 	return commandOption(func(target any) {
 		requires(target, "Unless", func(r Guardable) { r.SetUnless(newGuard(name, args, opts...)) })
 	})
 }
 
-// OnlyIf runs a command only when the guard probe succeeds.
+// OnlyIf runs a command only when the guard probe succeeds. A probe whose
+// program is not installed does not succeed, so the command is skipped.
 func OnlyIf(name string, args []string, opts ...GuardOption) commandOption {
 	return commandOption(func(target any) {
 		requires(target, "OnlyIf", func(r Guardable) { r.SetOnlyIf(newGuard(name, args, opts...)) })
@@ -1119,11 +1167,13 @@ func (allResourceOption) systemdTimerOption()      {}
 func (allResourceOption) daemonReloadOption()      {}
 func (allResourceOption) commandOption()           {}
 func (allResourceOption) localUserOption()         {}
+func (allResourceOption) requireOption()           {}
 func (fileDirOption) fileOption()                  {}
 func (fileDirOption) dirOption()                   {}
 func (fileOption) fileOption()                     {}
 func (fileCommandOption) fileOption()              {}
 func (fileCommandOption) commandOption()           {}
+func (fileCommandOption) requireOption()           {}
 func (dirOption) dirOption()                       {}
 func (linkOption) linkOption()                     {}
 func (packageOption) packageOption()               {}
@@ -1134,6 +1184,9 @@ func (cronOption) cronOption()                     {}
 func (systemdTimerOption) systemdTimerOption()     {}
 func (daemonReloadOption) daemonReloadOption()     {}
 func (commandOption) commandOption()               {}
+func (commandRequireOption) commandOption()        {}
+func (commandRequireOption) requireOption()        {}
+func (GuardOption) requireOption()                 {}
 func (groupOption) fileOption()                    {}
 func (groupOption) dirOption()                     {}
 func (groupOption) localUserOption()               {}
@@ -1159,6 +1212,7 @@ func (enableOnlyOption) systemdTimerOption()       {}
 func (cronSystemdTimerOption) cronOption()         {}
 func (cronSystemdTimerOption) systemdTimerOption() {}
 func (changeGateOption) commandOption()            {}
+func (changeGateOption) requireOption()            {}
 func (changeGateOption) serviceOption()            {}
 func (changeGateOption) timerOption()              {}
 func (changeGateOption) daemonReloadOption()       {}

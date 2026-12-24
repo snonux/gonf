@@ -30,6 +30,35 @@ func TestExpandHome(t *testing.T) {
 	}
 }
 
+// TestExpandArg: an argument is no path, so only a leading ${HOME} is gonf's.
+func TestExpandArg(t *testing.T) {
+	for _, tc := range []struct{ home, in, want string }{
+		{"/h", Home, "/h"},
+		{"/h", Home + "/x", "/h/x"},
+		{"/h", Home + "/x:${PATH}", "/h/x:${PATH}"},
+		{"/", Home + "/x", "/x"},
+		{"/", Home, "/"},
+		{"/h", Home + "x", Home + "x"},
+		{"/h", "--dir=" + Home + "/x", "--dir=" + Home + "/x"},
+		{"/h", "cp " + Home + "/x y", "cp " + Home + "/x y"},
+		{"/h", "${OTHER}/x", "${OTHER}/x"},
+		{"/h", "", ""},
+	} {
+		t.Setenv("HOME", tc.home)
+		got, err := ExpandArg(tc.in)
+		if err != nil || got != tc.want {
+			t.Errorf("HOME=%s: ExpandArg(%q) = %q, %v; want %q", tc.home, tc.in, got, err, tc.want)
+		}
+		if LeadsWithHome(tc.in) != (tc.in != tc.want) {
+			t.Errorf("LeadsWithHome(%q) = %v", tc.in, LeadsWithHome(tc.in))
+		}
+	}
+	t.Setenv("HOME", "relative")
+	if _, err := ExpandArg(Home + "/x"); err == nil {
+		t.Error("a relative home was accepted")
+	}
+}
+
 // TestExpandHomeIsCleaned: a valid but unclean home (HOME=/ for service
 // accounts, trailing or duplicate separators, "." or ".." elements) expands
 // a clean token path to a clean path (task fb). Text around the token is

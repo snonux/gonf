@@ -332,6 +332,8 @@ func TestPayloadOfMatchesEveryMigratedKind(t *testing.T) {
 				checkPayloadOf(t, kind, SyncDirPayload{Glob: true, SourceDir: "assets"})
 			case FilePayload:
 				checkPayloadOf(t, kind, FilePayload{HasContent: true, ContentB64: "eA=="})
+			case RequirePayload:
+				checkPayloadOf(t, kind, RequirePayload{Message: "m", Check: &Guard{Bin: "true"}})
 			default:
 				t.Fatalf("OpPayloadExamples()[%s] = %T: add a checkPayloadOf case for it in this test", kind, example)
 			}

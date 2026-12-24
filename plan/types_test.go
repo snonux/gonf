@@ -69,7 +69,8 @@ func TestAllKindsExhaustiveAndUnique(t *testing.T) {
 		KindConfigSet:       "config_set",
 		KindConfigSetMember: "config_set_member",
 		// Schema v25 (VersionServiceFlags).
-		KindNoop: "noop",
+		KindNoop:    "noop",
+		KindRequire: "require",
 	}
 	kinds := AllKinds()
 	if len(kinds) != len(want) {
@@ -271,6 +272,14 @@ func TestOpJSONTagsMatchPlanExamples(t *testing.T) {
 			name: "noop",
 			op:   Op{Op: KindNoop, Name: "ping", ID: "Noop[ping]"},
 			want: `{"op":"noop","id":"Noop[ping]","name":"ping"}`,
+		},
+		{
+			name: "require",
+			op: Op{Op: KindRequire, Name: "n", ID: "Require[n]", Payload: RequirePayload{
+				Message: "m",
+				Check:   &Guard{Bin: "grep", Args: []string{"x"}, ExpectStdout: "y", StdoutLine: true},
+			}},
+			want: `{"op":"require","id":"Require[n]","name":"n","message":"m","check":{"bin":"grep","args":["x"],"expect_stdout":"y","stdout_line":true}}`,
 		},
 		{
 			name: "timer restart",

@@ -9,6 +9,7 @@ import (
 	"git.buetow.org/gonf/internal/declerr"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/cmd"
+	"git.buetow.org/gonf/resource/require"
 	"git.buetow.org/gonf/resource/service"
 	"git.buetow.org/gonf/resource/systemd"
 	"git.buetow.org/gonf/resource/timer"
@@ -95,6 +96,7 @@ func TestEveryGatedKindImplementsTheOneCapability(t *testing.T) {
 		{&service.Service{}, false},
 		{&timer.Timer{}, false},
 		{&cmd.Cmd{}, false},
+		{&require.Require{}, false},
 		{&systemd.DaemonReloadResource{}, true},
 	} {
 		name := strings.TrimPrefix(fmt.Sprintf("%T", tc.target), "*")
