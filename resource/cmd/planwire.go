@@ -97,7 +97,7 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 	if len(op.Env) > 0 {
 		opts = append(opts, opt.WithEnv(op.Env))
 	}
-	guards, err := guardOptions(p)
+	guards, err := guardOptions(p, ctx)
 	if err != nil {
 		return err
 	}
@@ -107,7 +107,7 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 	if op.Sensitive {
 		opts = append(opts, opt.WithSensitive)
 	}
-	bin, args, err := plan.ExpandCommand(p.Bin, p.Args)
+	bin, args, err := ctx.ExpandCommand(p.Bin, p.Args)
 	if err != nil {
 		return err
 	}
@@ -115,12 +115,12 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 }
 
 // guardOptions rebuilds the recorded guards of p, with ${HOME} expanded.
-func guardOptions(p plan.CommandPayload) ([]opt.CommandOption, error) {
-	unless, err := p.Unless.ExpandHome()
+func guardOptions(p plan.CommandPayload, ctx plan.ApplyContext) ([]opt.CommandOption, error) {
+	unless, err := ctx.ExpandGuard(p.Unless)
 	if err != nil {
 		return nil, err
 	}
-	onlyIf, err := p.OnlyIf.ExpandHome()
+	onlyIf, err := ctx.ExpandGuard(p.OnlyIf)
 	if err != nil {
 		return nil, err
 	}

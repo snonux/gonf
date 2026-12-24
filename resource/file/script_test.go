@@ -72,6 +72,22 @@ func TestSyntaxCheck(t *testing.T) {
 	}
 }
 
+// bash -n does not run the shopt that makes such a pattern valid.
+func TestSyntaxCheckWithExtglob(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skip(err)
+	}
+	path := scriptHost(t)
+	const pattern = "case x in !(a|b)) ;; esac\n"
+	wantError(t, Ensure(path, WithContent("#!/usr/bin/env bash\n"+pattern), WithSyntaxCheck), "syntax check by bash failed")
+	script := "#!/usr/bin/env bash\nshopt -s nullglob extglob\n" + pattern
+	if err := Ensure(path, WithContent(script), WithSyntaxCheck); err != nil {
+		t.Error(err)
+	}
+	holds(t, path, script)
+	wantError(t, Ensure(path, WithContent(script+"if\n"), WithSyntaxCheck), "syntax check by bash failed")
+}
+
 func TestSyntaxCheckMessages(t *testing.T) {
 	path := scriptHost(t)
 	err := Ensure(path, WithContent("echo hi\n"), WithSyntaxCheck)
@@ -126,6 +142,10 @@ func TestInterpreterOf(t *testing.T) {
 		"#! /bin/sh -eu\nx":                 "/bin/sh",
 		"#!/usr/bin/env bash\n":             "bash",
 		"#!/usr/bin/env -S A=1 bash -x\n":   "bash",
+		"#!/usr/bin/env -Sbash -x":          "bash",
+		"#!/usr/bin/env -i -v - bash":       "bash",
+		"#!/usr/bin/env --split-string=ksh": "ksh",
+		"#!/usr/bin/env -u HOME bash":       "/usr/bin/env",
 		"#!/usr/bin/env\n":                  "",
 		"#!/usr/bin/python3 -I\r\nimport x": "/usr/bin/python3",
 	} {
@@ -135,9 +155,9 @@ func TestInterpreterOf(t *testing.T) {
 	}
 	for interpreter, known := range map[string]bool{
 		"/bin/sh": true, "/usr/local/bin/ksh93": true, "/usr/pkg/bin/python3.12": true, "zsh": true,
-		"csh": false, "python": false, "perl": false, "/usr/bin/tclsh": false,
+		"csh": false, "python": false, "perl": false, "/usr/bin/tclsh": false, "/usr/bin/env": false,
 	} {
-		if got := parseOnly(interpreter) != nil; got != known {
+		if got := parseOnly(interpreter, nil) != nil; got != known {
 			t.Errorf("parseOnly(%q) known = %v, want %v", interpreter, got, known)
 		}
 	}

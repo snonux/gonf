@@ -82,26 +82,37 @@ func TestRequireExpectations(t *testing.T) {
 // What the check looks at may still change when something the requirement
 // depends on is only previewed. The apply then has to decide, not the preview.
 func TestRequireAfterAPreviewedChange(t *testing.T) {
+	unusable := errors.New("no such interpreter")
 	for name, tc := range map[string]struct {
 		dryRun  bool
 		before  resource.Status
+		noted   string
+		check   error
 		wantErr bool
 	}{
-		"previewed change":  {true, resource.StatusWouldChange, false},
-		"previewed nothing": {true, resource.StatusOK, true},
-		"real change":       {false, resource.StatusChanged, true},
+		"previewed change":           {true, resource.StatusWouldChange, "File[/etc/x]", nil, false},
+		"previewed nothing":          {true, resource.StatusOK, "File[/etc/x]", nil, true},
+		"real change":                {false, resource.StatusChanged, "File[/etc/x]", nil, true},
+		"applied elsewhere":          {true, resource.StatusOK, "", nil, false},
+		"applied elsewhere for real": {false, resource.StatusOK, "", nil, true},
+		"cannot be checked yet":      {true, resource.StatusWouldChange, "File[/etc/x]", unusable, false},
+		"cannot be checked":          {true, resource.StatusOK, "File[/etc/x]", unusable, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			reset(t)
 			resource.SetDryRun(tc.dryRun)
 			log := testutil.CaptureLog(t, logger.LevelInfo)
-			before := testapply.Register("File", "/etc/x", testapply.Noting(tc.before, "File[/etc/x]"))
+			noted := []string{tc.noted}
+			if tc.noted == "" {
+				noted = nil
+			}
+			before := testapply.Register("File", "/etc/x", testapply.Noting(tc.before, noted...))
 			Present("x must be loaded", "check", nil, opt.DependsOn(before))
-			set, _ := answering("", "", 1, nil)
+			set, _ := answering("", "", 1, tc.check)
 			if err := testapply.ApplyWithRunners(set); (err != nil) != tc.wantErr {
 				t.Fatalf("err = %v, want one: %v", err, tc.wantErr)
 			}
-			if said := strings.Contains(log(), "dry-run: would check after the changes above: x must be loaded"); said == tc.wantErr {
+			if said := strings.Contains(log(), "dry-run: does not hold yet, would check after what it depends on: x must be loaded"); said == tc.wantErr {
 				t.Errorf("log:\n%s", log())
 			}
 		})
@@ -147,6 +158,7 @@ func TestRefusedRequire(t *testing.T) {
 		"must say what is wrong": func() { Present(" ", "true", nil) },
 		"must be a single line":  func() { Present("a\nb", "true", nil) },
 		"missing the command":    func() { Present("m", "", nil) },
+		"needs a line to look":   func() { Present("m", "true", nil, opt.ExpectStdoutLine(" ")) },
 	} {
 		reset(t)
 		declare()

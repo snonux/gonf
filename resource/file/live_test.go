@@ -133,10 +133,6 @@ func TestLiveValidationPutsASymlinkBack(t *testing.T) {
 	if err := os.Symlink(elsewhere, path); err != nil {
 		t.Fatal(err)
 	}
-	// Left by an undo that was killed.
-	if err := os.Symlink("nowhere", path+".gonfundo"); err != nil {
-		t.Fatal(err)
-	}
 	for _, change := range []FileOption{WithContent("broken"), WithLine("broken")} {
 		wantError(t, Ensure(path, change, h.live()), "is back in place")
 		if target, err := os.Readlink(path); err != nil || target != elsewhere {
@@ -187,7 +183,45 @@ func TestLiveValidationReportsAFailedUndo(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(h.dir, 0o700) })
 	locks := writeValidationScript(t, `chmod 0500 "$1"; exit 1`)
 	wantError(t, Ensure(path, WithContent("new"), WithLiveValidation(locks, []string{h.dir})),
-		"the change of "+path+" is still in place, undoing it failed: ")
+		"undoing the change of "+path+" failed: ")
+}
+
+// Another account's file is refused before it changes: only root could give
+// it back.
+func TestLiveValidationNeedsToRestoreTheOwner(t *testing.T) {
+	for name, tc := range map[string]struct {
+		uid, gid int
+		refused  bool
+	}{
+		"own":            {os.Geteuid(), os.Getegid(), false},
+		"foreign owner":  {4242, os.Getegid(), true},
+		"foreign group":  {os.Geteuid(), 4343, true},
+		"foreign as all": {4242, 4343, true},
+	} {
+		p := previousFile{path: "/etc/x", info: foreignFile{stat: syscall.Stat_t{Uid: uint32(tc.uid), Gid: uint32(tc.gid)}}}
+		err := p.checkOwner()
+		if want := tc.refused && os.Geteuid() != 0; (err != nil) != want {
+			t.Errorf("%s: %v, want refused = %v", name, err, want)
+		}
+	}
+	if gid, ok := supplementaryGroupForTest(); ok {
+		p := previousFile{path: "/etc/x", info: foreignFile{stat: syscall.Stat_t{Uid: uint32(os.Geteuid()), Gid: uint32(gid)}}}
+		if err := p.checkOwner(); err != nil {
+			t.Errorf("a group of this account: %v", err)
+		}
+	}
+}
+
+// Where not even root may set the owner, the content comes back at least.
+func TestLiveValidationRestoresTheContentAnyway(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root may set every owner")
+	}
+	h := newLiveHost(t)
+	path := h.write(t, "a.conf", "broken", 0o600)
+	p := previousFile{path: path, content: []byte("old"), info: foreignFile{stat: syscall.Stat_t{Uid: 4242, Gid: 4343}}}
+	wantError(t, p.restore(), "its content is back, but not its owner 4242:4343")
+	h.wantOnly(t, "a.conf", "old", 0o644)
 }
 
 func TestLiveValidationInADryRun(t *testing.T) {

@@ -36,7 +36,8 @@ type lineResult struct {
 
 // applyLineEdit reads the file, edits its lines and writes the result. An
 // existing file keeps the mode and ownership the recipe did not name
-// (keepAttributes); only a file the edit creates gets build's defaults.
+// (keepAttributes); only a file the edit creates gets build's defaults, or
+// any file when an older plan says so (resetAttributes).
 func (f *File) applyLineEdit() error {
 	edit, err := f.resolveLine()
 	if err != nil {
@@ -47,7 +48,7 @@ func (f *File) applyLineEdit() error {
 		resource.Note(f.reportID(edit.path), resource.StatusSkipped)
 		return nil
 	}
-	if edit.current == nil {
+	if edit.current == nil || f.resetsAttributes {
 		return f.ensureValidatedFile(edit.path, edit.content)
 	}
 	if err := f.keepAttributes(edit.current); err != nil {
@@ -128,6 +129,9 @@ func (f *File) resolveLine() (lineResult, error) {
 		if !f.removeLines.has(line) {
 			kept = append(kept, line)
 		}
+	}
+	if err := refuseSplitValues(kept, f.keyedLines); err != nil {
+		return lineResult{}, fmt.Errorf("file %s: %w", path, err)
 	}
 	kept = applyKeyedLines(path, kept, f.keyedLines)
 	kept = appendMissingLines(kept, f.addLines.list)
@@ -293,6 +297,55 @@ func applyKeyedLines(path string, lines []string, edits []resource.KeyedLine) []
 	return out
 }
 
+// refuseSplitValues refuses to replace a shell assignment whose value goes on
+// in the next line. An edit works on single lines: it would leave the rest of
+// the value behind, and no shell could read an rc.conf like that any more. Only
+// an edit that itself writes key="value", as WithShellVar does, tells that the
+// file is one of shell assignments.
+func refuseSplitValues(lines []string, edits []resource.KeyedLine) error {
+	if len(edits) == 0 {
+		return nil
+	}
+	owners := newKeyOwners(edits)
+	for _, line := range lines {
+		i, owned := owners.find(line)
+		if !owned || !strings.HasPrefix(edits[i].Line, edits[i].Key+`"`) || converged(edits[i], line) {
+			continue
+		}
+		if goesOn(line) && !goesOn(edits[i].Line) {
+			return fmt.Errorf("the value of %q goes on in the next line, which a line edit would leave behind; write it as one line first", edits[i].Key)
+		}
+	}
+	return nil
+}
+
+// goesOn reports whether the shell reads on after line to finish its last
+// word: a quote is still open, or a backslash hides the line break.
+func goesOn(line string) bool {
+	var quote byte // the open one
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; {
+		case quote == '\'':
+			if c == quote {
+				quote = 0
+			}
+		case c == '\\':
+			if i++; i == len(line) {
+				return true
+			}
+		case quote != 0:
+			if c == quote {
+				quote = 0
+			}
+		case c == '"' || c == '\'':
+			quote = c
+		case c == '#' && (i == 0 || strings.IndexByte(" \t", line[i-1]) >= 0):
+			return false // a comment
+		}
+	}
+	return quote != 0
+}
+
 // converged reports whether the file's line already says what edit wants. A
 // row does when its columns do: how they are aligned is the file's business.
 func converged(edit resource.KeyedLine, line string) bool {
@@ -436,6 +489,9 @@ func validateKeyedLine(edit resource.KeyedLine) error {
 	switch {
 	case edit.Key == "" && edit.Columns:
 		return fmt.Errorf("WithKeyedRow requires a row with a first column")
+	case edit.Columns && strings.HasPrefix(edit.Key, "#"):
+		// Its first column is that of every other comment.
+		return fmt.Errorf("WithKeyedRow %q: a comment is no row, it would replace the file's other comments; use WithLine", edit.Line)
 	case edit.Key == "":
 		return fmt.Errorf("WithKeyedLine requires a non-empty key")
 	case edit.Key != strings.TrimLeft(edit.Key, " \t"):

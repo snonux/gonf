@@ -8,7 +8,9 @@ package file
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
 	"slices"
 
 	"git.buetow.org/gonf/internal/atomicfile"
@@ -81,7 +83,27 @@ func rememberFile(path string) (previousFile, error) {
 	default:
 		err = fmt.Errorf("%s is a %s", path, entryTypeName(info.Mode()))
 	}
+	if err == nil {
+		err = p.checkOwner()
+	}
 	return p, err
+}
+
+// checkOwner refuses a file that this account could replace but not give back:
+// only root gives files away, and others only to the groups they are in.
+func (p previousFile) checkOwner() error {
+	owner, ok := atomicfile.OwnerOf(p.info)
+	if !ok || os.Geteuid() == 0 {
+		return nil
+	}
+	groups, err := os.Getgroups()
+	if err != nil {
+		return err
+	}
+	if owner.UID == os.Geteuid() && (owner.GID == os.Getegid() || slices.Contains(groups, owner.GID)) {
+		return nil
+	}
+	return fmt.Errorf("%s belongs to %d:%d, which this account could not restore; run the task privileged", p.path, owner.UID, owner.GID)
 }
 
 // undo puts the file p remembers back and returns cause, saying in which
@@ -91,7 +113,7 @@ func (f *File) undo(p previousFile, cause error) error {
 	done := "this apply had not changed " + p.path
 	if !p.untouched() {
 		if err := p.restore(); err != nil {
-			return fmt.Errorf("%w; the change of %s is still in place, undoing it failed: %v", cause, p.path, err)
+			return fmt.Errorf("%w; undoing the change of %s failed: %v", cause, p.path, err)
 		}
 		done = "the previous " + p.path + " is back in place"
 		if p.info == nil {
@@ -116,30 +138,41 @@ func (p previousFile) untouched() bool {
 }
 
 // restore writes the remembered file back with its mode and ownership, or
-// removes the path when nothing had been there.
+// removes the path when nothing had been there. Should the owner turn out not
+// to be restorable after all (checkOwner), the content still comes back: the
+// path must not keep what the validation refused.
 func (p previousFile) restore() error {
-	switch {
-	case p.info == nil:
+	if p.info == nil {
 		return os.Remove(p.path)
-	case p.info.Mode()&os.ModeSymlink != 0:
-		return replaceBySymlink(p.path, p.target)
 	}
 	owner, _ := atomicfile.OwnerOf(p.info)
-	return atomicfile.Write(p.path, p.content, p.info.Mode(), atomicfile.WithOwner(owner))
+	if p.info.Mode()&os.ModeSymlink != 0 {
+		return replaceBySymlink(p.path, p.target, owner)
+	}
+	err := atomicfile.Write(p.path, p.content, p.info.Mode(), atomicfile.WithOwner(owner))
+	if errors.Is(err, fs.ErrPermission) && atomicfile.Write(p.path, p.content, p.info.Mode().Perm()) == nil {
+		return fmt.Errorf("its content is back, but not its owner %d:%d: %w", owner.UID, owner.GID, err)
+	}
+	return err
 }
 
-// replaceBySymlink renames a new symlink over path, so that path is never
-// missing.
-func replaceBySymlink(path, target string) error {
-	tmp := path + ".gonfundo"
-	if err := os.Remove(tmp); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err // left by an undo that was killed
-	}
-	if err := os.Symlink(target, tmp); err != nil {
+// replaceBySymlink renames a new symlink with that owner over path, so that
+// path is never missing. The link is made in a directory of its own, whose
+// name nobody else uses.
+func replaceBySymlink(path, target string, owner atomicfile.Owner) error {
+	dir, err := os.MkdirTemp(filepath.Dir(path), filepath.Base(path)+".gonfundo*")
+	if err != nil {
 		return err
 	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
+	defer func() { _ = os.RemoveAll(dir) }()
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(target, link); err != nil {
+		return err
+	}
+	if err := os.Lchown(link, owner.UID, owner.GID); err != nil {
+		return err
+	}
+	if err := os.Rename(link, path); err != nil {
 		return err
 	}
 	selinux.Created(path)

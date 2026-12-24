@@ -2137,6 +2137,9 @@ cycle, before any chunk applies.
 
 Schema version is the wire format version (not the gonf app version). Bump it
 when ops/fields change meaning; old apply binaries reject newer plans cleanly.
+The other direction needs code: a plan that declares an earlier version keeps
+its meaning, so a handler asks `ctx.Predates(version)` before it reads such a
+field in the new way.
 
 ## Low-level `Apply()`
 
@@ -2317,7 +2320,12 @@ would do with each of them:
 | line edits without `mode`, `owner` or `group` | any line edit | reset the file to `0640` or the applying account |
 | `stdout_line`, `stdout_empty` on a guard | `ExpectStdoutLine`, `ExpectNoStdout` | ignore the expectation |
 | a program or argument starting with `${HOME}` | `DestHome` in an argument | pass it on literally |
-| `legacy_command` on an absent cron op | `NoCron` with `WithLegacyCommand` | leave the unmanaged entry |
+| `legacy_command` on an absent cron op | `NoCron` with `WithLegacyCommand` | refuse the op, after it applied those before it |
+
+Two of them changed what earlier plans say. The destination therefore looks at
+the declared schema (`ApplyContext.Predates`): in a plan below 33, an argument
+`${HOME}/x` stays literal, and a line edit resets the attributes it does not
+name.
 
 Three more changes of this release need no wire field, because the destination
 decides them alone: [what a change still owes](change-gates.md),

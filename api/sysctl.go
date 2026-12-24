@@ -128,10 +128,17 @@ func sysctlOptions(path string, opts []options.FileOption) ([]options.FileOption
 			return nil, fmt.Errorf("Sysctls: nil file option")
 		}
 	}
+	return refuseAbsent(opts, fmt.Errorf("Sysctls: IsAbsent cannot manage persistent and live settings")), nil
+}
+
+// refuseAbsent returns opts with a check after them: they are for a File that
+// a helper edits, and IsAbsent among them, which is misuse for the given
+// reason, would remove all of it.
+func refuseAbsent(opts []options.FileOption, reason error) []options.FileOption {
 	check := options.Option(func(target any) {
 		if f, ok := target.(*file.File); ok && f.Absent {
-			f.ReportMisuse(fmt.Errorf("Sysctls: IsAbsent cannot manage persistent and live settings"))
+			f.ReportMisuse(reason)
 		}
 	})
-	return append(slices.Clone(opts), options.ToFileOptions(check)...), nil
+	return append(slices.Clone(opts), options.ToFileOptions(check)...)
 }

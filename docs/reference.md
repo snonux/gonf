@@ -539,7 +539,7 @@ NoFile("/tmp/old.txt")
 | `WithTemplateData(v)` | JSON-compatible data for the destination template; implies rendering. |
 | `WithLines(l...)` / `WithoutLines(l...)` | Ensure / remove exact lines. `WithLine`/`WithoutLine` are singular forms. |
 | `WithKeyedLine(key, line)` | Own the line starting with `key` (below). |
-| `WithShellVar(key, value)` | `WithKeyedLine(key+"=", key+"=\"value\"")` for rc.conf-style files, with `\ " $` and backquote escaped in the value. `key` must be a shell name (dots allowed, for loader.conf). |
+| `WithShellVar(key, value)` | `WithKeyedLine(key+"=", key+"=\"value\"")` for rc.conf-style files, with `\ " $` and backquote escaped in the value. `key` must be a shell name (dots allowed, for loader.conf). An existing value that goes on in the next line is refused at apply; write it as one line first. |
 | `WithShellVars(k, v, ...)` | Ordered alternating keys and values, each handled by `WithShellVar`. Snapshots input for reuse. Empty input does nothing; odd input, invalid keys and conflicting assignments refuse the declaration. |
 | `WithKeyedRow(row)` | Own the row of a table that has the same first column (below). |
 | `WithBlock(name, lines...)` | Own the lines between `# BEGIN GONF <name>` and `# END GONF <name>` (below). |
@@ -594,7 +594,8 @@ File("/etc/crypttab", WithKeyedRow("data UUID=4c2f /etc/keys/data luks"))
 ```
 
 - The key is the whole first column, so a row for `/var/log/auth` never
-  touches the one for `/var/log/authlog`.
+  touches the one for `/var/log/authlog`. It cannot start with `#`, the first
+  column of every comment.
 - A row that already has the same columns stays as it is, however they are
   aligned. Otherwise it is replaced in place, repeated rows are removed, and a
   missing one is appended.
@@ -662,6 +663,8 @@ Service("sshd", WithReload, OnChange(dropIn))
   included, but not with `EnsureFile`. `args` cannot hold `CandidatePath`.
 - Between the write and the undo the daemon could read the refused file if
   something else reloads it. Use `WithValidation` where a candidate is enough.
+- Without root, gonf refuses to change a file of another account this way,
+  because it could not give the old one back to its owner.
 
 Syntax check (`WithSyntaxCheck`, schema 33):
 
@@ -669,11 +672,11 @@ Syntax check (`WithSyntaxCheck`, schema 33):
   script with `-n`, Python 3 parses it with `ast`, Ruby with `-c`. A script for
   any other interpreter goes in unchecked, and so does one whose interpreter
   is not installed, with a warning. A file without a `#!` line is refused.
+  `#!/usr/bin/env` is looked through.
 - The script is piped to the interpreter and only parsed, never run. So the
   check also works in a dry run, and in a directory where `WithValidation`
   refuses to stage a candidate.
-- A template is checked as rendered. `bash -n` refuses extended globs in a
-  script that turns them on itself; install that one with `InstallFile`.
+- A template is checked as rendered.
 
 ### Dir
 
@@ -818,9 +821,10 @@ requirement not met: ifconfig_vm_public has to be in /etc/rc.conf first (grep -q
 - It is never a change, so it must only read.
 - `DependsOn` a `Require` puts work behind it. `OnChange` checks only when a
   watched resource changed.
-- A dry run checks for real, and fails like an apply would. Only when
-  something the check depends on or watches would change first is it reported
-  as skipped (`would check after the changes above`).
+- A dry run checks for real, and fails like an apply would. It cannot know the
+  answer when something the check depends on or watches would change first, or
+  is applied with other privileges. Then a check that does not hold is reported
+  as skipped (`does not hold yet, would check after what it depends on`).
 - The ID is `Require[message]`, or `Require[name]` with `WithName`. The message
   is one line. Other options: `WithElevate`, `WithSensitive` (withholds the
   command and its output from the error). Needs a schema 33 destination.
@@ -889,7 +893,8 @@ Newsyslog(List("/var/log/daily.log root:wheel 640 8 * 168 ZN"))
   more edits, such as `WithoutLine` for a retired line or `WithKeyedLine` for a
   line with a comment.
 - An empty list registers nothing. An odd list, an invalid name, a value with a
-  line break or two values for one name are declaration errors.
+  line break, two values for one name, or `IsAbsent`, which would remove the
+  whole file, are declaration errors.
 - `Newsyslog` needs a schema 33 destination.
 
 For a daemon's own flags prefer `Service(name, WithFlags(...))`.
@@ -1256,12 +1261,14 @@ reliably. How it works:
 - Before a watched resource changes, gonf writes a marker for every action the
   change owes, and removes it when the action succeeded. The markers are in
   `/var/lib/gonf/pending` for root (`/var/db/gonf/pending` on the BSDs and
-  macOS) and in `~/.local/state/gonf/pending` for everybody else. Deleting that directory
-  forgets what is owed.
+  macOS) and in `~/.local/state/gonf/pending/<hostname>` for everybody else.
+  Deleting that directory forgets what is owed.
 - An apply that stops names what is left:
   `still to be done, by the next apply that gets there: ...`.
 - A gated command that takes the host down, such as `reboot`, is not repeated
-  after the boot; the next apply warns that it was running.
+  after the boot; the next apply warns that it was running. A command counts as
+  the cause when the host booted within 15 minutes after it was last seen
+  running. If the boot came later, it gets one more try.
 - Changes made outside gonf are not seen. Compare the live state with a guard
   (`Unless`) if those matter.
 - A dry run shows the action a real apply would catch up on and changes no

@@ -126,6 +126,9 @@ type File struct {
 	// (script.go).
 	syntaxCheck bool
 	parents     bool
+	// resetsAttributes is set for the line edits of an older plan
+	// (resetAttributes).
+	resetsAttributes bool
 }
 
 // SetName implements opt.Named. It overrides this resource's identity but

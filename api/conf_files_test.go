@@ -54,6 +54,9 @@ func TestConfFilesMisuse(t *testing.T) {
 		`"relative 600 5 1 *" is no row`:                       func() { Newsyslog(List("relative 600 5 1 *")) },
 		"declared with two different lines":                    func() { Newsyslog(List("/a 600 5 1 *", "/a 600 6 1 *")) },
 		"cannot be combined with WithContent":                  func() { RcConf(List("a", "1"), WithContent("x")) },
+		"IsAbsent would remove all of /etc/rc.conf":            func() { RcConf(List("a", "1"), IsAbsent) },
+		"IsAbsent would remove all of /boot/loader.conf":       func() { LoaderConf(List("a", "1"), IsAbsent) },
+		"IsAbsent would remove all of /etc/newsyslog.conf":     func() { Newsyslog(List("/a 600 5 1 *"), WithName("n"), IsAbsent) },
 	} {
 		requireDeclErr(t, want, declare)
 		if ids := resource.RegisteredIDs(); len(ids) != 0 {

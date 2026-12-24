@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -153,12 +155,12 @@ func TestHomeInValidators(t *testing.T) {
 }
 
 // TestGuardStdoutPlan pins the two new answers a guard can want, and that
-// ExpectStdout("") is one of them instead of no condition at all.
+// ExpectStdout("") still is no condition at all.
 func TestGuardStdoutPlan(t *testing.T) {
 	body := func() {
 		Command("allow", nil, Unless("list", nil, ExpectStdoutLine("httpd_t")))
 		Command("relabel", nil, Unless("wrong", nil, ExpectNoStdout()))
-		Command("empty", nil, Unless("wrong", nil, ExpectStdout("")))
+		Command("anything", nil, Unless("wrong", nil, ExpectStdout("")))
 	}
 	requireHeaderVersion(t, plan.VersionNativePatterns, body)
 	for name, tc := range map[string]struct {
@@ -168,7 +170,7 @@ func TestGuardStdoutPlan(t *testing.T) {
 		"converged": {map[string]answer{"list": {stdout: "a_t\nhttpd_t\n"}}, []string{"list", "wrong", "wrong"}},
 		"to do": {
 			map[string]answer{"list": {stdout: "my_httpd_t\n"}, "wrong": {stdout: "/x\n"}},
-			[]string{"list", "allow", "wrong", "relabel", "wrong", "empty"},
+			[]string{"list", "allow", "wrong", "relabel", "wrong"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -176,6 +178,72 @@ func TestGuardStdoutPlan(t *testing.T) {
 			recordApplyOptionWithRunners(t, "guards", log.runners(), body)
 			log.want(t, tc.want...)
 		})
+	}
+}
+
+// olderPlan is a plan as gonf 0.27 recorded it for files in dir, all of which
+// means something else in a plan of today. Both validators are dir/check.
+func olderPlan(version int, dir string) []plan.Op {
+	at := func(name string) string { return filepath.Join(dir, name) }
+	const content = "eA==" // x
+	return []plan.Op{
+		{Op: plan.KindPlan, Version: version, ID: "older"},
+		{Op: plan.KindCommand, ID: "Command[run]", Name: "run", Payload: plan.CommandPayload{
+			Bin: "run", Args: List("${HOME}/a"), OnlyIf: &plan.Guard{Bin: "guard", Args: List("${HOME}")},
+		}},
+		{Op: plan.KindFile, ID: "File[lines]", Path: at("lines"), Payload: plan.FilePayload{AddLines: List("new")}},
+		{Op: plan.KindFile, ID: "File[checked]", Path: at("checked"), Payload: plan.FilePayload{
+			ContentB64: content, ValidationBin: at("check"), ValidationArgs: List(CandidatePath, "${HOME}"),
+		}},
+		{Op: plan.KindConfigSet, ID: "ConfigSet[set]", Name: "set", Payload: plan.ConfigSetPayload{
+			Members:    []plan.ConfigMember{{Key: "m", Path: at("member"), ContentB64: content}},
+			Validators: []plan.Argv{{Bin: at("check"), Args: List(MemberPath("m"), "${HOME}")}},
+		}},
+	}
+}
+
+// TestOlderPlansKeepTheirMeaning: a plan that was recorded before arguments
+// could start with ${HOME}, and before a line edit kept the attributes of the
+// file, is applied as it was meant.
+func TestOlderPlansKeepTheirMeaning(t *testing.T) {
+	t.Setenv("HOME", "/home/gonfy")
+	for version, want := range map[int]struct {
+		home string
+		mode os.FileMode
+	}{
+		plan.VersionNativePatterns - 1: {"${HOME}", 0o640},
+		plan.VersionNativePatterns:     {"/home/gonfy", 0o604},
+	} {
+		t.Run(fmt.Sprintf("schema %d", version), func(t *testing.T) {
+			dir := t.TempDir()
+			mustWriteMode(t, filepath.Join(dir, "lines"), "old\n", 0o604)
+			seen := filepath.Join(dir, "seen")
+			mustWriteMode(t, filepath.Join(dir, "check"), "#!/bin/sh\necho \"$2\" >> "+seen+"\n", 0o700)
+			if err := os.Chmod(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			log := &commandLog{}
+			ctx := runners.WithSet(context.Background(), log.runners())
+			if err := plan.ApplyWithContext(ctx, olderPlan(version, dir), plan.Facts{}, ""); err != nil {
+				t.Fatal(err)
+			}
+			log.want(t, "guard "+want.home, "run "+want.home+"/a")
+			if got, _ := os.ReadFile(seen); string(got) != want.home+"\n"+want.home+"\n" {
+				t.Errorf("the validators were called with %q, want twice %s", got, want.home)
+			}
+			if info, err := os.Stat(filepath.Join(dir, "lines")); err != nil || info.Mode().Perm() != want.mode {
+				t.Errorf("mode after the line edit = %v (%v), want %v", info.Mode(), err, want.mode)
+			}
+		})
+	}
+}
+
+// mustWriteMode writes a file with exactly that mode, whatever the umask is.
+func mustWriteMode(t *testing.T, path, content string, mode os.FileMode) {
+	t.Helper()
+	mustWrite(t, path, []byte(content))
+	if err := os.Chmod(path, mode); err != nil {
+		t.Fatal(err)
 	}
 }
 

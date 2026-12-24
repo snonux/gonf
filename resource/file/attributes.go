@@ -238,7 +238,7 @@ func (f *File) explicitAttributes(info fs.FileInfo) *File {
 // named and, when there are none, not even the file's ctime; every other
 // File also enforces build's defaults.
 func (f *File) repairAttributes(path string, info fs.FileInfo) error {
-	if !f.lineEdit() {
+	if !f.lineEdit() || f.resetsAttributes {
 		return f.applyAttributesTo(path)
 	}
 	if !f.modeSet && !f.userSet && !f.groupSet {
@@ -272,6 +272,15 @@ func (f *File) keepAttributes(current fs.FileInfo) error {
 	f.mode = explicit.mode
 	f.ids = &atomicfile.Owner{UID: uid, GID: gid}
 	return nil
+}
+
+// resetAttributes makes a line edit give the file build's default for every
+// attribute it does not name. That is what plans from before
+// plan.VersionNativePatterns mean.
+func resetAttributes(target any) {
+	if f, ok := target.(*File); ok {
+		f.resetsAttributes = true
+	}
 }
 
 // keptOwnerHint explains a line edit that failed because the applying

@@ -37,9 +37,13 @@ func (s *spec) expanded() (*spec, error) {
 		}
 		out.members[i] = m
 	}
+	expandCommand := plan.ExpandCommand
+	if s.expandCommand != nil {
+		expandCommand = s.expandCommand
+	}
 	out.validators = make([]resource.PlanArgv, len(s.validators))
 	for i, v := range s.validators {
-		if v.Bin, v.Args, err = plan.ExpandCommand(v.Bin, v.Args); err != nil {
+		if v.Bin, v.Args, err = expandCommand(v.Bin, v.Args); err != nil {
 			return nil, fmt.Errorf("config set %s: validator: %w", s.name, err)
 		}
 		out.validators[i] = v

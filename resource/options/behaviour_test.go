@@ -93,7 +93,7 @@ func TestGuardsAreBuiltPerApplication(t *testing.T) {
 }
 
 // TestLastStdoutExpectationWins: a guard has one constraint on stdout, and
-// ExpectStdout("") is the one for no output.
+// ExpectStdout("") takes it back.
 func TestLastStdoutExpectationWins(t *testing.T) {
 	all := []GuardOption{ExpectStdout("a"), ExpectStdoutFields("a"), ExpectStdoutLine("a"), ExpectNoStdout(), ExpectStdout("")}
 	for i, last := range all {
@@ -105,8 +105,20 @@ func TestLastStdoutExpectationWins(t *testing.T) {
 			}
 		}
 	}
-	if got := expecting(ExpectStdout("")); !got.StdoutEmpty {
-		t.Errorf("ExpectStdout(\"\") = %+v, want ExpectNoStdout", got)
+	if got := expecting(ExpectStdout("")); !reflect.DeepEqual(got, Guard{}) {
+		t.Errorf("ExpectStdout(\"\") = %+v, want no constraint", got)
+	}
+}
+
+// TestGuardWithoutALineToLookFor: every output has an empty line, so the
+// guard would hold whatever the probe says.
+func TestGuardWithoutALineToLookFor(t *testing.T) {
+	for option, build := range map[string]func(string, []string, ...GuardOption) commandOption{"Unless": Unless, "OnlyIf": OnlyIf} {
+		target := &recorder{}
+		build("probe", nil, ExpectStdoutLine(" "))(target)
+		if got := target.calls[0]; got.method != "ReportMisuse" || !strings.Contains(got.value.(string), option+": ExpectStdoutLine needs a line to look for") {
+			t.Errorf("%s: recorded %v, want misuse", option, got)
+		}
 	}
 }
 

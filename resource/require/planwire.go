@@ -56,7 +56,7 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 	if p.Check == nil {
 		return errors.New("require: missing check")
 	}
-	check, err := p.Check.ExpandHome()
+	check, err := ctx.ExpandGuard(p.Check)
 	if err != nil {
 		return err
 	}

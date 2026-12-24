@@ -92,6 +92,9 @@ func (r *Require) validate() error {
 	case r.check.Name == "":
 		return fmt.Errorf("require %q: missing the command to check with", r.message)
 	}
+	if err := r.check.Validate(); err != nil {
+		return fmt.Errorf("require %q: %w", r.message, err)
+	}
 	return nil
 }
 
@@ -120,27 +123,28 @@ func (r *Require) ensure() error {
 		return nil
 	}
 	answer, err := probe.Run(r.run, r.check)
-	if err != nil {
-		return fmt.Errorf("%s: cannot check: %w", id, err)
-	}
-	if answer.Holds {
+	switch {
+	case err == nil && answer.Holds:
 		logger.Debug("%s holds", id)
 		resource.Note(id, resource.StatusOK)
 		return nil
-	}
-	if r.comesAfterAChange() {
-		logger.Info("dry-run: would check after the changes above: %s", r.message)
+	case r.isPremature():
+		logger.Info("dry-run: does not hold yet, would check after what it depends on: %s", r.message)
 		resource.Note(id, resource.StatusSkipped)
 		return nil
+	case err != nil:
+		return fmt.Errorf("%s: cannot check: %w", id, err)
 	}
 	return r.failure(answer)
 }
 
-// comesAfterAChange reports whether this is a dry run in which something the
-// requirement depends on or watches would change first. The check then looks
-// at a state that will be gone by the time it counts.
-func (r *Require) comesAfterAChange() bool {
-	return resource.DryRun() && (resource.AnyChanged(r.IDs...) || resource.AnyChanged(r.Watch...))
+// isPremature reports whether this is a dry run in which something the
+// requirement depends on or watches would change first, or may do so: what
+// needs other privileges is applied on its own, and this run cannot tell what
+// it would do. The check then looks at a state that may be gone by the time it
+// counts.
+func (r *Require) isPremature() bool {
+	return resource.DryRun() && (resource.AnyChanged(r.IDs...) || resource.AnyChanged(r.Watch...) || !resource.AllNoted(r.IDs...))
 }
 
 func (r *Require) failure(answer probe.Result) error {

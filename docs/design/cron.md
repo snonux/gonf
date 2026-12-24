@@ -113,8 +113,9 @@ schedule must match too, and dropping it removes `legacy_command` from the
 recorded op. A malformed Gonf marker disables both kinds of adoption for
 that apply. `NoCron` adopts nothing by itself: it has no command to compare
 with. `NoCron(name, WithLegacyCommand(cmd))` names one, for a job that is
-retired before every host has gonf's block. An older destination would ignore
-the field on an absent job, so such a plan requires schema 33.
+retired before every host has gonf's block. An older destination refuses the
+field on an absent job, but only when it gets there, so such a plan requires
+schema 33.
 
 Each reconciliation holds an advisory lock for that crontab across its
 read/merge/write transaction. This prevents two Gonf processes from losing

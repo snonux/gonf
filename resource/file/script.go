@@ -40,13 +40,13 @@ func (f *File) checkSyntax(script []byte) error {
 	if interpreter == "" {
 		return fmt.Errorf("file %s: it is no script, its first line names no interpreter (#!/bin/sh)", f.targetPath())
 	}
-	args := parseOnly(interpreter)
+	args := parseOnly(interpreter, script)
 	if args == nil {
 		logger.Debug("%s: no syntax check known for %s", f.targetPath(), interpreter)
 		return nil
 	}
 	err := f.runValidator("syntax check", script, interpreter, args)
-	if probe.NotInstalled(err) {
+	if probe.NotInstalled(interpreter, err) {
 		warn := logger.Warn
 		if resource.DryRun() {
 			warn = logger.Info // the apply may well install it first
@@ -66,22 +66,42 @@ func interpreterOf(script []byte) string {
 		return ""
 	}
 	words := strings.Fields(command)
-	if len(words) != 0 && filepath.Base(words[0]) == "env" {
-		words = slices.DeleteFunc(words[1:], func(w string) bool {
-			return strings.HasPrefix(w, "-") || strings.Contains(w, "=")
-		})
-	}
 	if len(words) == 0 {
 		return ""
+	}
+	if filepath.Base(words[0]) == "env" {
+		return startedByEnv(words)
 	}
 	return words[0]
 }
 
-// parseOnly returns the arguments with which interpreter parses its stdin
-// without running it, nil when gonf knows none. Perl is not among them: its
-// -c runs BEGIN blocks.
-func parseOnly(interpreter string) []string {
+// startedByEnv returns the program that env starts, given the words of its
+// command line. With an option that is not known here it returns env itself,
+// which is an interpreter without a syntax check.
+func startedByEnv(words []string) string {
+	for _, word := range words[1:] {
+		word = strings.TrimPrefix(word, "--split-string=")
+		word = strings.TrimPrefix(word, "-S")
+		switch {
+		case word == "", word == "-", word == "-i", word == "-v", strings.Contains(word, "="):
+		case strings.HasPrefix(word, "-"):
+			return words[0]
+		default:
+			return word
+		}
+	}
+	return ""
+}
+
+// parseOnly returns the arguments with which interpreter parses script from
+// its stdin without running it, nil when gonf knows none. Perl is not among
+// them: its -c runs BEGIN blocks.
+func parseOnly(interpreter string, script []byte) []string {
 	switch name := filepath.Base(interpreter); {
+	case name == "bash" && bytes.Contains(script, []byte("extglob")):
+		// Only with this option are patterns like !(x) syntax. That the
+		// script sets it (shopt -s extglob) has no effect on bash -n.
+		return []string{"-O", "extglob", "-n"}
 	case slices.Contains([]string{"sh", "ash", "bash", "dash", "ksh", "ksh93", "mksh", "oksh", "fish"}, name):
 		return []string{"-n"}
 	case name == "zsh":

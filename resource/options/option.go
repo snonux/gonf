@@ -375,6 +375,15 @@ type Guard struct {
 	StdoutEmpty bool
 }
 
+// Validate refuses a guard that would answer without having looked: the lines
+// of any output end with an empty one.
+func (g *Guard) Validate() error {
+	if g.StdoutLine && strings.TrimSpace(g.ExpectStdout) == "" {
+		return errors.New("ExpectStdoutLine needs a line to look for; for a probe that must print nothing use ExpectNoStdout")
+	}
+	return nil
+}
+
 // expectStdout replaces every constraint on stdout by the one given.
 func (g *Guard) expectStdout(want string, fields, line, empty bool) {
 	g.ExpectStdout, g.StdoutFields, g.StdoutLine, g.StdoutEmpty = want, fields, line, empty
@@ -495,10 +504,11 @@ func ExpectExit(code int) GuardOption {
 }
 
 // ExpectStdout requires trimmed stdout to equal want for the guard to
-// succeed. ExpectStdout("") is ExpectNoStdout. A guard has one constraint on
-// stdout: a later Expect...Stdout option replaces an earlier one.
+// succeed. An empty want is no constraint; ExpectNoStdout is the one for a
+// probe that must print nothing. A guard has one constraint on stdout: a later
+// Expect...Stdout option replaces an earlier one.
 func ExpectStdout(want string) GuardOption {
-	return func(g *Guard) { g.expectStdout(want, false, false, want == "") }
+	return func(g *Guard) { g.expectStdout(want, false, false, false) }
 }
 
 // ExpectNoStdout requires that the guard prints nothing but blanks, as a
@@ -1219,7 +1229,7 @@ func Creates(path string) commandOption {
 // is not installed does not succeed, so the command runs.
 func Unless(name string, args []string, opts ...GuardOption) commandOption {
 	return commandOption(func(target any) {
-		requires(target, "Unless", func(r Guardable) { r.SetUnless(newGuard(name, args, opts...)) })
+		requires(target, "Unless", func(r Guardable) { r.SetUnless(validGuard(target, "Unless", name, args, opts)) })
 	})
 }
 
@@ -1227,8 +1237,18 @@ func Unless(name string, args []string, opts ...GuardOption) commandOption {
 // program is not installed does not succeed, so the command is skipped.
 func OnlyIf(name string, args []string, opts ...GuardOption) commandOption {
 	return commandOption(func(target any) {
-		requires(target, "OnlyIf", func(r Guardable) { r.SetOnlyIf(newGuard(name, args, opts...)) })
+		requires(target, "OnlyIf", func(r Guardable) { r.SetOnlyIf(validGuard(target, "OnlyIf", name, args, opts)) })
 	})
+}
+
+// validGuard builds the guard of option and reports one that makes no sense
+// as misuse of target.
+func validGuard(target any, option, name string, args []string, opts []GuardOption) *Guard {
+	g := newGuard(name, args, opts...)
+	if err := g.Validate(); err != nil {
+		misuse(target, fmt.Errorf("%s: %w", option, err))
+	}
+	return g
 }
 
 // Marker methods: each empty method admits the option type into one resource

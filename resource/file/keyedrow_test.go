@@ -55,6 +55,7 @@ func TestKeyedRowNextToOtherEdits(t *testing.T) {
 func TestKeyedRowRefusals(t *testing.T) {
 	for want, opts := range map[string][]FileOption{
 		"requires a row with a first column":                   {WithKeyedRow("  ")},
+		"a comment is no row":                                  {WithKeyedRow("# a 1")},
 		"the line must start with its key":                     {WithKeyedRow(" a 1")},
 		"must not contain a line break":                        {WithKeyedRow("a 1\nb 2")},
 		`WithKeyedRow "a" is declared with two different`:      {WithKeyedRow("a 1"), WithKeyedRow("a 2")},

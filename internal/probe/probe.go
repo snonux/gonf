@@ -39,10 +39,12 @@ type Result struct {
 // exists and could not be run.
 func Run(run Runner, g *opt.Guard) (Result, error) {
 	stdout, stderr, exitCode, err := run(g.Name, g.Args...)
-	if NotInstalled(err) {
+	switch {
+	case NotInstalled(g.Name, err):
 		return Result{Missing: true, Why: "is not installed"}, nil
-	}
-	if err != nil {
+	case errors.Is(err, fs.ErrNotExist):
+		return Result{}, fmt.Errorf("%w (it exists, but not the interpreter or loader it needs)", err)
+	case err != nil:
 		return Result{}, err
 	}
 	r := Result{Output: strings.TrimSpace(stderr)}
@@ -60,10 +62,16 @@ func Run(run Runner, g *opt.Guard) (Result, error) {
 	return r, nil
 }
 
-// NotInstalled reports whether a command could not start because its program
-// does not exist.
-func NotInstalled(err error) bool {
-	return errors.Is(err, exec.ErrNotFound) || errors.Is(err, fs.ErrNotExist)
+// NotInstalled reports whether err, from running the program name, means that
+// there is no such program. The kernel gives the same error for a script whose
+// interpreter is missing. That script exists, and that it cannot run answers
+// nothing.
+func NotInstalled(name string, err error) bool {
+	if errors.Is(err, fs.ErrNotExist) {
+		_, lookErr := exec.LookPath(name)
+		return lookErr != nil
+	}
+	return errors.Is(err, exec.ErrNotFound)
 }
 
 // stdoutMatches applies g's one constraint on stdout, if it has any.

@@ -51,7 +51,11 @@ the same rules.
   confirm is not the case. A guard often asks a tool that the same apply
   installs first. The shell gives the same answer, with status 127 inside
   `sh -c`, which is why recipes wrapped such guards. A program that exists but
-  cannot be started is still an error.
+  cannot be started is still an error, also when only its interpreter is
+  missing.
+- `ExpectStdout("")` is no constraint, as it always was. A probe that must
+  print nothing takes `ExpectNoStdout`, and `ExpectStdoutLine("")` is a
+  declaration error, because every output has an empty line.
 
 ## `${HOME}` in arguments
 
@@ -60,7 +64,8 @@ destination, as `DestHome` records it. Nothing else in it is. `${HOME}` in the
 middle of an argument mostly belongs to somebody else, for example to the
 script of `sh -c`. This applies to guards, `Require` and validators as well.
 Earlier versions passed such an argument on literally, so plans that use it
-require schema 33.
+require schema 33. A plan that declares an earlier schema was recorded by one
+of them, and its arguments stay literal.
 
 ## Require
 

@@ -110,7 +110,7 @@ func (setHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 		payload.Validators = append(payload.Validators, plan.Argv{Bin: v.Bin, Args: slices.Clone(v.Args)})
 	}
 	op.Payload = payload
-	if _, err := specFromOp(op); err != nil {
+	if _, err := specFromOp(op, plan.ApplyContext{}); err != nil {
 		return plan.Op{}, err
 	}
 	return op, nil
@@ -119,8 +119,8 @@ func (setHandler) ToOp(d resource.PlanDraft) (plan.Op, error) {
 // Apply rebuilds the spec from the op, validates it before any mutation, and
 // runs the same apply as a direct recipe, with the handler's system and
 // outcome store.
-func (h setHandler) Apply(op plan.Op, _ plan.ApplyContext) error {
-	s, err := specFromOp(op)
+func (h setHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
+	s, err := specFromOp(op, ctx)
 	if err != nil {
 		return err
 	}
@@ -133,12 +133,12 @@ func (h setHandler) Apply(op plan.Op, _ plan.ApplyContext) error {
 // plan.ConfigSetPayload (an empty set with no chroot/staging override) for
 // an op whose Payload is nil or mistyped — an op decoded from an arbitrary
 // plan.jsonl — rather than panicking (see plan.PayloadOf's doc comment).
-func specFromOp(op plan.Op) (*spec, error) {
+func specFromOp(op plan.Op, ctx plan.ApplyContext) (*spec, error) {
 	if op.Name == "" {
 		return nil, fmt.Errorf("config_set: missing name")
 	}
 	p := plan.PayloadOf[plan.ConfigSetPayload](op)
-	s := &spec{name: op.Name, chroot: p.Chroot, stagingDir: p.StagingDir, sensitive: op.Sensitive}
+	s := &spec{name: op.Name, chroot: p.Chroot, stagingDir: p.StagingDir, sensitive: op.Sensitive, expandCommand: ctx.ExpandCommand}
 	for _, m := range p.Members {
 		ms, err := memberFromWire(m)
 		if err != nil {

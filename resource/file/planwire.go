@@ -104,7 +104,7 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 		return fmt.Errorf("file: missing path")
 	}
 	p := plan.PayloadOf[plan.FilePayload](op)
-	validation, err := validationOptions(p)
+	validation, err := validationOptions(p, ctx)
 	if err != nil {
 		return err
 	}
@@ -126,6 +126,9 @@ func (planHandler) Apply(op plan.Op, ctx plan.ApplyContext) error {
 	}
 	shared = append(shared, validation...)
 	if p.EditsLines() {
+		if ctx.Predates(plan.VersionNativePatterns) {
+			shared = append(shared, opt.ToFileOptions(resetAttributes)...)
+		}
 		return applyFileLines(path, op, p, shared)
 	}
 	return applyFileContent(path, op, p, shared, ctx)
@@ -161,10 +164,10 @@ func sharedOptions(op plan.Op) ([]opt.FileOption, error) {
 // ${HOME} in their arguments as for a command. Ensure checks them before it
 // touches anything, which also covers a hand-authored plan that recording
 // could not have produced.
-func validationOptions(p plan.FilePayload) ([]opt.FileOption, error) {
+func validationOptions(p plan.FilePayload, ctx plan.ApplyContext) ([]opt.FileOption, error) {
 	var opts []opt.FileOption
 	add := func(option func(string, []string) opt.FileOption, bin string, args []string) error {
-		bin, args, err := plan.ExpandCommand(bin, args)
+		bin, args, err := ctx.ExpandCommand(bin, args)
 		if err != nil {
 			return fmt.Errorf("file: validator: %w", err)
 		}

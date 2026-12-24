@@ -293,7 +293,8 @@ and makes up for that order by undoing the change when the check fails.
 
 - The previous file is read before the change and written back with its mode
   and owner; a symlink is linked again, a new file removed. Anything else at
-  the path (a FIFO, a directory) could not be put back and is refused.
+  the path (a FIFO, a directory) could not be put back and is refused. So is,
+  without root, a file of another owner or of a group the account is not in.
 - The check runs on every apply, whether or not the file changed. An apply
   killed between the two steps leaves an unchecked file, and nothing would
   tell the next one.
@@ -315,6 +316,8 @@ Only interpreters that can parse without running anything are used
 unknown interpreter means no check, not a refusal, and one that is not
 installed yet means a warning, because the same plan may install it. A file
 without a `#!` line is refused, since the kernel could not run it as a script.
+`bash -n` gets `-O extglob` when the script mentions that option: patterns like
+`!(x)` are syntax only while it is on, and a `shopt` in the script is not run.
 
 `WithParents` creates the directories above the file with mode `0755`,
 whatever the umask. They are not resources: nothing manages them afterwards,

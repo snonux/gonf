@@ -136,20 +136,25 @@ func ApplyWithContext(ctx context.Context, ops []Op, facts Facts, planDir string
 	}
 
 	defer gexec.BindContext(ctx)()
-	return applyBody(ctx, body, facts, planDir)
+	return applyBody(ctx, body, ApplyContext{
+		PlanDir: planDir,
+		Facts:   facts,
+		Version: ops[0].Version,
+		Runners: runners.FromContext(ctx),
+	})
 }
 
 // applyBody applies the sorted, pre-flighted plan body line by line. ctx is
 // checked before each line so a canceled apply starts no further op; a
 // command already running is stopped through the internal/exec binding set
-// up by ApplyWithContext. ctx also carries this run's injected backend
-// runners, if any (internal/runners.WithSet), which applyLine reads back out
-// (internal/runners.FromContext) to populate each op's ApplyContext.Runners
-// — a value scoped to this one call, never a package-global. The change gates
-// it fires, or stops short of, are remembered across applies (owed.go), and
-// what an op creates gets its SELinux label (labels.go).
-func applyBody(ctx context.Context, body []planLine, facts Facts, planDir string) error {
-	owed := trackOwed(ctx, body, facts)
+// up by ApplyWithContext. shared is what the handlers of all ops get. Its
+// Runners are the backend runners a test attached to ctx
+// (internal/runners.WithSet), a value scoped to this one call and never a
+// package-global; they are nil in every real apply. The change gates the body
+// fires, or stops short of, are remembered across applies (owed.go), and what
+// an op creates gets its SELinux label (labels.go).
+func applyBody(ctx context.Context, body []planLine, shared ApplyContext) error {
+	owed := trackOwed(ctx, body, shared.Facts)
 	completed := false // stays false when an op fails or panics
 	defer func() { owed.finish(completed) }()
 	relabel := trackLabels(ctx)
@@ -161,7 +166,7 @@ func applyBody(ctx context.Context, body []planLine, facts Facts, planDir string
 			return fmt.Errorf("plan: apply %s before line %d: %w", stopCause(err), l.line, err)
 		}
 		step := func() error {
-			return relabel.during(func() error { return applyLine(ctx, l.op, facts, planDir, &stack) })
+			return relabel.during(func() error { return applyLine(ctx, l.op, shared, &stack) })
 		}
 		apply := step
 		if whenActive(stack) {
@@ -371,7 +376,7 @@ func kahnStable(run []planLine, indeg []int, waiters [][]int) ([]planLine, error
 	return sorted, nil
 }
 
-func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[]bool) error {
+func applyLine(ctx context.Context, op Op, shared ApplyContext, stack *[]bool) error {
 	active := whenActive(*stack)
 
 	switch op.Op {
@@ -379,7 +384,7 @@ func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[
 		ok := false
 		if active {
 			var err error
-			ok, err = evalAll(op.All, facts)
+			ok, err = evalAll(op.All, shared.Facts)
 			if err != nil {
 				return err
 			}
@@ -387,7 +392,7 @@ func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[
 			// (requirement scopes are host-fact only, so the outcome cannot
 			// change mid-apply); this is a defensive second check.
 			if !ok && op.Require != "" {
-				return requirementError(op, facts)
+				return requirementError(op, shared.Facts)
 			}
 		}
 		*stack = append(*stack, active && ok)
@@ -407,7 +412,7 @@ func applyLine(ctx context.Context, op Op, facts Facts, planDir string, stack *[
 	if !active {
 		return nil
 	}
-	return applyActiveWithFacts(ctx, op, planDir, facts)
+	return applyActive(ctx, op, shared)
 }
 
 func whenActive(stack []bool) bool {
@@ -425,28 +430,20 @@ func whenActive(stack []bool) bool {
 // the kind-neutral resource core and resource/options, e.g. for the apply
 // report and PathOptions/GuardOptions below; see Handler in
 // handler.go for the layering.)
-func applyActive(op Op, planDir string) error {
-	return applyActiveWithFacts(context.Background(), op, planDir, Facts{})
-}
-
-// applyActiveWithFacts builds op's ApplyContext and dispatches to its
-// handler. Runners comes from ctx (internal/runners.FromContext): nil in
-// every real apply, or the *runners.Set a test attached to ctx via
-// internal/runners.WithSet before calling ApplyWithContext, scoped to this
-// one call only.
 //
-// PlanDir is planDir, except for an op whose blob is a sealed sticky-dir
-// ref an elevated push chunk decrypted into its private run dir
-// (internal/cli, task 0g2): internal/sealeddir.Resolve maps exactly those
+// The handler gets shared, but with another PlanDir for an op whose blob is a
+// sealed sticky-dir ref an elevated push chunk decrypted into its private run
+// dir (internal/cli, task 0g2): internal/sealeddir.Resolve maps exactly those
 // refs to that private directory, so they are never read from the login
 // user's sticky dir, while the chunk's other refs still are. Without such
-// an override on ctx, Resolve returns planDir unchanged.
-func applyActiveWithFacts(ctx context.Context, op Op, planDir string, facts Facts) error {
-	if h, ok := HandlerFor(op.Op); ok {
-		dir := sealeddir.Resolve(ctx, op.Blob, planDir)
-		return h.Apply(op, ApplyContext{PlanDir: dir, Facts: facts, Runners: runners.FromContext(ctx)})
+// an override on ctx, Resolve returns the plan's own directory.
+func applyActive(ctx context.Context, op Op, shared ApplyContext) error {
+	h, ok := HandlerFor(op.Op)
+	if !ok {
+		return fmt.Errorf("unknown op %q", op.Op)
 	}
-	return fmt.Errorf("unknown op %q", op.Op)
+	shared.PlanDir = sealeddir.Resolve(ctx, op.Blob, shared.PlanDir)
+	return h.Apply(op, shared)
 }
 
 // PathOptions converts what every op with a destination path shares (mode,

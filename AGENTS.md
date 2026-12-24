@@ -189,6 +189,10 @@ SELinux label. Both only work when every kind takes part:
 - A command a recipe decides by (a guard, a requirement) runs through
   `internal/probe`, so that the `Expect*` options and a missing program mean
   the same everywhere.
+- When a new schema version changes what an existing op says, the plan handler
+  asks `ctx.Predates(version)` and applies an older plan as it was meant.
+  `TestOlderPlansKeepTheirMeaning` (`api/native_patterns_test.go`) has the
+  cases so far.
 
 ## Registration-time contract
 Library code never ends the process: there is no `logger.Fatal`, and no

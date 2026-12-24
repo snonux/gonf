@@ -122,5 +122,6 @@ func sharedConf(path string, settings [][2]string, edits []options.FileOption, e
 		keys[i] = s[0]
 	}
 	all := append([]options.FileOption{RootOwned, WithName(path + ":" + strings.Join(keys, ","))}, edits...)
-	return file.Present(path, append(all, opts...)...)
+	all = append(all, opts...)
+	return file.Present(path, refuseAbsent(all, fmt.Errorf("IsAbsent would remove all of %s; retire single lines with WithoutLine", path))...)
 }
