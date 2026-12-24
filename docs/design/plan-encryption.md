@@ -917,7 +917,7 @@ killed chunk's leftover falls to `NewSealedApplyRunDir`'s dead-PID sweep.
 **PlanDir resolution.** `plan.ApplyWithContext` still takes one `planDir`
 (the sticky dir). The private dir travels on the apply's context
 (`internal/sealeddir.With`, an unexported key an external module cannot
-set), and `plan`'s `applyActiveWithFacts` gives an op whose `Blob` is one of
+set), and `plan`'s `applyActive` gives an op whose `Blob` is one of
 the decrypted refs the private dir as its `ApplyContext.PlanDir`
 (`sealeddir.Resolve`); every other op keeps the sticky dir. `resource/file`
 and `resource/dir` are unchanged.

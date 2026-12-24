@@ -1130,8 +1130,8 @@ passing in that second case, confirming they would not have caught this
 regression on their own.
 
 `resource/file/planwire.go`'s `planHandler.ToOp`/`Apply` and every helper
-(`validatePlanValidation`, `planLines`, `applyFileLines`, `applyFileContent`,
-`fileContentOptions`, `fileContent`) now build or take a `plan.FilePayload`
+(`planLines`, `applyFileLines`, `applyFileContent`, `fileContentOptions`,
+`fileContent`) now build or take a `plan.FilePayload`
 instead of reading/writing the twelve fields on `Op` directly, following the
 same comma-ok-in-`Apply` contract every earlier slice established.
 `plan.OpPayloadExamples()` gained a `KindFile` entry (not `KindEnsureFile`);

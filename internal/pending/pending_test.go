@@ -6,9 +6,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
-	"strings"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -384,7 +385,8 @@ func TestCurrentBoot(t *testing.T) {
 }
 
 // The systems do not agree on the type of kern.boottime, and a wrong guess is
-// only minutes off. Their sysctl(8) knows; its output ends with the date.
+// only minutes off. Their sysctl(8) knows; the first number it prints is the
+// time in seconds, "1798142360" or "{ sec = 1798142360, usec = 0 } ...".
 func TestCurrentBootMatchesSysctl(t *testing.T) {
 	if runtime.GOOS == "linux" {
 		t.Skip("Linux has no kern.boottime")
@@ -393,11 +395,11 @@ func TestCurrentBootMatchesSysctl(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	text := strings.TrimSpace(string(out))
-	want, err := time.ParseInLocation(time.ANSIC, text[max(0, len(text)-len(time.ANSIC)):], time.Local)
+	seconds, err := strconv.ParseInt(regexp.MustCompile(`\d+`).FindString(string(out)), 10, 64)
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("sysctl says %q: %v", out, err)
 	}
+	want := time.Unix(seconds, 0)
 	if got := currentBoot().Began; got.Sub(want).Abs() > 2*time.Second {
 		t.Errorf("the boot began at %v, sysctl says %v", got, want)
 	}
