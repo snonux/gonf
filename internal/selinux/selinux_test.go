@@ -129,7 +129,12 @@ func TestRestoreInputIsUnderstood(t *testing.T) {
 
 // Ctrl-C in a terminal signals its whole foreground process group.
 func TestRestoreHasItsOwnProcessGroup(t *testing.T) {
-	report, err := restoreWith(script(t, "ps -o pgid= -p $$ | tr -d ' '"), nil)
+	// A minimal Linux has no ps, and other systems have no /proc.
+	report, err := restoreWith(script(t, `if [ -r /proc/$$/stat ]; then
+	cut -d ' ' -f 5 "/proc/$$/stat"
+else
+	ps -o pgid= -p $$ | tr -d ' '
+fi`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

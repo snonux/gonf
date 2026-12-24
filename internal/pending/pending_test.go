@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -378,6 +380,26 @@ func TestCurrentBoot(t *testing.T) {
 	}
 	if hasID := boot.ID != ""; hasID != (runtime.GOOS == "linux") {
 		t.Errorf("boot id %q on %s", boot.ID, runtime.GOOS)
+	}
+}
+
+// The systems do not agree on the type of kern.boottime, and a wrong guess is
+// only minutes off. Their sysctl(8) knows; its output ends with the date.
+func TestCurrentBootMatchesSysctl(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("Linux has no kern.boottime")
+	}
+	out, err := exec.Command("sh", "-c", "PATH=$PATH:/sbin:/usr/sbin; sysctl -n kern.boottime").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.TrimSpace(string(out))
+	want, err := time.ParseInLocation(time.ANSIC, text[max(0, len(text)-len(time.ANSIC)):], time.Local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := currentBoot().Began; got.Sub(want).Abs() > 2*time.Second {
+		t.Errorf("the boot began at %v, sysctl says %v", got, want)
 	}
 }
 
