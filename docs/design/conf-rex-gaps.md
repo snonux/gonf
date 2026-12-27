@@ -1,7 +1,7 @@
 # Replacing `~/git/conf` Rex with gonf — gap audit
 
-Refreshed 2026-12-24 against **gonf v0.28.1**; this release supports plan
-schema 33. This document is the canonical plan for porting the
+Refreshed 2026-12-27 against **gonf v0.28.2** (plan schema 33).
+This document is the canonical plan for porting the
 [`~/git/conf`](https://codeberg.org/snonux/conf)
 Rexfiles to gonf. Earlier revisions claimed gonf "still lacks Rex-style sudo/doas"
 and that pkg/service/cron "fleet still needs transport" — both are **stale**:
@@ -31,11 +31,11 @@ compute any content Perl closures could (see
   (the wrapper resolves its own checkout, changes into `gonf/` so the
   `gonf/secrets` root resolves, and passes its arguments through verbatim;
   it works from any directory, conf 63e83a8).
-- **One consumer module per repository**, depending on `git.buetow.org/gonf`
-  (conf and dotfiles upgrade to v0.28.1 with this release; each consumer
-  upgrade is a deliberate compatibility change). Multi-Rexfile composition
-  maps to Go packages + `RegisterMethods` / `RegisterGroup` + `Aggregate` /
-  `AggregateTasks` (in conf's `gonf/tasks/tasks.go`), not to multiple Rexfiles.
+- **One consumer module per repository**, depending on `git.buetow.org/gonf`.
+  Conf and dotfiles each pin their own version and upgrade independently.
+  To combine tasks from multiple Rexfiles, use Go packages with
+  `RegisterMethods` / `RegisterGroup` and `Aggregate` / `AggregateTasks`
+  (in conf's `gonf/tasks/tasks.go`).
 - **Inventory lives in the consumer** (`Host` / `Cluster` / `Fleet` with
   `WithSSHUser` / `WithSSHPort` / `WithPrivilege` / `WithGOOS` / `WithGOARCH` /
   `WithValue`); the gonf library stays inventory-free.
@@ -84,9 +84,9 @@ One plan engine serves local and remote runs, so a recipe cannot diverge between
 
 ## Current capability matrix
 
-Status against every conf Rex primitive in v0.28.1 (plan schema 33):
+Status against every conf Rex primitive in v0.28.2 (plan schema 33):
 
-| Conf Rex capability | gonf v0.28.1 | Status |
+| Conf Rex capability | gonf v0.28.2 | Status |
 |---------------------|--------------|--------|
 | `group x => 'h:2', …`, `user`, `parallelism 5` | `Host(name, WithSSHUser, WithSSHHost, WithSSHPort, WithSSHIdentity)` + `Cluster(name, hosts…)`, `cluster.Parallel(n)`; `gonf hosts`/`clusters`/`fleets` | **Done** |
 | `sudo TRUE` / `auth for => group (user, sudo)` | `Task(…, Privileged())` (or `RequiresRoot`) + `Host(WithPrivilege(PrivilegeSudo|Doas|None))`; apply splits plain/elevated chunks; remote elevated chunk wraps `sudo -n gonf apply` / `doas gonf apply`; `-privilege=none` + elevated op refuses to push | **Done** |
@@ -452,7 +452,7 @@ so the plan has no login-owned `/tmp` secret staging step.
 For this document:
 
 - Every capability row names the gonf API that exists today (verified
-  against v0.28.1, plan schema 33) — no "fleet needs transport" or
+  against v0.28.2, plan schema 33) — no "fleet needs transport" or
   missing-feature claims survive.
 - All Rexfiles (four tracked, plus the retired `f3s/garage` one) are
   inventoried and every task appears exactly once in the

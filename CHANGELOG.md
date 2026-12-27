@@ -3,7 +3,10 @@
 Release notes for gonf. Each release is also an annotated `v*` tag; for
 releases before v0.17.0 the tag message and the git log are the notes.
 
-## Unreleased
+## v0.28.2 (2026-12-27)
+
+This patch fixes symlink handling, plan snapshots, pending reloads and
+`gonf-desc`. The plan schema stays at 33.
 
 - `gonf-desc -o ./desc_gen.go` keeps its output on repeated runs. The
   generator now skips its own file and checks platform suffixes by filename.
