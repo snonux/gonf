@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 
 	"git.buetow.org/gonf/internal/linktarget"
 	"git.buetow.org/gonf/internal/logger"
@@ -123,15 +122,10 @@ var errTargetMissing = errors.New("target does not exist")
 
 // assertSymlinkTargetExists reports an error if resolving target from linkPath
 // would yield a dangling symlink.
-// Trailing slashes of target are trimmed so Rex-style "dir/" and "file/"
-// targets still resolve when the entry exists.
+// Check the target exactly as os.Symlink will store it. A trailing slash
+// requires a directory even when the path without it names a regular file.
 func assertSymlinkTargetExists(linkPath, target string) error {
-	resolved := strings.TrimRight(target, "/")
-	if resolved == "" {
-		resolved = "/" // target is the filesystem root
-	}
-
-	if err := linktarget.Stat(linkPath, resolved); err != nil {
+	if err := linktarget.Stat(linkPath, target); err != nil {
 		if os.IsNotExist(err) {
 			return fmt.Errorf("symlink %s: refusing broken link to %q (%w)", linkPath, target, errTargetMissing)
 		}
