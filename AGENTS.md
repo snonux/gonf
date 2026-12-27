@@ -66,7 +66,9 @@ exceptions are the conditional recipes, which may return an empty `Multi`
 - `api.EnsureDir` in direct (non-recording) mode registers nothing when the
   path already is a directory on the controller (a symlink to a directory
   counts); otherwise it delegates to `api.Dir`. `api.LinkIfExists` in direct
-  mode always delegates (to `api.Link` or `api.NoLink`).
+  mode delegates to `api.Link` for a present target and to `api.NoLink` for
+  a missing one. Other lookup errors are declaration errors. The helper
+  registers nothing and returns an empty `Multi`.
 - `api.SecretFile` delegates to the registering `file.PresentSecret` once its
   secret resolved; when the resolution fails it registers nothing and returns
   an empty `Multi`, because the stashed secret error already fails the record
