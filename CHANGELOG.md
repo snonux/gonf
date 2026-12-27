@@ -11,6 +11,9 @@ releases before v0.17.0 the tag message and the git log are the notes.
 - When plan branches manage the same destination, each keeps its own
   snapshot. A skipped branch could overwrite a large file, directory tree
   or filtered glob that the matching branch would install.
+- When a second task using `WithLiveValidation` fails before writing the same
+  file, the summary keeps the first change and the next apply catches up on
+  its pending reload. The error says which operation left the file untouched.
 
 ## v0.28.1 (2026-12-24)
 

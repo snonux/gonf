@@ -298,8 +298,9 @@ and makes up for that order by undoing the change when the check fails.
 - The check runs on every apply, whether or not the file changed. An apply
   killed between the two steps leaves an unchecked file, and nothing would
   tell the next one.
-- An undone change is no change: nothing gated on it runs, now or later
-  (`resource.Undone`, [change-gates.md](change-gates.md)).
+- No action runs for a change that was undone. If an earlier operation
+  changed the same file, its change still counts for the summary and any
+  pending action (`resource.TrackChange`, [change-gates.md](change-gates.md)).
 - For a moment the refused file is live. That is the price, and the reason
   why `WithValidation` stays the better choice wherever a candidate works.
 - A dry run cannot do it, because it does not write the file.

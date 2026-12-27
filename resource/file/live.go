@@ -46,11 +46,12 @@ func (f *File) convergeLive() error {
 	if err != nil {
 		return fmt.Errorf("WithLiveValidation has to be able to undo a change: %w", err)
 	}
+	undone := resource.TrackChange(f.reportID(before.path))
 	if err = f.converge(); err == nil {
 		err = f.runValidator("live validation", nil, f.live.Bin, f.live.Args)
 	}
 	if err != nil {
-		return f.undo(before, err)
+		return before.undo(err, undone)
 	}
 	return nil
 }
@@ -107,10 +108,10 @@ func (p previousFile) checkOwner() error {
 }
 
 // undo puts the file p remembers back and returns cause, saying in which
-// state the path is now. Unless that fails, what watches f has nothing to act
-// on (resource.Undone).
-func (f *File) undo(p previousFile, cause error) error {
-	done := "this apply had not changed " + p.path
+// state the path is now. Only a successful undo retracts this operation's
+// change from the report and the gates watching it.
+func (p previousFile) undo(cause error, undone func()) error {
+	done := "this operation had not changed " + p.path
 	if !p.untouched() {
 		if err := p.restore(); err != nil {
 			return fmt.Errorf("%w; undoing the change of %s failed: %v", cause, p.path, err)
@@ -120,7 +121,7 @@ func (f *File) undo(p previousFile, cause error) error {
 			done = "the new " + p.path + " was removed again"
 		}
 	}
-	resource.Undone(f.reportID(p.path))
+	undone()
 	return fmt.Errorf("%w; %s", cause, done)
 }
 

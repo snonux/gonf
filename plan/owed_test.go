@@ -237,6 +237,49 @@ func TestUndoneChangeKeepsAnEarlierOneOfTheSameFile(t *testing.T) {
 	}
 }
 
+// The second op may fail before announcing a change (candidate validation)
+// or after announcing it but before noting it (owner lookup during a write).
+// In either case the last change note still belongs to the first op.
+func TestFailedWriteKeepsAnEarlierChangeOfTheSameFile(t *testing.T) {
+	for _, failure := range []string{"candidate", "owner"} {
+		t.Run(failure, func(t *testing.T) {
+			h := newOwedHost(t)
+			path := filepath.Join(t.TempDir(), "conf")
+			first, second := contentOp(path, "v2"), checkedOp(path, "v3", false)
+			reload := onChange("reload", first.ID)
+			want := "validation by false failed"
+			if failure == "candidate" {
+				p := second.Payload.(plan.FilePayload)
+				p.ValidationBin, p.ValidationArgs = "false", []string{options.CandidatePath}
+				second.Payload = p
+			} else {
+				second.Owner = "no-such-user"
+				want = "failed to lookup user " + second.Owner
+			}
+			err := h.mustFail(first, second, reload)
+			if !strings.Contains(err.Error(), want) {
+				t.Fatalf("unexpected failure: %v", err)
+			}
+			if !strings.Contains(err.Error(), "this operation had not changed "+path) {
+				t.Errorf("error does not describe the second operation: %v", err)
+			}
+			if got, err := os.ReadFile(path); err != nil || string(got) != "v2" {
+				t.Fatalf("file = %q (%v), want v2", got, err)
+			}
+			var summary strings.Builder
+			resource.PrintSummary(&summary)
+			if !strings.Contains(summary.String(), " 1 changed") || !resource.AnyChanged(first.ID) {
+				t.Errorf("lost the first change: %s", summary.String())
+			}
+			h.wantMarkers(1)
+			h.mustRun([]string{"reload"}, first, reload)
+			h.mustRun(nil, first, reload)
+			h.mustFail(second, reload) // no earlier change to keep
+			h.wantMarkers(0)
+		})
+	}
+}
+
 // A change that a live validation took back leaves nothing to act on.
 func TestUndoneChangeOwesNothing(t *testing.T) {
 	h := newOwedHost(t)

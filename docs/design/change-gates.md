@@ -77,10 +77,13 @@ only reads it.
   call. `resource.Mutate` and `resource.Converge` do that. A kind that mutates
   in another way calls it itself, with the ID it notes later.
   `TestChangesAreAnnouncedFirst` checks every kind of file change.
-- **Take back.** A kind that undoes its change calls `resource.Undone(id)`, as
-  `WithLiveValidation` does when it puts the old file back. Otherwise the next
-  apply would restart a daemon for a change that is not there. Only the last
-  change of that ID is taken back. An earlier one in the same apply stands.
+- **Take back.** A kind that undoes a change it just noted calls
+  `resource.Undone(id)`. A write can also fail after the announcement but
+  before the note. For that reason `WithLiveValidation` saves the report
+  position with `undone := resource.TrackChange(id)` before trying the write.
+  Once the original file is back in place, `undone()` takes back only this
+  operation's change. If a previous operation changed the same file, its
+  note and any marker it still needs remain.
 - **Name its own steps.** `SystemdTimer` reloads systemd only when it wrote a
   unit file, inside one op. Its handler implements `plan.PartWatcher` and
   returns the IDs of those files, so that reload is remembered, too.

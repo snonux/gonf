@@ -148,17 +148,17 @@ func TestLiveValidationOfAnUnchangedFile(t *testing.T) {
 	h := newLiveHost(t)
 	path := h.write(t, "a.conf", "broken", 0o640)
 	before, _ := os.Stat(path)
-	wantError(t, Ensure(path, WithContent("broken"), h.live()), "refused: broken", "this apply had not changed "+path)
+	wantError(t, Ensure(path, WithContent("broken"), h.live()), "refused: broken", "this operation had not changed "+path)
 	if after, _ := os.Stat(path); !os.SameFile(before, after) {
 		t.Error("the unchanged file was written")
 	}
-	wantError(t, Ensure(h.path("gone"), IsAbsent, h.live()), "this apply had not changed")
+	wantError(t, Ensure(h.path("gone"), IsAbsent, h.live()), "this operation had not changed")
 }
 
 func TestLiveValidationWhenTheChangeItselfFails(t *testing.T) {
 	h := newLiveHost(t)
 	path := h.write(t, "a.conf", "old", 0o600)
-	wantError(t, Ensure(path, WithContent("new"), WithOwner("no-such-user"), h.live()), "no-such-user", "this apply had not changed")
+	wantError(t, Ensure(path, WithContent("new"), WithOwner("no-such-user"), h.live()), "no-such-user", "this operation had not changed")
 	h.wantOnly(t, "a.conf", "old", 0o600)
 }
 
