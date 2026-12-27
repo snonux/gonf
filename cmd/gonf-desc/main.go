@@ -65,10 +65,7 @@ func run(dir, out string, check bool) error {
 	if err != nil {
 		return err
 	}
-	path := out
-	if dir != "." {
-		path = dir + string(os.PathSeparator) + out
-	}
+	path := gendesc.OutputPath(dir, out)
 	if check {
 		cur, err := os.ReadFile(path)
 		if err != nil && !os.IsNotExist(err) {

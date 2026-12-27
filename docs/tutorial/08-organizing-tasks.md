@@ -103,11 +103,12 @@ func (Web) DescLogrotate() string { return "Rotates the web server logs (OpenBSD
 
 A hand-written `DescX` always wins; `Backup` below uses them. Run
 `go generate ./...` after editing a doc comment, or `gonf-desc -check` in CI
-to catch a stale file.
+to catch a stale file. With `-o ./desc_gen.go` the generator skips its own
+output on every run, just as it does with the default filename.
 
 If a package's task structs are declared only for one OS (in files such as
 `tasks_linux.go`), write the generated file for that OS too:
-`gonf-desc -o desc_linux.go` makes a file that Go builds only on Linux.
+`gonf-desc -o desc_linux.go` makes a file that Go builds on Linux and Android.
 
 ### Needs with method expressions
 

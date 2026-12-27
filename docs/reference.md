@@ -215,6 +215,9 @@ func (Unattended) StampDir() { EnsureDir("/var/lib/unattended-upgrade", RootPriv
 has a doc comment and no hand-written `DescX`: the first sentence, method
 name and final period dropped, first letter upper case ("Ensures the
 /var/lib/unattended-upgrade stamp directory"). A hand-written `DescX` wins.
+`-o` names the output file relative to the recipe directory. Both
+`-o desc_gen.go` and `-o ./desc_gen.go` exclude that file from the input
+on each run, so generated companions never count as hand-written ones.
 `gonf-desc -check` exits 1 when the file is stale.
 
 The generated file has no build constraint line, so it builds wherever its
