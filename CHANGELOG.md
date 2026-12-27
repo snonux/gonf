@@ -15,6 +15,9 @@ releases before v0.17.0 the tag message and the git log are the notes.
 - Direct `LinkIfExists` and `SymlinkMap` now preserve the destination and
   report lookup errors such as a symlink loop. Only a missing target
   triggers removal.
+- `LinkIfExists` and `SymlinkMap` preserve `..` through symlinked directories
+  in link names and targets. Cleaning those paths could remove an unrelated
+  file or hide a lookup error.
 - When plan branches manage the same destination, each keeps its own
   snapshot. A skipped branch could overwrite a large file, directory tree
   or filtered glob that the matching branch would install.

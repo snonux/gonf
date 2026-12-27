@@ -184,6 +184,93 @@ func TestLinkIfExistsAndSymlinkMap(t *testing.T) {
 	}
 }
 
+func TestLinkIfExistsParentTraversal(t *testing.T) {
+	for _, mode := range []string{"Apply", "Run"} {
+		t.Run(mode, func(t *testing.T) {
+			ResetForTest()
+			t.Cleanup(ResetForTest)
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			mustMkdirAll(t, dir+"/real/sub")
+			writeTestFile(t, dir+"/real/note", "hello")
+			if err := os.Symlink("real/sub", dir+"/alias"); err != nil {
+				t.Fatal(err)
+			}
+			// Cleaning alias/.. would send the removal to an unrelated file.
+			names := []string{"link", "mapped", "parent", "home"}
+			for _, name := range names {
+				writeTestFile(t, dir+"/"+name, "original")
+			}
+			declare := func() {
+				LinkIfExists(dir+"/alias/../link", "note")
+				SymlinkMap(dir, "alias/../mapped", "note")
+				SymlinkMap("~/alias/..", "parent", "~/alias/../note")
+				LinkIfExists(DestHome()+"/alias/../home", dir+"/alias/../note")
+			}
+			if err := applyLinkRecipe(mode, declare); err != nil {
+				t.Fatal(err)
+			}
+			for _, name := range names {
+				if got, err := os.ReadFile(dir + "/" + name); err != nil || string(got) != "original" {
+					t.Errorf("unrelated %s = %q, %v", name, got, err)
+				}
+				path := dir + "/real/" + name
+				want := "note"
+				if name == "parent" || name == "home" {
+					want = dir + "/alias/../note"
+				}
+				if got, err := os.Readlink(path); err != nil || got != want {
+					t.Errorf("Readlink(%s) = %q, %v, want %q", path, got, err, want)
+				}
+				if got, err := os.ReadFile(path); err != nil || string(got) != "hello" {
+					t.Errorf("through %s = %q, %v", path, got, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLinkIfExistsTargetTraversalErrors(t *testing.T) {
+	for _, mode := range []string{"Apply", "Run"} {
+		for _, tc := range []struct {
+			target string
+			want   error
+		}{
+			{"loop/../note", syscall.ELOOP},
+			{"file/../missing", syscall.ENOTDIR},
+			{"file/", syscall.ENOTDIR},
+		} {
+			t.Run(mode+"/"+tc.target, func(t *testing.T) {
+				ResetForTest()
+				t.Cleanup(ResetForTest)
+				dir := t.TempDir()
+				if err := os.Symlink("loop", dir+"/loop"); err != nil {
+					t.Fatal(err)
+				}
+				writeTestFile(t, dir+"/file", "target")
+				dst := dir + "/link"
+				writeTestFile(t, dst, "original")
+				err := applyLinkRecipe(mode, func() { LinkIfExists(dst, dir+"/"+tc.target) })
+				if !errors.Is(err, tc.want) {
+					t.Errorf("got %v, want %v", err, tc.want)
+				}
+				if got, err := os.ReadFile(dst); err != nil || string(got) != "original" {
+					t.Errorf("destination = %q, %v, want original bytes", got, err)
+				}
+			})
+		}
+	}
+}
+
+func applyLinkRecipe(mode string, declare func()) error {
+	if mode == "Run" {
+		Task("links", "", declare)
+		return Run("links")
+	}
+	declare()
+	return Apply()
+}
+
 func TestLinkIfExistsLookupError(t *testing.T) {
 	for _, mode := range []string{"Apply", "Run"} {
 		t.Run(mode, func(t *testing.T) {

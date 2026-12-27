@@ -153,7 +153,9 @@ SymlinkMap(Home("bin"),
 `SymlinkMap` takes alternating `name, target` strings under `parent`.
 The direct probe, the plan handler and symlink validation share the same
 lookup. Relative targets start at each link's directory. The kernel follows
-symlinks before evaluating `..`, so the lookup keeps those components intact.
+symlinks before evaluating `..`. Both helpers expand a leading `~` without
+cleaning the remaining path. They preserve `..` in the link path, including
+the map parent and name, and in absolute and relative targets.
 Only a missing target selects `NoLink`. Any other lookup failure stops
 the plan at apply time. In direct mode the helper reports a declaration
 error and returns an empty `Multi` without registering a resource.

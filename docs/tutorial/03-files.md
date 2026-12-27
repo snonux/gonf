@@ -298,7 +298,9 @@ forms above:
   target such as `gonfy.txt`, gonf looks in the link's own directory
   and keeps the relative name in the symlink. If Gonfy lacks permission
   to look up the target, gonf reports the error and leaves the destination
-  alone. Only a missing target triggers removal.
+  alone. Only a missing target triggers removal. If `current` points to
+  `lodge/room`, a link named `current/../portrait` goes in `lodge`.
+  The filesystem follows `current` before stepping up one directory.
 
 ```text
 $ ./gonf toolbox

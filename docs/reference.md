@@ -370,8 +370,8 @@ Predicate helpers for `When`: `ProfileIs(p...)`, `And(...)`, `Or(...)`.
 | `WhenHostname(s \| List(...), fn)` | `when_begin{hostname_contains}` around `fn`; a list gives one block per entry. An empty or whitespace-only entry is a declaration error, never a match-all guard: the whole call then records and runs nothing | runs `fn` when the local hostname contains `s` (case insensitive) |
 | `EnsureDir(path, opts...)` | `ensure_dir`: destination creates it only if missing | `Dir` only when the path is not already a directory |
 | `EnsureFile(path, opts...)` | `ensure_file`: creates an empty regular file if missing; keeps existing bytes, converges explicit mode/owner/group | same |
-| `LinkIfExists(path, target)` | `link_if_exists` checks the target from the link's directory on the destination | same check at declaration, `Link` if present, `NoLink` if missing, declaration error on other failures |
-| `SymlinkMap(parent, name, target, ...)` | one `link_if_exists` per pair | one `LinkIfExists` per pair, relative to each link's directory |
+| `LinkIfExists(path, target)` | `link_if_exists` checks from the link's directory on the destination, preserving `..` in both paths | same check at declaration, `Link` if present, `NoLink` if missing, declaration error on other failures |
+| `SymlinkMap(parent, name, target, ...)` | one `link_if_exists` per pair, preserving `..` in parent and name | one `LinkIfExists` per pair, relative to each link's directory |
 | `InstallFile(dst, src, opts...)` | `File(dst, WithSource(src))`, default mode `0640` | same |
 | `Script(path, src, opts...)` | `File(path, WithSource(src), WithMode(0o755), WithParents, WithSyntaxCheck)`: an executable whose syntax is checked first (see [File](#file)) | same |
 | `SyncDir(dst, glob, opts...)` | `Dir(dst, WithSourceGlob(glob))`, dir `0700`, files `0640` | same |
@@ -775,6 +775,8 @@ NoLink("/tmp/stale-link")
   is missing. Other lookup errors, such as a symlink loop or permission
   denial, leave the destination untouched. Direct mode refuses the
   declaration. A recorded plan reports the error at apply time.
+  The filesystem follows symlinks before evaluating `..` in the link path
+  and target. A trailing `/` on the target requires a directory.
 - A symlink whose target does not exist is refused, so a typo fails the
   apply instead of leaving a dangling link. A dry run previews it as
   `would-change` instead, because an earlier resource may create the target.
