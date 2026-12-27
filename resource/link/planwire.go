@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 
+	"git.buetow.org/gonf/internal/linktarget"
 	"git.buetow.org/gonf/plan"
 	"git.buetow.org/gonf/resource"
 	opt "git.buetow.org/gonf/resource/options"
@@ -125,7 +126,7 @@ func (linkIfExistsHandler) Apply(op plan.Op, _ plan.ApplyContext) error {
 	if target == "" {
 		return fmt.Errorf("link_if_exists: missing target")
 	}
-	_, err = os.Stat(target)
+	err = linktarget.Stat(path, target)
 	switch {
 	case err == nil:
 		return Ensure(path, opt.WithSymlink(target))

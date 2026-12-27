@@ -365,8 +365,8 @@ Predicate helpers for `When`: `ProfileIs(p...)`, `And(...)`, `Or(...)`.
 | `WhenHostname(s \| List(...), fn)` | `when_begin{hostname_contains}` around `fn`; a list gives one block per entry. An empty or whitespace-only entry is a declaration error, never a match-all guard: the whole call then records and runs nothing | runs `fn` when the local hostname contains `s` (case insensitive) |
 | `EnsureDir(path, opts...)` | `ensure_dir`: destination creates it only if missing | `Dir` only when the path is not already a directory |
 | `EnsureFile(path, opts...)` | `ensure_file`: creates an empty regular file if missing; keeps existing bytes, converges explicit mode/owner/group | same |
-| `LinkIfExists(path, target)` | `link_if_exists` | `Link` if `target` exists, else `NoLink` |
-| `SymlinkMap(parent, name, target, ...)` | one `link_if_exists` per pair | same |
+| `LinkIfExists(path, target)` | `link_if_exists` checks the target from the link's directory on the destination | same check at declaration, `Link` if present, else `NoLink` |
+| `SymlinkMap(parent, name, target, ...)` | one `link_if_exists` per pair | one `LinkIfExists` per pair, relative to each link's directory |
 | `InstallFile(dst, src, opts...)` | `File(dst, WithSource(src))`, default mode `0640` | same |
 | `Script(path, src, opts...)` | `File(path, WithSource(src), WithMode(0o755), WithParents, WithSyntaxCheck)`: an executable whose syntax is checked first (see [File](#file)) | same |
 | `SyncDir(dst, glob, opts...)` | `Dir(dst, WithSourceGlob(glob))`, dir `0700`, files `0640` | same |

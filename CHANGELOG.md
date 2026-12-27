@@ -3,6 +3,12 @@
 Release notes for gonf. Each release is also an annotated `v*` tag; for
 releases before v0.17.0 the tag message and the git log are the notes.
 
+## Unreleased
+
+- `LinkIfExists` and `SymlinkMap` check relative targets from the link's
+  directory. A target missing from gonf's working directory could previously
+  cause gonf to remove the destination even when the link would resolve.
+
 ## v0.28.1 (2026-12-24)
 
 gonf itself works as in v0.28.0. This release records the proof from real

@@ -151,6 +151,9 @@ SymlinkMap(Home("bin"),
 ```
 
 `SymlinkMap` takes alternating `name, target` strings under `parent`.
+The direct probe, the plan handler and symlink validation share the same
+lookup. Relative targets start at each link's directory. The kernel follows
+symlinks before evaluating `..`, so the lookup keeps those components intact.
 
 ## Path gates
 

@@ -139,6 +139,68 @@ func TestLinkIfExistsAndSymlinkMap(t *testing.T) {
 	}
 }
 
+func TestLinkIfExistsRelativeTargets(t *testing.T) {
+	for _, mode := range []string{"Apply", "Run"} {
+		t.Run(mode, func(t *testing.T) {
+			ResetForTest()
+			t.Cleanup(ResetForTest)
+			t.Chdir(t.TempDir())
+			dir := t.TempDir()
+			t.Setenv("HOME", dir)
+			writeTestFile(t, dir+"/sibling", "here")
+			writeTestFile(t, dir+"/link", "old")
+			writeTestFile(t, dir+"/missing", "old")
+
+			// The kernel follows alias before .., so both mapped links
+			// should reach real/note even though dir/note is absent.
+			mustMkdirAll(t, dir+"/real/sub")
+			writeTestFile(t, dir+"/real/note", "here")
+			if err := os.Symlink("real/sub", dir+"/alias"); err != nil {
+				t.Fatal(err)
+			}
+			declare := func() {
+				LinkIfExists(dir+"/link", "sibling")
+				SymlinkMap(DestHome(),
+					"alias/up", "../note",
+					"through", "alias/../note",
+					"missing", "nowhere")
+			}
+			apply := func() error {
+				resource.ResetRepository()
+				declare()
+				return Apply()
+			}
+			if mode == "Run" {
+				Task("links", "", declare)
+				apply = func() error { return Run("links") }
+			}
+			for i := range 2 {
+				if i == 1 {
+					// A target only in the working directory is still missing.
+					writeTestFile(t, "nowhere", "elsewhere")
+				}
+				if err := apply(); err != nil {
+					t.Fatal(err)
+				}
+				for name, want := range map[string]string{
+					"link": "sibling", "alias/up": "../note", "through": "alias/../note",
+				} {
+					path := dir + "/" + name
+					if got, err := os.Readlink(path); err != nil || got != want {
+						t.Errorf("Readlink(%s) = %q, %v, want %q", name, got, err, want)
+					}
+					if _, err := os.Stat(path); err != nil {
+						t.Error(err)
+					}
+				}
+				if _, err := os.Lstat(dir + "/missing"); !os.IsNotExist(err) {
+					t.Errorf("want stale entry removed, got %v", err)
+				}
+			}
+		})
+	}
+}
+
 func TestSyncDirAndInstallFile(t *testing.T) {
 	ResetTasks()
 	resource.ResetRepository()

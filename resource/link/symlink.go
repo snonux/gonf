@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
+	"git.buetow.org/gonf/internal/linktarget"
 	"git.buetow.org/gonf/internal/logger"
 	"git.buetow.org/gonf/internal/selinux"
 	"git.buetow.org/gonf/resource"
@@ -122,12 +122,7 @@ func createSymlink(l *Link, id string) error {
 var errTargetMissing = errors.New("target does not exist")
 
 // assertSymlinkTargetExists reports an error if resolving target from linkPath
-// would yield a dangling symlink. Relative targets are resolved against the
-// link's directory the way the kernel resolves them: the link's directory
-// and target are concatenated and handed to os.Stat unchanged, never
-// cleaned lexically, because filepath.Clean would fold a ".." against the
-// path's own spelling while the kernel follows it from wherever a symlinked
-// parent actually points (lnk -> real/sub, target "../t" is real/t, not t).
+// would yield a dangling symlink.
 // Trailing slashes of target are trimmed so Rex-style "dir/" and "file/"
 // targets still resolve when the entry exists.
 func assertSymlinkTargetExists(linkPath, target string) error {
@@ -135,11 +130,8 @@ func assertSymlinkTargetExists(linkPath, target string) error {
 	if resolved == "" {
 		resolved = "/" // target is the filesystem root
 	}
-	if !filepath.IsAbs(target) {
-		resolved = filepath.Dir(linkPath) + string(filepath.Separator) + resolved
-	}
 
-	if _, err := os.Stat(resolved); err != nil {
+	if err := linktarget.Stat(linkPath, resolved); err != nil {
 		if os.IsNotExist(err) {
 			return fmt.Errorf("symlink %s: refusing broken link to %q (%w)", linkPath, target, errTargetMissing)
 		}

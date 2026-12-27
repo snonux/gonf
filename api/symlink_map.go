@@ -1,23 +1,30 @@
 package api
 
 import (
-	"os"
 	"path/filepath"
+	"strings"
 
 	"git.buetow.org/gonf/internal/declerr"
+	"git.buetow.org/gonf/internal/linktarget"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/link"
 	"git.buetow.org/gonf/resource/options"
 )
 
-// LinkIfExists creates a symlink at path → target when target exists;
-// otherwise ensures path is absent (NoLink).
+// LinkIfExists creates a symlink at path → target when target exists,
+// otherwise ensures path is absent (NoLink). Relative targets are checked
+// from the link's directory and kept relative in the symlink.
 //
 // In plan-record mode, emits a link_if_exists recipe instead of probing the
 // controller filesystem (destination apply interprets the recipe).
 func LinkIfExists(path, target string, opts ...options.LinkOption) Resource {
 	p := Expand(path)
-	t := Expand(target)
+	// Expand cleans paths, which can change the meaning of "alias/../note".
+	// Preserve relative targets as written.
+	t := target
+	if t == "" || filepath.IsAbs(t) || t == "~" || strings.HasPrefix(t, "~/") {
+		t = Expand(t)
+	}
 	if resource.PlanDraftRecording() {
 		// No DependsOn state exists here: record mode ignores opts (the recipe
 		// is evaluated on the destination), so the draft carries no deps.
@@ -29,9 +36,9 @@ func LinkIfExists(path, target string, opts ...options.LinkOption) Resource {
 		})
 		return resource.Multi(nil)
 	}
-	// Direct mode: expand a ${HOME} target (DestHome) against this host,
-	// the destination; the Link keeps the token for its own handler.
-	if _, err := os.Stat(localPath(t)); err != nil {
+	// Direct mode probes both paths on this host. The Link keeps the
+	// ${HOME} token for its own handler.
+	if err := linktarget.Stat(localPath(p), localPath(t)); err != nil {
 		return NoLink(p, opts...)
 	}
 	return Link(p, append([]options.LinkOption{options.WithSymlink(t)}, opts...)...)
