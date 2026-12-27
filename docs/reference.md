@@ -365,7 +365,7 @@ Predicate helpers for `When`: `ProfileIs(p...)`, `And(...)`, `Or(...)`.
 | `WhenHostname(s \| List(...), fn)` | `when_begin{hostname_contains}` around `fn`; a list gives one block per entry. An empty or whitespace-only entry is a declaration error, never a match-all guard: the whole call then records and runs nothing | runs `fn` when the local hostname contains `s` (case insensitive) |
 | `EnsureDir(path, opts...)` | `ensure_dir`: destination creates it only if missing | `Dir` only when the path is not already a directory |
 | `EnsureFile(path, opts...)` | `ensure_file`: creates an empty regular file if missing; keeps existing bytes, converges explicit mode/owner/group | same |
-| `LinkIfExists(path, target)` | `link_if_exists` checks the target from the link's directory on the destination | same check at declaration, `Link` if present, else `NoLink` |
+| `LinkIfExists(path, target)` | `link_if_exists` checks the target from the link's directory on the destination | same check at declaration, `Link` if present, `NoLink` if missing, declaration error on other failures |
 | `SymlinkMap(parent, name, target, ...)` | one `link_if_exists` per pair | one `LinkIfExists` per pair, relative to each link's directory |
 | `InstallFile(dst, src, opts...)` | `File(dst, WithSource(src))`, default mode `0640` | same |
 | `Script(path, src, opts...)` | `File(path, WithSource(src), WithMode(0o755), WithParents, WithSyntaxCheck)`: an executable whose syntax is checked first (see [File](#file)) | same |
@@ -762,6 +762,10 @@ NoLink("/tmp/stale-link")
 - A non-empty directory aside cannot be removed: the link stays, the apply
   errors naming the backup, the next apply succeeds.
 - Repointing an existing symlink never uses the aside.
+- `LinkIfExists` and `SymlinkMap` remove the destination only when the target
+  is missing. Other lookup errors, such as a symlink loop or permission
+  denial, leave the destination untouched. Direct mode refuses the
+  declaration. A recorded plan reports the error at apply time.
 - A symlink whose target does not exist is refused, so a typo fails the
   apply instead of leaving a dangling link. A dry run previews it as
   `would-change` instead, because an earlier resource may create the target.

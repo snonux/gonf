@@ -294,7 +294,9 @@ forms above:
 - `SymlinkMap(parent, name, target, ...)` takes name and target pairs and
   declares one `LinkIfExists` per pair, below `parent`. For a relative
   target such as `gonfy.txt`, gonf looks in the link's own directory
-  and keeps the relative name in the symlink.
+  and keeps the relative name in the symlink. If Gonfy lacks permission
+  to look up the target, gonf reports the error and leaves the destination
+  alone. Only a missing target triggers removal.
 
 ```text
 $ ./gonf toolbox
@@ -443,7 +445,7 @@ Reference: [File](../reference.md#file),
 | `SyncDir(dst, glob)` | every file matching the glob, installed by basename |
 | `Symlink(path, target)` | a symlink (short for `Link(path, WithSymlink(target))`) |
 | `Link(path, WithHardlink(target))` | a hard link to `target` |
-| `LinkIfExists(path, target)` | checks the target from the link's directory, creates the symlink if present and removes the entry at `path` if missing |
+| `LinkIfExists(path, target)` | checks from the link's directory. Creates the symlink if the target exists and removes `path` only if the target is missing. Other lookup errors leave `path` untouched |
 | `EnsureDir`, `EnsureFile` | created when missing, never overwritten |
 | `Script(path, src)` | an executable with mode `0755`, its directories created and its syntax checked first |
 | `WithParents`, `WithSyntaxCheck` on a `File` | the same two extras for any other file |

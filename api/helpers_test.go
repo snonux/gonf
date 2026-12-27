@@ -1,9 +1,11 @@
 package api
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
 
 	"git.buetow.org/gonf/api/options"
@@ -136,6 +138,57 @@ func TestLinkIfExistsAndSymlinkMap(t *testing.T) {
 	}
 	if _, err := os.Lstat(filepath.Join(parent, "missing")); !os.IsNotExist(err) {
 		t.Fatal("missing link should be absent")
+	}
+}
+
+func TestLinkIfExistsLookupError(t *testing.T) {
+	for _, mode := range []string{"Apply", "Run"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			target, dst := dir+"/loop", dir+"/link"
+			if err := os.Symlink(target, target); err != nil {
+				t.Fatal(err)
+			}
+			writeTestFile(t, dst, "original")
+			check := func(err error) {
+				t.Helper()
+				if !errors.Is(err, syscall.ELOOP) {
+					t.Errorf("got %v, want symlink loop error", err)
+				}
+				if got, err := os.ReadFile(dst); err != nil || string(got) != "original" {
+					t.Errorf("destination = %q, %v, want original bytes", got, err)
+				}
+			}
+			if mode == "Run" {
+				ResetForTest()
+				t.Cleanup(ResetForTest)
+				Task("links", "", func() { LinkIfExists(dst, target) })
+				check(Run("links"))
+				return
+			}
+			requireDeclErr(t, "LinkIfExists", func() {
+				r := LinkIfExists(dst, target)
+				check(Apply())
+				if len(r.Dependencies()) != 0 || len(resource.RegisteredIDs()) != 0 {
+					t.Errorf("refused link returned %v, registered %v", r, resource.RegisteredIDs())
+				}
+			})
+		})
+	}
+}
+
+func TestLinkIfExistsExpansionError(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct{ path, target string }{
+		{dir + "/link", "${UNKNOWN}"},
+		{dir + "/${UNKNOWN}", "target"},
+	} {
+		requireDeclErr(t, "unknown path token", func() {
+			r := LinkIfExists(tc.path, tc.target)
+			if len(r.Dependencies()) != 0 || len(resource.RegisteredIDs()) != 0 {
+				t.Errorf("refused link returned %v, registered %v", r, resource.RegisteredIDs())
+			}
+		})
 	}
 }
 

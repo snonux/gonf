@@ -1,19 +1,22 @@
 package api
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 
 	"git.buetow.org/gonf/internal/declerr"
 	"git.buetow.org/gonf/internal/linktarget"
+	"git.buetow.org/gonf/plan"
 	"git.buetow.org/gonf/resource"
 	"git.buetow.org/gonf/resource/link"
 	"git.buetow.org/gonf/resource/options"
 )
 
-// LinkIfExists creates a symlink at path → target when target exists,
-// otherwise ensures path is absent (NoLink). Relative targets are checked
-// from the link's directory and kept relative in the symlink.
+// LinkIfExists creates a symlink at path → target when target exists and
+// ensures path is absent (NoLink) only when target is missing. Other lookup
+// errors leave path untouched. Relative targets are checked from the link's
+// directory and kept relative in the symlink.
 //
 // In plan-record mode, emits a link_if_exists recipe instead of probing the
 // controller filesystem (destination apply interprets the recipe).
@@ -38,10 +41,31 @@ func LinkIfExists(path, target string, opts ...options.LinkOption) Resource {
 	}
 	// Direct mode probes both paths on this host. The Link keeps the
 	// ${HOME} token for its own handler.
-	if err := linktarget.Stat(localPath(p), localPath(t)); err != nil {
+	exists, err := localTargetExists(p, t)
+	if err != nil {
+		declerr.Reportf("LinkIfExists(%q, %q): %w", p, t, err)
+		return resource.Multi(nil)
+	}
+	if !exists {
 		return NoLink(p, opts...)
 	}
 	return Link(p, append([]options.LinkOption{options.WithSymlink(t)}, opts...)...)
+}
+
+func localTargetExists(path, target string) (bool, error) {
+	path, err := plan.ExpandPath(path)
+	if err != nil {
+		return false, err
+	}
+	target, err = plan.ExpandPath(target)
+	if err != nil {
+		return false, err
+	}
+	err = linktarget.Stat(path, target)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // SymlinkMap registers LinkIfExists for each name/target pair under parent.
