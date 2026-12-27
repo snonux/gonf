@@ -274,7 +274,10 @@ func TestFailedWriteKeepsAnEarlierChangeOfTheSameFile(t *testing.T) {
 			h.wantMarkers(1)
 			h.mustRun([]string{"reload"}, first, reload)
 			h.mustRun(nil, first, reload)
-			h.mustFail(second, reload) // no earlier change to keep
+			// The same failure on its own has no earlier change to keep.
+			if err := h.mustFail(second, reload); !strings.Contains(err.Error(), want) {
+				t.Fatalf("unexpected standalone failure: %v", err)
+			}
 			h.wantMarkers(0)
 		})
 	}
