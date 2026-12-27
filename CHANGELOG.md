@@ -19,6 +19,8 @@ releases before v0.17.0 the tag message and the git log are the notes.
 - When a second task using `WithLiveValidation` fails before writing the same
   file, the summary keeps the first change and the next apply catches up on
   its pending reload. The error says which operation left the file untouched.
+- `Symlink` and `Link` with `WithSymlink` now refuse a regular file target
+  ending in `/`. The destination stays intact.
 
 ## v0.28.1 (2026-12-24)
 

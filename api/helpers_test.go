@@ -113,6 +113,49 @@ func TestEnsureDir(t *testing.T) {
 	}
 }
 
+func TestSymlinkExactTarget(t *testing.T) {
+	ResetForTest()
+	t.Cleanup(ResetForTest)
+	dir := t.TempDir()
+	mustMkdirAll(t, dir+"/real/sub")
+	if err := os.Symlink("real/sub", dir+"/alias"); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, dir+"/real/note", "hello")
+	targets := map[string]string{
+		"root":      "/",
+		"directory": dir + "/real/",
+		"relative":  "alias/../note",
+	}
+	Task("valid", "", func() {
+		for name, target := range targets {
+			Link(dir+"/"+name, WithSymlink(target))
+		}
+	})
+	if err := Run("valid"); err != nil {
+		t.Fatal(err)
+	}
+	for name, target := range targets {
+		path := dir + "/" + name
+		if got, err := os.Readlink(path); err != nil || got != target {
+			t.Errorf("Readlink(%s) = %q, %v, want %q", path, got, err, target)
+		}
+		if _, err := os.Stat(path); err != nil {
+			t.Error(err)
+		}
+	}
+
+	dst := dir + "/destination"
+	writeTestFile(t, dst, "original")
+	Task("invalid", "", func() { Link(dst, WithSymlink(dir+"/real/note/")) })
+	if err := Run("invalid"); !errors.Is(err, syscall.ENOTDIR) {
+		t.Errorf("Run = %v, want a non-directory error for a file with a trailing slash", err)
+	}
+	if got, err := os.ReadFile(dst); err != nil || string(got) != "original" {
+		t.Errorf("destination = %q, %v, want original bytes", got, err)
+	}
+}
+
 func TestLinkIfExistsAndSymlinkMap(t *testing.T) {
 	ResetTasks()
 	resource.ResetRepository()

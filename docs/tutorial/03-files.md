@@ -151,6 +151,8 @@ not exist yet when the link is checked. gonf notes that an earlier resource
 of the same run may create it and previews the link as `would-change`. The
 real apply still refuses a symlink whose target is missing when it gets to
 it, so a typo in a target fails the run instead of leaving a dangling link.
+A trailing `/` tells the system to expect a directory. Gonfy can link to
+`vim/` this way, but `vim/vimrc/` would fail because `vimrc` is a file.
 
 Now apply it:
 
@@ -443,7 +445,7 @@ Reference: [File](../reference.md#file),
 | `Dir(path, WithSource(dir), WithPrune)` | a mirrored tree, extra entries removed |
 | `WithFileMode(m)` on a synced `Dir` or `SyncDir` | the mode of the copied files (`WithMode` is the directory's own) |
 | `SyncDir(dst, glob)` | every file matching the glob, installed by basename |
-| `Symlink(path, target)` | a symlink (short for `Link(path, WithSymlink(target))`) |
+| `Symlink(path, target)` | short for `Link(path, WithSymlink(target))`. A target ending in `/` must be a directory |
 | `Link(path, WithHardlink(target))` | a hard link to `target` |
 | `LinkIfExists(path, target)` | checks from the link's directory. Creates the symlink if the target exists and removes `path` only if the target is missing. Other lookup errors leave `path` untouched |
 | `EnsureDir`, `EnsureFile` | created when missing, never overwritten |

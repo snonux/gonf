@@ -483,6 +483,10 @@ because its per-file copies always carry a real, still-`.tmpl`-suffixed
 
 ### Replacing real entries with links (the `.old` aside)
 
+Before moving an entry aside for a symlink, gonf checks the target exactly
+as it will be stored. Stripping a trailing slash for the check would let a
+regular file pass even though the resulting link requires a directory.
+
 When `Link` must replace an existing real file, directory, or non-matching
 entry with a symlink or hardlink, the existing entry is first moved aside to
 `path.old` while the link is created. The aside is removed as soon as the link

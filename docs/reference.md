@@ -765,6 +765,10 @@ NoLink("/tmp/stale-link")
 - A non-empty directory aside cannot be removed: the link stays, the apply
   errors naming the backup, the next apply succeeds.
 - Repointing an existing symlink never uses the aside.
+- `Symlink` and `Link` with `WithSymlink` check the exact target before
+  changing the destination. A trailing `/` requires a directory. Pointing
+  at a regular file with a trailing `/` fails and leaves the destination
+  untouched.
 - `LinkIfExists` and `SymlinkMap` remove the destination only when the target
   is missing. Other lookup errors, such as a symlink loop or permission
   denial, leave the destination untouched. Direct mode refuses the
