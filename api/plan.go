@@ -76,20 +76,9 @@ type recordingSession struct {
 	// the start of each RecordPlanTo session.
 	recordingBodyErr error
 
-	// recordedBlobRefs maps every blob ref written during the current
-	// recording session to the resource identity (blobIdentityKey) that
-	// produced it. blobName folds a hash of that same identity into the
-	// ref so two different resources can never generate the same ref (the
-	// bug this map guards against: two SyncDir/File drafts whose
-	// destinations merely share a basename used to collide on
-	// e.g. "blobs/conf.d", so the second write silently clobbered the
-	// first). This map is defense in depth on top of that: it catches an
-	// unexpected ref collision (a hash truncation clash, or a future
-	// blobName regression) loudly instead of letting a second write
-	// silently overwrite a first one in the blob store. A resource
-	// re-recorded with the *same* identity (e.g. a diamond-included task
-	// body running twice) legitimately reuses its own ref, so only a ref
-	// reused by a *different* identity is an error.
+	// recordedBlobRefs maps every claimed blob ref to its resource identity
+	// across all task bodies and When scopes. claimBlobName gives repeated
+	// identities fresh refs and refuses collisions between different IDs.
 	recordedBlobRefs map[string]string
 
 	// recordedOpaqueOnlyTasks lists task names recorded during the current
@@ -171,8 +160,8 @@ func (s *recordingSession) packager(store plan.BlobStore) draftPackager {
 // is needed.
 //
 // What RecordPlan guarantees about planDir. Blob names are deterministic
-// (basename plus a hash of the resource ID), so a refused record that wrote
-// straight into a directory holding an earlier good plan would overwrite that
+// (basename, resource ID hash and a write index for repeats). A refused
+// record written straight into the directory of a good plan would overwrite that
 // plan's blobs — the older plan.jsonl would then apply content it was never
 // recorded with — and would leave stray blobs (or create an empty directory)
 // even though no plan came out. RecordPlan therefore records into a private
@@ -847,16 +836,9 @@ func planWhenForCandidate(c taskCandidate) ([]plan.Predicate, error) {
 	return out, nil
 }
 
-// blobName returns the blob ref name for d: a human-readable basename (the
-// destination's last path segment, when there is one) followed by a short
-// hash of blobIdentityKey(d). The hash is what actually guarantees
-// uniqueness — two drafts whose destinations merely share a basename (e.g.
-// Dir(/x/conf.d, WithSource(a)) and Dir(/y/conf.d, WithSource(b)), or two
-// >512KiB Files with equal basenames) previously both packaged to
-// "blobs/conf.d", so the second store.Write* call silently overwrote the
-// first one's content; draftPackager.guardBlobRef (api/packager.go) is the
-// defense-in-depth backstop in case a future change reintroduces a real
-// collision anyway.
+// blobName suggests a readable name for d. The hash distinguishes
+// destinations that share a basename. draftPackager.claimBlobName handles
+// repeated destinations and checks for hash collisions before each write.
 func blobName(d resource.PlanDraft) string {
 	return truncateName(blobBaseName(d), maxBlobBaseLen) + "-" + shortHash(blobIdentityKey(d))
 }
@@ -905,10 +887,8 @@ func blobBaseName(d resource.PlanDraft) string {
 	return "blob"
 }
 
-// blobIdentityKey returns a string that uniquely identifies the resource
-// occurrence being packaged, so blobName's hash suffix cannot collide
-// between two different resources. d.ID (the registered "Type[Name]" id,
-// e.g. "Directory[/x/conf.d]") already carries the full destination path,
+// blobIdentityKey identifies the resource across occurrences.
+// The registered ID (e.g. "Directory[/x/conf.d]") carries the full path,
 // so it alone distinguishes any two drafts with different destinations.
 // The fallback is defense-in-depth for a PlanDraft with no ID: every
 // real draft-construction site sets ID today, so this path is currently

@@ -8,6 +8,9 @@ releases before v0.17.0 the tag message and the git log are the notes.
 - `LinkIfExists` and `SymlinkMap` check relative targets from the link's
   directory. A target missing from gonf's working directory could previously
   cause gonf to remove the destination even when the link would resolve.
+- When plan branches manage the same destination, each keeps its own
+  snapshot. A skipped branch could overwrite a large file, directory tree
+  or filtered glob that the matching branch would install.
 
 ## v0.28.1 (2026-12-24)
 

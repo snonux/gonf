@@ -67,7 +67,7 @@ func sourceFilePath(d resource.PlanDraft) string {
 
 // draftPackager is the explicit context one packaging pass lowers drafts in:
 // the blob store large sources go to, the blob refs the pass has already
-// claimed (guardBlobRef), whether an enclosing Privileged() task body elevates
+// claimed (claimBlobName), whether an enclosing Privileged() task body elevates
 // every op (draftToOp), and the task being recorded, which names the recipe in
 // a draft error (draftError).
 //
@@ -157,7 +157,8 @@ func (p draftPackager) packageSourceFile(op plan.Op, d resource.PlanDraft, name 
 	if p.store == nil {
 		return op, nil, fmt.Errorf("package file %s: exceeds inline limit and no plan dir for blobs", path)
 	}
-	if err := p.guardBlobRef(name, d); err != nil {
+	name, err = p.claimBlobName(name, d)
+	if err != nil {
 		return op, nil, err
 	}
 	ref, err := p.store.WriteFile(name, data)
@@ -175,7 +176,8 @@ func (p draftPackager) packageBlob(op plan.Op, d resource.PlanDraft, name, src s
 	if p.store == nil {
 		return op, fmt.Errorf("package sync_dir %s: plan dir required for blob packaging", src)
 	}
-	if err := p.guardBlobRef(name, d); err != nil {
+	name, err := p.claimBlobName(name, d)
+	if err != nil {
 		return op, err
 	}
 	ref, err := write(name, src)
@@ -186,31 +188,29 @@ func (p draftPackager) packageBlob(op plan.Op, d resource.PlanDraft, name, src s
 	return op, nil
 }
 
-// guardBlobRef predicts the blob ref that store.Write{File,Tree,Glob} will
-// produce for name and fails loudly if a *different* resource already
-// claimed that exact ref earlier in this packaging pass (for a recording
-// session: anywhere in the session). blobName's hash suffix should already
-// make that impossible; this is defense in depth so a regression here fails
-// RecordPlan instead of silently corrupting a blob (the data-loss failure
-// mode this whole fix exists to close). A resource recorded twice with the
-// same identity (e.g. a diamond-included task body running again in a
-// disjoint branch) legitimately reuses its own ref, so that case is not an
-// error.
-func (p draftPackager) guardBlobRef(name string, d resource.PlanDraft) error {
+// claimBlobName reserves a fresh snapshot before a store write. Separate
+// When scopes can use the same resource ID with different sources or filters.
+// Keep the first name stable and suffix repeats with the next write index.
+// Claims last for the whole pass, including when a draft is amended.
+func (p draftPackager) claimBlobName(name string, d resource.PlanDraft) (string, error) {
 	ref, err := plan.BlobRefFor(name)
 	if err != nil {
-		return err
+		return "", err
 	}
 	identity := blobIdentityKey(d)
-	if prior, ok := p.blobRefs[ref]; ok {
-		if prior == identity {
-			return nil
+	if prior, ok := p.blobRefs[ref]; ok && prior == identity {
+		name = fmt.Sprintf("%s-%d", name, len(p.blobRefs))
+		ref, err = plan.BlobRefFor(name)
+		if err != nil {
+			return "", err
 		}
-		return fmt.Errorf("RecordPlan: blob ref %q collision: already packaged for %q, now requested for %q (this should be impossible after blobName hashing; please report)",
+	}
+	if prior, ok := p.blobRefs[ref]; ok {
+		return "", fmt.Errorf("RecordPlan: blob ref %q collision: already packaged for %q, now requested for %q (this should be impossible after blobName hashing; please report)",
 			ref, prior, identity)
 	}
 	p.blobRefs[ref] = identity
-	return nil
+	return name, nil
 }
 
 // draftError points a handler's record-time rejection at the recipe: the
