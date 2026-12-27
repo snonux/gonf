@@ -105,6 +105,8 @@ A hand-written `DescX` always wins; `Backup` below uses them. Run
 `go generate ./...` after editing a doc comment, or `gonf-desc -check` in CI
 to catch a stale file. With `-o ./desc_gen.go` the generator skips its own
 output on every run, just as it does with the default filename.
+If Gonfy writes the last `DescX` by hand, the next generation removes
+`desc_gen.go`. Until then, `-check` reports it as stale even if it is empty.
 
 If a package's task structs are declared only for one OS (in files such as
 `tasks_linux.go`), write the generated file for that OS too:

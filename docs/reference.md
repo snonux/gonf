@@ -218,7 +218,9 @@ name and final period dropped, first letter upper case ("Ensures the
 `-o` names the output file relative to the recipe directory. Both
 `-o desc_gen.go` and `-o ./desc_gen.go` exclude that file from the input
 on each run, so generated companions never count as hand-written ones.
-`gonf-desc -check` exits 1 when the file is stale.
+When no method needs a generated description, `gonf-desc` removes the
+output file. `gonf-desc -check` leaves files untouched and exits 1 for
+stale output, including an empty file that generation would remove.
 
 The generated file has no build constraint line, so it builds wherever its
 name lets it: `desc_gen.go` on every platform, `-o desc_linux.go` on linux

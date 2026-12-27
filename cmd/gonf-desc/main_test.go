@@ -8,6 +8,42 @@ import (
 	"testing"
 )
 
+func TestRunNoOutput(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "lodge.go"), []byte("package lodge\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	const out = "desc_gen.go"
+	path := filepath.Join(dir, out)
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(dir, out, true); err == nil || !strings.Contains(err.Error(), "out of date") {
+		t.Errorf("check of empty output = %v, want out of date", err)
+	}
+	if got, err := os.ReadFile(path); err != nil || len(got) != 0 {
+		t.Fatalf("check changed the empty file: %q, %v", got, err)
+	}
+	if err := run(dir, out, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected generation to remove stale file, got %v", err)
+	}
+	if err := run(dir, out, true); err != nil {
+		t.Fatalf("check after removal: %v", err)
+	}
+	if err := os.Symlink("missing", path); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(dir, out, true); err == nil || !strings.Contains(err.Error(), "out of date") {
+		t.Errorf("check of dangling link = %v, want out of date", err)
+	}
+	if got, err := os.Readlink(path); err != nil || got != "missing" {
+		t.Fatalf("check changed the link: %q, %v", got, err)
+	}
+}
+
 func TestRunRelativeOutput(t *testing.T) {
 	for _, tc := range []struct{ input, output string }{
 		{"lodge.go", "./desc_gen.go"},

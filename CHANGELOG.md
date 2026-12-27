@@ -7,6 +7,8 @@ releases before v0.17.0 the tag message and the git log are the notes.
 
 - `gonf-desc -o ./desc_gen.go` keeps its output on repeated runs. The
   generator now skips its own file and checks platform suffixes by filename.
+- `gonf-desc -check` now flags an empty output file when generation would
+  remove it.
 - `LinkIfExists` and `SymlinkMap` check relative targets from the link's
   directory. A target missing from gonf's working directory could previously
   cause gonf to remove the destination even when the link would resolve.

@@ -67,14 +67,7 @@ func run(dir, out string, check bool) error {
 	}
 	path := gendesc.OutputPath(dir, out)
 	if check {
-		cur, err := os.ReadFile(path)
-		if err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		if !bytes.Equal(cur, src) {
-			return fmt.Errorf("%s is out of date: run go generate", path)
-		}
-		return nil
+		return checkOutput(path, src)
 	}
 	if src == nil {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
@@ -83,4 +76,26 @@ func run(dir, out string, check bool) error {
 		return nil
 	}
 	return os.WriteFile(path, src, 0o644)
+}
+
+func checkOutput(path string, src []byte) error {
+	if src == nil {
+		// Generation removes the entry, even an empty file or dangling link.
+		_, err := os.Lstat(path)
+		if os.IsNotExist(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	} else {
+		cur, err := os.ReadFile(path)
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		if err == nil && bytes.Equal(cur, src) {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s is out of date: run go generate", path)
 }
