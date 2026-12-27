@@ -23,6 +23,33 @@ import (
 // DefaultFile is the generated file's default name.
 const DefaultFile = "desc_gen.go"
 
+// OutputPath resolves -o the same way for scanning, checking and writing.
+func OutputPath(dir, out string) string {
+	if dir == "." {
+		return out
+	}
+	return dir + string(os.PathSeparator) + out
+}
+
+// outputEntry returns the name to skip in dir. Compare the directories,
+// since -o can name the same output through ./ or a symlink, or a different
+// file of the same name elsewhere. Keep .. for the filesystem to resolve.
+func outputEntry(dir, out string) string {
+	parent, name := filepath.Split(out)
+	if parent == "" {
+		return name
+	}
+	input, err := os.Stat(dir)
+	if err != nil {
+		return ""
+	}
+	dest, err := os.Stat(OutputPath(dir, parent))
+	if err != nil || !os.SameFile(input, dest) {
+		return ""
+	}
+	return name
+}
+
 // method is one generated DescX companion.
 type method struct {
 	recv, name, desc string
@@ -45,6 +72,7 @@ type srcFile struct {
 // tags, but its task methods get no companion.
 func Generate(dir, out string) ([]byte, error) {
 	fset := token.NewFileSet()
+	output := outputEntry(dir, out)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
@@ -53,7 +81,7 @@ func Generate(dir, out string) ([]byte, error) {
 	var tagOnly []*ast.File
 	for _, e := range entries {
 		n := e.Name()
-		if e.IsDir() || !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") || n == out ||
+		if e.IsDir() || !strings.HasSuffix(n, ".go") || strings.HasSuffix(n, "_test.go") || n == output ||
 			strings.HasPrefix(n, "_") || strings.HasPrefix(n, ".") {
 			continue
 		}
@@ -88,7 +116,7 @@ func Generate(dir, out string) ([]byte, error) {
 	}
 	// The generated file carries no constraint line and imports nothing,
 	// so only out's name limits where it builds.
-	outBuilds, err := buildTargets(out, []byte("package p\n"))
+	outBuilds, err := buildTargets(filepath.Base(out), []byte("package p\n"))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", dir, err)
 	}

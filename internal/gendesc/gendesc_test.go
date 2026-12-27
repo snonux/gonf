@@ -97,6 +97,25 @@ func TestGenerateNothing(t *testing.T) {
 	}
 }
 
+func TestGenerateSkipsBrokenOutput(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "lodge.go"), []byte("package recipe\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, DefaultFile), []byte("broken"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Generate(dir, "./"+DefaultFile); err != nil {
+		t.Fatalf("read stale output as source: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "other"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Generate(dir, "other/"+DefaultFile); err == nil || !strings.Contains(err.Error(), DefaultFile) {
+		t.Fatalf("want parse error from same-named input, got %v", err)
+	}
+}
+
 // A method defined per GOOS gets a single companion, else desc_gen.go
 // declares DescX twice and the package no longer builds.
 func TestGeneratePerOSMethodOnce(t *testing.T) {
