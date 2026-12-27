@@ -341,6 +341,9 @@ file in `sshd_config.d` or `unbound-checkconf` for a local zone.
 Prefer `WithValidation` when the file can be checked alone: then a bad
 version never becomes live at all. `WithLiveValidation` checks on every
 apply, also when the file did not change, and never in a dry run.
+If an earlier task already changed Gonfy's fragment, a later failed attempt
+leaves that change in the summary. The next apply still runs any action
+that the earlier change triggered but never reached.
 
 Reference: [File](../reference.md#file) (live validation).
 

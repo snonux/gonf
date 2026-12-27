@@ -104,25 +104,39 @@ func Changing(id string) {
 	}
 }
 
-// Undone takes back the change id announced and maybe noted: the resource
-// failed after it, and put back what had been there. So nothing changed for
-// the gates watching id, and the summary does not count it. A resource whose
-// undoing failed must not call it.
+// TrackChange remembers where an operation on id starts in the report.
+// Call the returned function if the operation fails and the original state
+// has been restored. Like Undone, it takes back a change even if it was only
+// announced, but it never removes a note from a previous operation.
+func TrackChange(id string) (undone func()) {
+	reportMu.Lock()
+	from := len(notes)
+	reportMu.Unlock()
+	return func() { undoneSince(id, from) }
+}
+
+// Undone takes back the last change of id when it was noted last, or just
+// its announcement otherwise. Use TrackChange before an operation that can
+// fail before noting anything and follow another change of the same id.
 //
 // An earlier change of the same id in this apply stands, and so does what the
 // gates owe for it: the same file can be declared in two tasks.
 func Undone(id string) {
-	if !dropLastChange(id) {
+	undoneSince(id, 0)
+}
+
+func undoneSince(id string, from int) {
+	if !dropLastChange(id, from) {
 		pending.Retract(id)
 	}
 }
 
 // dropLastChange removes the change of id from the report when it is what was
-// noted last, and reports whether an earlier change of id remains.
-func dropLastChange(id string) (earlier bool) {
+// noted last since from, and reports whether an earlier change of id remains.
+func dropLastChange(id string, from int) (earlier bool) {
 	reportMu.Lock()
 	defer reportMu.Unlock()
-	if last := len(notes) - 1; last >= 0 && notes[last].id == id && isChangeStatus(notes[last].st) {
+	if last := len(notes) - 1; last >= from && notes[last].id == id && isChangeStatus(notes[last].st) {
 		notes = notes[:last]
 		changedNotes = changedNotes[:len(changedNotes)-1]
 		delete(changedAt, id)

@@ -177,8 +177,11 @@ SELinux label. Both only work when every kind takes part:
   their callers; only a kind that mutates by hand calls it. Add a case to
   `TestChangesAreAnnouncedFirst` (`resource/announce_fitness_test.go`) for
   every new way to change a path.
-- A resource that puts back what it changed calls `resource.Undone(id)`, so
-  that nobody restarts for it (`WithLiveValidation`).
+- A resource that puts back a change it just noted calls `resource.Undone(id)`
+  so that nobody restarts for it. If it can fail before noting the change,
+  call `undone := resource.TrackChange(id)` before convergence and `undone()`
+  after a successful rollback (`WithLiveValidation`). That keeps the previous
+  operation's note even when it has the same ID.
 - A composite kind that holds back one of its own steps until one of its parts
   changed implements `plan.PartWatcher` on its handler (`systemd_timer`).
 - Whatever creates a file, directory or symlink calls `selinux.Created(path)`

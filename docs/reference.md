@@ -544,7 +544,7 @@ NoFile("/tmp/old.txt")
 | `WithKeyedRow(row)` | Own the row of a table that has the same first column (below). |
 | `WithBlock(name, lines...)` | Own the lines between `# BEGIN GONF <name>` and `# END GONF <name>` (below). |
 | `WithValidation(bin, args)` | Validate a candidate before publishing (below). |
-| `WithLiveValidation(bin, args)` | Check the real configuration with the file in place, and undo the change when it fails (below). |
+| `WithLiveValidation(bin, args)` | Check the real configuration with the file in place, and undo only this operation's change when it fails (below). |
 | `WithSyntaxCheck` | Let the interpreter of the script's `#!` line parse it before it is installed (below). Part of `Script`. |
 | `WithParents` | Create missing directories above the file, `0755` and owned by the applying account. Existing ones stay as they are; use `EnsureDir` for another mode or owner. Part of `Script` and `UnitFile`. |
 | `WithMode(m)` | Mode. Setuid/setgid/sticky accepted as raw octal or `os.Mode*` flags. Bits above `0o7777` are refused. |
@@ -656,9 +656,13 @@ Service("sshd", WithReload, OnChange(dropIn))
 
 - gonf puts the file in place, then runs the check. When it exits non-zero,
   the previous file comes back with its mode and owner (a new one is removed)
-  and the apply stops, so nothing gated on the file runs.
-- It runs on every apply, also when the file did not change: an earlier apply
-  may have been killed before the check. It must only read. A dry run skips it.
+  and the apply stops before the reload.
+- If an earlier task in this apply changed the same file, that change still
+  counts in the summary, even when the later task fails before writing.
+  The next apply catches up on any reload the earlier change still needs.
+- The live check runs on every apply, even when the file did not change.
+  An earlier apply may have been killed before the check. The check must
+  only read. A dry run skips it.
 - Works with every way to manage a file, `NoFile(path, WithLiveValidation(...))`
   included, but not with `EnsureFile`. `args` cannot hold `CandidatePath`.
 - Between the write and the undo the daemon could read the refused file if
@@ -1280,6 +1284,11 @@ reliably. How it works:
 - Change reports are per privilege chunk. A watch across privilege classes
   is refused before anything applies.
 - A metadata-only repair is not a change.
+
+Resource implementations can call `resource.Undone(id)` after restoring a
+change they just reported. If the operation can fail before reporting, call
+`undone := resource.TrackChange(id)` before it starts and `undone()` only
+after restoring the original state. See [change gates across applies](design/change-gates.md).
 
 > 🦫 **Gonfy's tip:** a mode or owner that drifted is patched quietly, like a
 > loose stick; only a real content change wakes up the services that watch it.
