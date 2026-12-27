@@ -65,7 +65,10 @@ A plan directory holds:
   needs; a destination whose gonf only knows older versions refuses the
   plan before changing anything. `id` names the plan (`-id` sets it).
 - `blobs/`: larger files (over 512 KiB) and synced trees. Smaller file
-  content travels inline, base64-encoded, as `content_b64`.
+  content travels inline, base64-encoded, as `content_b64`. If two guarded
+  branches install different versions of Gonfy's Vim setup at the same
+  path, each gets its own snapshot. The destination uses the snapshot
+  from the matching branch.
 
 `./gonf -plan-version` prints the newest schema version a gonf can apply
 (33 since v0.28.0; v0.24.2 supports 27). The header

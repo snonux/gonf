@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"encoding/base64"
 	"os"
 	"path/filepath"
@@ -316,6 +317,128 @@ func TestRecordPlanSameBasenameLargeFilesGetDistinctBlobs(t *testing.T) {
 	if !strings.HasPrefix(string(got2), "B-marker\n") {
 		t.Fatalf("dst2 content does not start with B-marker")
 	}
+}
+
+// Each WhenPathExists starts its own scope. Both branches package the same
+// destination, but only the first branch will run on this host.
+func TestRecordPlanBranchSnapshots(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	noteA, noteB := filepath.Join(a, "note"), filepath.Join(b, "note")
+	mustWrite(t, noteA, []byte("A"))
+	mustWrite(t, noteB, []byte("B"))
+	mustWrite(t, filepath.Join(a, "other"), []byte("B"))
+	largeA, largeB := bigSourceFile(t), bigSourceFile(t)
+	wantA := bytes.Repeat([]byte("A"), plan.MaxInlineContent+1)
+	mustWrite(t, largeA, wantA)
+	mustWrite(t, largeB, bytes.Repeat([]byte("B"), len(wantA)))
+	file := func(src string) func(string) {
+		return func(dst string) { File(dst, WithSource(src)) }
+	}
+	tree := func(src string) func(string) {
+		return func(dst string) { Dir(dst, WithSource(src)) }
+	}
+	// The same source path yields different snapshots with different filters.
+	glob := func(exclude string) func(string) {
+		return func(dst string) { SyncDir(dst, filepath.Join(a, "*"), WithExclude(exclude)) }
+	}
+	cases := []struct {
+		name, leaf       string
+		active, inactive func(string)
+		want             []byte
+	}{
+		{"inline", "", file(noteA), file(noteB), []byte("A")},
+		{"large", "", file(largeA), file(largeB), wantA},
+		{"tree", "note", tree(a), tree(b), []byte("A")},
+		{"filtered glob", "note", glob("other"), glob("note"), []byte("A")},
+		{"identical", "", file(largeA), file(largeA), wantA},
+	}
+	for _, store := range []string{"disk", "memory"} {
+		for _, tc := range cases {
+			t.Run(store+"/"+tc.name, func(t *testing.T) {
+				ResetForTest()
+				t.Cleanup(ResetForTest)
+				dst := filepath.Join(t.TempDir(), "out")
+				Task("branch", "", func() {
+					WhenPathExists(a, func() { tc.active(dst) })
+					WhenPathExists(filepath.Join(b, "missing"), func() { tc.inactive(dst) })
+				})
+				planDir := t.TempDir()
+				ops := recordBranchPlan(t, store, planDir)
+				var refs []string
+				for _, op := range ops {
+					if op.Blob != "" {
+						refs = append(refs, op.Blob)
+					}
+				}
+				if tc.name == "inline" {
+					if len(refs) != 0 {
+						t.Errorf("inline file got blobs %v", refs)
+					}
+				} else if len(refs) != 2 || refs[0] == refs[1] {
+					t.Errorf("want two independent snapshots, got %v", refs)
+				}
+				if err := ApplyPlan(ops, planDir); err != nil {
+					t.Fatal(err)
+				}
+				got, err := os.ReadFile(filepath.Join(dst, tc.leaf))
+				if err != nil || !bytes.Equal(got, tc.want) {
+					t.Fatalf("active branch got %q... (%v), want A bytes", got[:min(len(got), 8)], err)
+				}
+			})
+		}
+	}
+}
+
+func TestRecordPlanAmendedBranchSnapshot(t *testing.T) {
+	ResetForTest()
+	t.Cleanup(ResetForTest)
+	src := bigSourceFile(t)
+	dst := filepath.Join(t.TempDir(), "out")
+	amended := bytes.Repeat([]byte("C"), plan.MaxInlineContent+1)
+	Task("branch", "", func() {
+		WhenPathExists(src, func() { File(dst, WithSource(src)) })
+		WhenPathExists(dst, func() {
+			File(dst, WithSource(src))
+			mustWrite(t, src, amended)
+			if err := resource.AmendRegistered(onlyDraft(t)); err != nil {
+				t.Fatal(err)
+			}
+		})
+	})
+	dir := t.TempDir()
+	ops := recordBranchPlan(t, "memory", dir)
+	var snapshots [][]byte
+	for _, op := range ops {
+		if op.Blob != "" {
+			data, err := os.ReadFile(filepath.Join(dir, op.Blob))
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshots = append(snapshots, data)
+		}
+	}
+	if len(snapshots) != 2 || !bytes.Equal(snapshots[0], make([]byte, len(amended))) || !bytes.Equal(snapshots[1], amended) {
+		t.Fatal("amending the second declaration should replace only its own snapshot")
+	}
+}
+
+func recordBranchPlan(t *testing.T, store, dir string) []plan.Op {
+	t.Helper()
+	if store == "memory" {
+		d, err := RecordPlanDeferred("p", dir, "branch")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := d.CommitBlobs(); err != nil {
+			t.Fatal(err)
+		}
+		return d.Ops
+	}
+	ops, err := RecordPlan("p", dir, "branch")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ops
 }
 
 func TestRecordPlanNegative(t *testing.T) {

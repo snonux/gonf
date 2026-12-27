@@ -375,6 +375,11 @@ Predicate helpers for `When`: `ProfileIs(p...)`, `And(...)`, `Or(...)`.
 Later options override the helper defaults. `SyncDir` installs each match by
 basename only; no subdirectory tree.
 
+Recorded `WhenHostname` and `WhenPathExists` fragments can declare the same
+resource ID. Each declaration keeps its own file or directory snapshot,
+including any filtering by `WithExclude`. A skipped fragment cannot replace
+the bytes another fragment installs.
+
 Direct apply (no recording) needs resource IDs to be unique across every
 `WhenHostname`/`WhenPathExists` fragment that matches the host; a collision
 is a declaration error naming both conditions.

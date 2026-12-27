@@ -352,6 +352,12 @@ ops, err := RecordPlan("my-plan", planDir, "home_helix", "home_tmux")
   validated candidate before the live file is published. The op still carries
   `has_content:true`, including for an intentionally empty source/content, so
   apply can reject a malformed validator op that has no declared content.
+- Every large file, tree and glob gets a separate blob at recording time.
+  The first name combines the destination basename and a hash of the
+  resource ID. Later writes for that ID append the zero-based write index
+  across the recording, including amendments. Separate `When` scopes can
+  reuse an ID with different sources or exclusion patterns. The recorder
+  checks each final reference for collisions before writing to either store.
 - `SyncDir` trees → `planDir/blobs/<name>/`. On apply, every `.tmpl` entry
   of the synced tree (tree and glob flavor) renders `.Gonf.GOOS`,
   `.Gonf.Profile`, and `.Gonf.Hostname` from the same destination plan facts

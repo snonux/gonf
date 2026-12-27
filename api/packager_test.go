@@ -89,32 +89,30 @@ func TestRecordingSessionPackagerCarriesLiveState(t *testing.T) {
 	if !p.elevate || p.task != "inner" || p.store != store {
 		t.Fatalf("packager = %#v, want elevate, task inner and the given store", p)
 	}
-	if err := p.guardBlobRef("x", resource.PlanDraft{ID: "File[/a]"}); err != nil {
+	if _, err := p.claimBlobName("x", resource.PlanDraft{ID: "File[/a]"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.packager(store).guardBlobRef("x", resource.PlanDraft{ID: "File[/b]"}); err == nil {
+	if _, err := s.packager(store).claimBlobName("x", resource.PlanDraft{ID: "File[/b]"}); err == nil {
 		t.Fatal("second packager accepted a ref the session already claimed for another identity")
 	}
 }
 
-// TestDraftPackagerGuardBlobRef covers the collision guard: a ref reused by
-// the same identity is fine, by a different one is refused without taking
-// the ref over.
-func TestDraftPackagerGuardBlobRef(t *testing.T) {
+func TestDraftPackagerClaimBlobName(t *testing.T) {
 	p := newDraftPackager(nil)
 	a := resource.PlanDraft{ID: "File[/a]"}
-	if err := p.guardBlobRef("conf", a); err != nil {
-		t.Fatalf("first claim = %v", err)
+	want := make(map[string]string)
+	for _, name := range []string{"conf", "conf-1", "conf-2"} {
+		if got, err := p.claimBlobName("conf", a); err != nil || got != name {
+			t.Fatalf("claim = %q, %v, want %q", got, err, name)
+		}
+		want["blobs/"+name] = a.ID
 	}
-	if err := p.guardBlobRef("conf", a); err != nil {
-		t.Fatalf("same identity reclaim = %v, want nil", err)
-	}
-	err := p.guardBlobRef("conf", resource.PlanDraft{ID: "File[/b]"})
+	_, err := p.claimBlobName("conf", resource.PlanDraft{ID: "File[/b]"})
 	if err == nil || !strings.Contains(err.Error(), "collision") {
 		t.Fatalf("different identity claim = %v, want a collision error", err)
 	}
 	// The refused claim must not take the ref over from its first owner.
-	if want := map[string]string{"blobs/conf": "File[/a]"}; !reflect.DeepEqual(p.blobRefs, want) {
+	if !reflect.DeepEqual(p.blobRefs, want) {
 		t.Fatalf("claimed refs = %v, want %v", p.blobRefs, want)
 	}
 }
